@@ -1,0 +1,98 @@
+TABLE "declarations"
+  "revision" INT NOT NULL
+  "package" TEXT NOT NULL
+  "target" TEXT NOT NULL
+  "path" TEXT NOT NULL
+  "kind" TEXT NOT NULL
+  "cases" INT
+  "requirements" TEXT NOT NULL
+  "concept" TEXT NOT NULL
+  "enclosing" TEXT NOT NULL
+  "claimed" BOOL NOT NULL
+TABLE "failures"
+  "revision" INT NOT NULL
+  "package" TEXT NOT NULL
+  "reason" TEXT NOT NULL
+  "isFixture" BOOL NOT NULL
+TABLE "governed"
+  "revision" INT NOT NULL
+  "place" INT NOT NULL
+  "organization" TEXT NOT NULL
+TABLE "imports"
+  "revision" INT NOT NULL
+  "package" TEXT NOT NULL
+  "target" TEXT NOT NULL
+  "module" TEXT NOT NULL
+  "access" TEXT
+  "isExported" BOOL NOT NULL
+  "attributes" TEXT NOT NULL
+  "condition" TEXT NOT NULL
+  "files" INT NOT NULL
+TABLE "packageDependencies"
+  "revision" INT NOT NULL
+  "package" TEXT NOT NULL
+  "identity" TEXT NOT NULL
+  "kind" TEXT NOT NULL
+  "location" TEXT NOT NULL
+  "requirement" TEXT NOT NULL
+  "traits" TEXT NOT NULL
+  "repository" TEXT
+TABLE "packageTraits"
+  "revision" INT NOT NULL
+  "package" TEXT NOT NULL
+  "name" TEXT NOT NULL
+  "enables" TEXT NOT NULL
+TABLE "packages"
+  "revision" INT NOT NULL
+  "package" TEXT NOT NULL
+  "name" TEXT NOT NULL
+  "isNested" BOOL NOT NULL
+  "isFixture" BOOL NOT NULL
+  "tools" TEXT NOT NULL
+TABLE "products"
+  "revision" INT NOT NULL
+  "package" TEXT NOT NULL
+  "name" TEXT NOT NULL
+  "kind" TEXT NOT NULL
+  "library" TEXT
+  "targets" TEXT NOT NULL
+TABLE "repositoryRevisions"
+  "id" INT NOT NULL
+  "repository" TEXT NOT NULL
+  "layer" TEXT
+  "class" TEXT
+  "destination" TEXT
+  "unread" TEXT
+  "concept" TEXT NOT NULL
+  "head" TEXT NOT NULL
+  "reader" INT NOT NULL
+  "dirty" BOOL NOT NULL
+TABLE "runMembers"
+  "run" INT NOT NULL
+  "revision" INT NOT NULL
+  "origin" TEXT
+  "organization" TEXT NOT NULL
+TABLE "runs"
+  "id" INT NOT NULL
+  "name" TEXT NOT NULL
+  "at" TIMESTAMP NOT NULL
+TABLE "targetDependencies"
+  "revision" INT NOT NULL
+  "package" TEXT NOT NULL
+  "target" TEXT NOT NULL
+  "kind" TEXT NOT NULL
+  "name" TEXT NOT NULL
+  "provider" TEXT
+  "platforms" TEXT NOT NULL
+  "traits" TEXT NOT NULL
+TABLE "targets"
+  "revision" INT NOT NULL
+  "package" TEXT NOT NULL
+  "name" TEXT NOT NULL
+  "kind" TEXT NOT NULL
+  "path" TEXT
+  "files" INT NOT NULL
+  "lines" INT NOT NULL
+  "concept" TEXT NOT NULL
+  "exposed" BOOL NOT NULL
+  "members" INT NOT NULL

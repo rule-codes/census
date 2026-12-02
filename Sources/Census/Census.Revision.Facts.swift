@@ -1,0 +1,92 @@
+import Package
+import SPM_Standard
+import Tagged
+
+extension Census.Revision {
+    /// Everything read from one revision: its packages and what they declare.
+    public struct Facts: Hashable, Sendable {
+        public let revision: Census.Revision
+        /// What the revision's metadata states of its repository.
+        public var metadata: Census.Revision.Metadata
+        public var packages: [Census.Package]
+        public var dependencies: [Census.Package.Dependency]
+        public var products: [Census.Product]
+        public var targets: [Census.Target]
+        public var declarations: [Census.Declaration]
+        public var traits: [Census.Package.Trait]
+        public var targetDependencies: [Census.Target.Dependency]
+        public var imports: [Census.Import]
+        public var extensions: [Census.Extension]
+        public var members: [Census.Member]
+        public var uses: [Census.Member.Use]
+        public var references: [Census.Reference]
+        public var failures: [Census.Failure]
+
+        public init(
+            revision: Census.Revision,
+            metadata: Census.Revision.Metadata = .init(),
+            packages: [Census.Package] = [],
+            dependencies: [Census.Package.Dependency] = [],
+            products: [Census.Product] = [],
+            targets: [Census.Target] = [],
+            declarations: [Census.Declaration] = [],
+            traits: [Census.Package.Trait] = [],
+            targetDependencies: [Census.Target.Dependency] = [],
+            imports: [Census.Import] = [],
+            extensions: [Census.Extension] = [],
+            members: [Census.Member] = [],
+            uses: [Census.Member.Use] = [],
+            references: [Census.Reference] = [],
+            failures: [Census.Failure] = []
+        ) {
+            self.revision = revision
+            self.metadata = metadata
+            self.packages = packages
+            self.dependencies = dependencies
+            self.products = products
+            self.targets = targets
+            self.declarations = declarations
+            self.traits = traits
+            self.targetDependencies = targetDependencies
+            self.imports = imports
+            self.extensions = extensions
+            self.members = members
+            self.uses = uses
+            self.references = references
+            self.failures = failures
+        }
+    }
+}
+
+extension Census.Revision.Facts {
+    /// The version of what a reader reads from a revision and what the store derives from it. A clean revision is
+    /// stored once per version, so a change to a fact, to how one is read, or to a column derived at ingest bumps it,
+    /// and the next run reads every repository again.
+    public static let version = 3
+}
+
+extension Census.Revision.Facts {
+    /// The targets a library product ships, per package: each target a library product names, and every target of
+    /// the package that one of those depends on. What a library declares to its consumers is declared in these. A
+    /// macro or plugin target runs on the host and is no module of the library: neither it nor what it depends on is
+    /// shipped through it.
+    public var exposed: Set<Exposed> {
+        var edges: [Exposed: [Exposed]] = [:]
+        for dependency in targetDependencies where dependency.kind == .target {
+            edges[.init(package: dependency.package, target: dependency.target), default: []]
+                .append(.init(package: dependency.package, target: .init(dependency.name)))
+        }
+        let hosted = Set(targets.filter { $0.kind == .macro || $0.kind == .plugin }.map { Exposed(package: $0.package, target: $0.name) })
+        var reached: Set<Exposed> = []
+        var pending: [Exposed] = []
+        for product in products {
+            guard case .library(_) = product.kind else { continue }
+            pending += product.targets.map { .init(package: product.package, target: $0) }
+        }
+        while let next = pending.popLast() {
+            guard !hosted.contains(next), reached.insert(next).inserted else { continue }
+            pending += edges[next] ?? []
+        }
+        return reached
+    }
+}

@@ -1,0 +1,74 @@
+public import Census
+import JSON
+
+extension Census.Inventory {
+    /// Some repositories of a reading as one JSON document: what a reader on another machine sends to the census that
+    /// stores it. It is an object that holds the reader's version under `reader` and each table's rows under the
+    /// table's name. The reader's version is ``Census/Revision/Facts/version`` of the reader that wrote it: a census
+    /// stores a revision under its own version, so it takes only a document of that version.
+    public struct Document: Sendable {
+        public let reader: Swift.Int
+        public let tables: Tables
+
+        public init(reader: Swift.Int, tables: Tables) {
+            self.reader = reader
+            self.tables = tables
+        }
+    }
+}
+
+extension Census.Inventory.Document {
+    /// The member that holds the reader's version.
+    static let version = "reader"
+
+    /// What this reader read, as a document.
+    public init(_ reading: Census.Run.Reading) {
+        self.init(reader: Census.Revision.Facts.version, tables: .init(reading))
+    }
+
+    /// The document in `bytes`. A table left out has no rows.
+    public init(parsing bytes: [Swift.UInt8]) throws(Census.Inventory.Error) {
+        let document: JSON
+        do throws(JSON.Error) {
+            document = try JSON.parse(Swift.String(decoding: bytes, as: Swift.UTF8.self))
+        } catch {
+            throw .document("\(error)")
+        }
+        guard document.isObject else { throw .document("not an object") }
+        guard let reader = Swift.Int(document[Self.version]) else { throw .document("no reader version") }
+        var rows: [Census.Inventory.Table: [JSON]] = [:]
+        for table in Census.Inventory.Table.allCases {
+            let member = document[table.rawValue]
+            if member.isNull { continue }
+            rows[table] = try Census.Inventory.Tables.rows(of: member, in: table)
+        }
+        self.init(reader: reader, tables: .init(rows: rows))
+    }
+
+    /// The document as bytes, a table per line.
+    public static func bytes(of document: Self) -> [Swift.UInt8] {
+        var bytes = Swift.Array("{\"\(version)\":\(document.reader)".utf8)
+        for table in Census.Inventory.Table.allCases {
+            bytes.append(contentsOf: Swift.Array(",\n\"\(table.rawValue)\":".utf8))
+            bytes.append(contentsOf: JSON.array(document.tables.rows[table] ?? []).serialize(as: [Swift.UInt8].self))
+        }
+        bytes.append(contentsOf: Swift.Array("\n}\n".utf8))
+        return bytes
+    }
+}
+
+extension Census.Run.Reading {
+    /// This reading in parts of at most `count` repositories each, in its order, each holding of a revision only
+    /// what a store keeps (``Census/Revision/Facts/stored(of:)``). A part holds no resolved or unresolved reference:
+    /// those are the whole run's, and a store keeps none.
+    public static func parts(of reading: Self, holding count: Swift.Int) -> [Self] {
+        let size = Swift.max(count, 1)
+        return Swift.stride(from: 0, to: reading.revisions.count, by: size).map { start in
+            Self(
+                name: reading.name,
+                at: reading.at,
+                revisions: reading.revisions[start..<Swift.min(start + size, reading.revisions.count)].map(Census.Revision.Facts.stored(of:))
+            )
+        }
+    }
+}

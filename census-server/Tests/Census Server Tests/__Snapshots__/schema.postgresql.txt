@@ -1,0 +1,118 @@
+column declarations 001 revision integer NOT NULL
+column declarations 002 package text NOT NULL
+column declarations 003 target text NOT NULL
+column declarations 004 path text NOT NULL
+column declarations 005 kind text NOT NULL
+column declarations 006 cases integer
+column declarations 007 requirements text NOT NULL
+column declarations 008 concept text NOT NULL
+column declarations 009 enclosing text NOT NULL
+column declarations 010 claimed boolean NOT NULL
+column failures 001 revision integer NOT NULL
+column failures 002 package text NOT NULL
+column failures 003 reason text NOT NULL
+column failures 004 isFixture boolean NOT NULL
+column governed 001 revision integer NOT NULL
+column governed 002 place integer NOT NULL
+column governed 003 organization text NOT NULL
+column imports 001 revision integer NOT NULL
+column imports 002 package text NOT NULL
+column imports 003 target text NOT NULL
+column imports 004 module text NOT NULL
+column imports 005 access text
+column imports 006 isExported boolean NOT NULL
+column imports 007 attributes text NOT NULL
+column imports 008 condition text NOT NULL
+column imports 009 files integer NOT NULL
+column packageDependencies 001 revision integer NOT NULL
+column packageDependencies 002 package text NOT NULL
+column packageDependencies 003 identity text NOT NULL
+column packageDependencies 004 kind text NOT NULL
+column packageDependencies 005 location text NOT NULL
+column packageDependencies 006 requirement text NOT NULL
+column packageDependencies 007 traits text NOT NULL
+column packageDependencies 008 repository text
+column packageTraits 001 revision integer NOT NULL
+column packageTraits 002 package text NOT NULL
+column packageTraits 003 name text NOT NULL
+column packageTraits 004 enables text NOT NULL
+column packages 001 revision integer NOT NULL
+column packages 002 package text NOT NULL
+column packages 003 name text NOT NULL
+column packages 004 isNested boolean NOT NULL
+column packages 005 isFixture boolean NOT NULL
+column packages 006 tools text NOT NULL
+column products 001 revision integer NOT NULL
+column products 002 package text NOT NULL
+column products 003 name text NOT NULL
+column products 004 kind text NOT NULL
+column products 005 library text
+column products 006 targets text NOT NULL
+column repositoryRevisions 001 id integer NOT NULL
+column repositoryRevisions 002 repository text NOT NULL
+column repositoryRevisions 003 layer text
+column repositoryRevisions 004 class text
+column repositoryRevisions 005 destination text
+column repositoryRevisions 006 unread text
+column repositoryRevisions 007 concept text NOT NULL
+column repositoryRevisions 008 head text NOT NULL
+column repositoryRevisions 009 reader integer NOT NULL
+column repositoryRevisions 010 dirty boolean NOT NULL
+column runMembers 001 run integer NOT NULL
+column runMembers 002 revision integer NOT NULL
+column runMembers 003 origin text
+column runMembers 004 organization text NOT NULL
+column runs 001 id integer NOT NULL
+column runs 002 name text NOT NULL
+column runs 003 at timestamp with time zone NOT NULL
+column targetDependencies 001 revision integer NOT NULL
+column targetDependencies 002 package text NOT NULL
+column targetDependencies 003 target text NOT NULL
+column targetDependencies 004 kind text NOT NULL
+column targetDependencies 005 name text NOT NULL
+column targetDependencies 006 provider text
+column targetDependencies 007 platforms text NOT NULL
+column targetDependencies 008 traits text NOT NULL
+column targets 001 revision integer NOT NULL
+column targets 002 package text NOT NULL
+column targets 003 name text NOT NULL
+column targets 004 kind text NOT NULL
+column targets 005 path text
+column targets 006 files integer NOT NULL
+column targets 007 lines integer NOT NULL
+column targets 008 concept text NOT NULL
+column targets 009 exposed boolean NOT NULL
+column targets 010 members integer NOT NULL
+constraint declarations declarations_revision_fkey1 FOREIGN KEY (revision) REFERENCES "repositoryRevisions"(id) ON DELETE CASCADE
+constraint failures failures_revision_fkey FOREIGN KEY (revision) REFERENCES "repositoryRevisions"(id) ON DELETE CASCADE
+constraint governed governed_pkey PRIMARY KEY (revision, place)
+constraint governed governed_revision_fkey FOREIGN KEY (revision) REFERENCES "repositoryRevisions"(id) ON DELETE CASCADE
+constraint imports imports_revision_fkey FOREIGN KEY (revision) REFERENCES "repositoryRevisions"(id) ON DELETE CASCADE
+constraint packageDependencies packageDependencies_revision_fkey FOREIGN KEY (revision) REFERENCES "repositoryRevisions"(id) ON DELETE CASCADE
+constraint packageTraits packageTraits_revision_fkey FOREIGN KEY (revision) REFERENCES "repositoryRevisions"(id) ON DELETE CASCADE
+constraint packages packages_pkey PRIMARY KEY (revision, package)
+constraint packages packages_revision_fkey FOREIGN KEY (revision) REFERENCES "repositoryRevisions"(id) ON DELETE CASCADE
+constraint products products_revision_fkey FOREIGN KEY (revision) REFERENCES "repositoryRevisions"(id) ON DELETE CASCADE
+constraint repositoryRevisions repositoryRevisions_pkey PRIMARY KEY (id)
+constraint runMembers runMembers_pkey PRIMARY KEY (run, revision)
+constraint runMembers runMembers_revision_fkey FOREIGN KEY (revision) REFERENCES "repositoryRevisions"(id)
+constraint runMembers runMembers_run_fkey FOREIGN KEY (run) REFERENCES runs(id) ON DELETE CASCADE
+constraint runs runs_pkey PRIMARY KEY (id)
+constraint targetDependencies targetDependencies_revision_fkey FOREIGN KEY (revision) REFERENCES "repositoryRevisions"(id) ON DELETE CASCADE
+constraint targets targets_revision_fkey1 FOREIGN KEY (revision) REFERENCES "repositoryRevisions"(id) ON DELETE CASCADE
+index declarationsTarget CREATE INDEX "declarationsTarget" ON public.declarations USING btree (revision, package, target)
+index failuresPackage CREATE INDEX "failuresPackage" ON public.failures USING btree (revision, package)
+index governed_pkey CREATE UNIQUE INDEX governed_pkey ON public.governed USING btree (revision, place)
+index importsPackage CREATE INDEX "importsPackage" ON public.imports USING btree (revision, package, target)
+index packageDependenciesKey CREATE UNIQUE INDEX "packageDependenciesKey" ON public."packageDependencies" USING btree (revision, package, identity)
+index packageDependenciesRepository CREATE INDEX "packageDependenciesRepository" ON public."packageDependencies" USING btree (repository)
+index packageTraitsKey CREATE UNIQUE INDEX "packageTraitsKey" ON public."packageTraits" USING btree (revision, package, name)
+index packages_pkey CREATE UNIQUE INDEX packages_pkey ON public.packages USING btree (revision, package)
+index productsKey CREATE UNIQUE INDEX "productsKey" ON public.products USING btree (revision, package, name)
+index repositoryRevisionsClean CREATE UNIQUE INDEX "repositoryRevisionsClean" ON public."repositoryRevisions" USING btree (repository, head, reader) WHERE (NOT dirty)
+index repositoryRevisions_pkey CREATE UNIQUE INDEX "repositoryRevisions_pkey" ON public."repositoryRevisions" USING btree (id)
+index runMembersRevision CREATE INDEX "runMembersRevision" ON public."runMembers" USING btree (revision, run)
+index runMembers_pkey CREATE UNIQUE INDEX "runMembers_pkey" ON public."runMembers" USING btree (run, revision)
+index runs_pkey CREATE UNIQUE INDEX runs_pkey ON public.runs USING btree (id)
+index targetDependenciesPackage CREATE INDEX "targetDependenciesPackage" ON public."targetDependencies" USING btree (revision, package, target)
+index targetsKey CREATE UNIQUE INDEX "targetsKey" ON public.targets USING btree (revision, package, name)

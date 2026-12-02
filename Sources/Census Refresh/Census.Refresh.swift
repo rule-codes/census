@@ -1,0 +1,246 @@
+import Byte
+public import Cardinal
+public import Census
+import Census_Inventory
+import Census_Store
+public import GitHub_Standard
+import GitHub_HTTP_Client
+public import HTTP
+public import HTTP_Client
+public import ISO_9075_Call_Level_Interface
+import RFC_3986
+import RFC_9110
+import Tagged
+public import Time
+
+extension Census {
+    /// Keeps the census of one organization fresh without reading a repository itself: a reader on another machine
+    /// reads what moved and sends it, and this stores each document as a run that carries every other repository over
+    /// from the latest run. After a push, and on a timer, it only starts that reader, which compares the fleet's
+    /// pushed heads with ``held()`` and reads what differs. So a missed push, a reader that failed and a census that
+    /// holds nothing yet are all mended by the next start. Only repositories of the control organization are taken,
+    /// and never one that `hidden` names. After each run it stores, it keeps the latest runs, at most `kept` of them
+    /// and no more than together hold `revisions` revisions, and removes the rest with every revision no kept run
+    /// holds (``Census/Store/prune(keeping:holding:)``).
+    public actor Refresh {
+        let database: any ISO.`9075`.Database
+        let source: Source
+        let kept: Cardinal
+        let revisions: Cardinal
+        let now: @Sendable () -> Time.Instant
+        let say: @Sendable (Swift.String) -> Void
+        /// The fleet as last listed; empty until the first listing.
+        var fleet: Swift.Set<Census.Repository.ID> = []
+        nonisolated let signals: AsyncStream<Void>
+        let signal: AsyncStream<Void>.Continuation
+
+        public init<Database: ISO.`9075`.Database>(
+            database: Database,
+            source: Source,
+            keeping kept: Cardinal = 100,
+            holding revisions: Cardinal = 2_000,
+            now: @escaping @Sendable () -> Time.Instant,
+            say: @escaping @Sendable (Swift.String) -> Void
+        ) {
+            self.database = database
+            self.source = source
+            self.kept = kept
+            self.revisions = revisions
+            self.now = now
+            self.say = say
+            (signals, signal) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
+        }
+    }
+}
+
+extension Census.Refresh {
+    /// Whose fleet it is, and how its reader is started.
+    public struct Source: Swift.Sendable {
+        /// The organization whose public repositories are the fleet.
+        public let control: GitHub.Owner.Login
+        /// The transport GitHub's API is asked over, and the token it is asked with.
+        public let http: HTTP.Client
+        public let token: Swift.String
+        /// The repositories never taken.
+        public let hidden: Swift.Set<Census.Repository.ID>
+        /// The workflow that reads the fleet, as a file of the control organization's `.github` repository.
+        public let workflow: Swift.String
+
+        public init(
+            control: GitHub.Owner.Login,
+            http: HTTP.Client,
+            token: Swift.String,
+            hidden: Swift.Set<Census.Repository.ID>,
+            workflow: Swift.String = "census.yml"
+        ) {
+            self.control = control
+            self.http = http
+            self.token = token
+            self.hidden = hidden
+            self.workflow = workflow
+        }
+    }
+}
+
+extension Census.Refresh {
+    /// Notes that `repository` was pushed: the reader is started. A hidden repository, or one of another
+    /// organization, is ignored.
+    public func pushed(_ repository: GitHub.Repository.Slug) {
+        guard repository.owner.underlying.lowercased() == source.control.underlying.lowercased(), !hides(repository.description) else { return }
+        signal.yield()
+    }
+
+    /// Runs until cancelled: it starts the reader after each push, and every `interval`, starting now, after it
+    /// listed the fleet. Pushes that arrive while the reader is being started start it once more, together.
+    public func run(every interval: Duration) async {
+        await withTaskGroup(of: Void.self) { group in
+            group.addTask { [signals] in
+                for await _ in signals { await self.start() }
+            }
+            group.addTask {
+                while !Task.isCancelled {
+                    await self.list()
+                    do { try await Task.sleep(for: interval) } catch { return }
+                }
+            }
+            await group.waitForAll()
+        }
+    }
+
+    /// What the census holds now, for its reader to compare the fleet with.
+    public func held() async throws(Census.Refresh.Failure) -> Held {
+        do throws(ISO.`9075`.Error) {
+            return Held(reader: Census.Revision.Facts.version, heads: try await Self.heads(on: database))
+        } catch {
+            throw .database("\(error)")
+        }
+    }
+
+    /// Stores the document in `bytes` as a run that carries every other repository of the latest run the fleet still
+    /// holds. A document of another reader's version, one that names a repository outside the control organization
+    /// or a hidden one, and one read with uncommitted changes are refused whole, and nothing is stored.
+    public func received(_ bytes: [Swift.UInt8]) async throws(Census.Refresh.Failure) -> Census.Run.Ingestion {
+        let at = now()
+        let document: Census.Inventory.Document
+        do throws(Census.Inventory.Error) {
+            document = try Census.Inventory.Document(parsing: bytes)
+        } catch {
+            throw .document("\(error)")
+        }
+        guard document.reader == Census.Revision.Facts.version else {
+            throw .refused("the document's reader is version \(document.reader); this census stores version \(Census.Revision.Facts.version)")
+        }
+        let reading: Census.Run.Reading
+        do throws(Census.Inventory.Error) {
+            reading = try Census.Run.Reading(document.tables, name: "\(at.secondsSinceUnixEpoch)", at: at)
+        } catch {
+            throw .document("\(error)")
+        }
+        guard !reading.revisions.isEmpty else { throw .refused("the document holds no repository") }
+        for facts in reading.revisions {
+            let repository = facts.revision.repository.id.underlying
+            guard repository.lowercased().hasPrefix(source.control.underlying.lowercased() + "/"), !hides(repository) else {
+                throw .refused("\(repository) is no repository of this census")
+            }
+            guard !facts.revision.dirty else { throw .refused("\(repository) was read with uncommitted changes") }
+        }
+        let ingestion: Census.Run.Ingestion
+        do throws(ISO.`9075`.Error) {
+            ingestion = try await Self.store(reading, carrying: true, within: fleet.isEmpty ? nil : fleet, keeping: kept, holding: revisions, on: database)
+        } catch {
+            throw .database("\(error)")
+        }
+        say("census: run \(ingestion.run.underlying) holds \(reading.revisions.map(\.revision.repository.id.underlying).joined(separator: ", "))")
+        return ingestion
+    }
+}
+
+extension Census.Refresh {
+    func hides(_ repository: Swift.String) -> Swift.Bool {
+        source.hidden.contains { $0.underlying.lowercased() == repository.lowercased() }
+    }
+
+    /// Lists the fleet, so that a repository it no longer holds leaves the next run, and starts the reader.
+    func list() async {
+        do throws(Census.Refresh.Failure) {
+            let listed = try await Self.listing(source)
+            fleet = Swift.Set(listed.map(\.description).filter { !hides($0) }.map { Census.Repository.ID($0) })
+            say("census: \(fleet.count) public repositories")
+        } catch {
+            say("census: the fleet could not be listed: \(error)")
+        }
+        signal.yield()
+    }
+
+    /// Starts the reader, and says so, or why it did not start.
+    func start() async {
+        do throws(Census.Refresh.Failure) {
+            try await Self.start(source)
+            say("census: the reader was started")
+        } catch {
+            say("census: the reader was not started: \(error)")
+        }
+    }
+
+    static func heads<Database: ISO.`9075`.Database>(on database: Database) async throws(ISO.`9075`.Error) -> [Census.Repository.ID: Swift.String] {
+        try await Census.Store(database).heads()
+    }
+
+    static func store<Database: ISO.`9075`.Database>(
+        _ reading: Census.Run.Reading,
+        carrying: Swift.Bool,
+        within fleet: Swift.Set<Census.Repository.ID>?,
+        keeping kept: Cardinal,
+        holding revisions: Cardinal,
+        on database: Database
+    ) async throws(ISO.`9075`.Error) -> Census.Run.Ingestion {
+        let store = Census.Store(database)
+        let ingestion =
+            carrying ? try await store.ingest(reading, carrying: nil, within: fleet) : try await store.ingest(reading)
+        try await store.prune(keeping: kept, holding: revisions)
+        return ingestion
+    }
+
+    /// The public repositories of the control organization that are neither archived nor disabled.
+    static func listing(_ source: Source) async throws(Census.Refresh.Failure) -> [GitHub.Repository.Slug] {
+        let client = GitHub.Organization.Repositories.Client(http: source.http, token: source.token)
+        guard let first = GitHub.Page.Number(rawValue: 1), let size = GitHub.Page.Size(rawValue: 100),
+            let pages = GitHub.Organization.Repositories.Traversal.Limit.Pages(rawValue: 100),
+            let items = GitHub.Organization.Repositories.Traversal.Limit.Items(rawValue: 10_000)
+        else { throw .listing("the listing's limits are out of range") }
+        let request = GitHub.Organization.Repositories.Request(organization: .init(source.control.underlying), type: .all, page: first, size: size)
+        do {
+            let summaries = try await client.all(request, limit: .init(pages: pages, items: items), duplicate: .first, order: .server)
+            return summaries
+                .filter { !$0.archived && !$0.disabled && $0.visibility.rawValue == "public" }
+                .map { GitHub.Repository.Slug(owner: source.control, name: $0.name) }
+        } catch {
+            throw .listing("cannot list the repositories of \(source.control): \(error)")
+        }
+    }
+
+    /// Asks GitHub to run the source's workflow on the main branch of the control organization's `.github`
+    /// repository. A stand-in until rule-codes/github#1 gives the client this request; it is deleted then.
+    static func start(_ source: Source) async throws(Census.Refresh.Failure) {
+        let address = "https://api.github.com/repos/\(source.control.underlying)/.github/actions/workflows/\(source.workflow)/dispatches"
+        let message: IETF.RFC.`9110`.Message.Request<[Byte]>
+        do {
+            var headers = IETF.RFC.`9110`.Message.Headers()
+            headers.append(try .init(name: "Accept", value: "application/vnd.github+json"))
+            headers.append(try .init(name: "Authorization", value: "Bearer \(source.token)"))
+            headers.append(try .init(name: "User-Agent", value: "census"))
+            headers.append(try .init(name: "X-GitHub-Api-Version", value: "2022-11-28"))
+            headers.append(try .init(name: "Content-Type", value: "application/json"))
+            message = .init(method: .post, target: .resource(try IETF.RFC.`3986`.URI(address)), headers: headers, content: [Byte](utf8: #"{"ref":"main"}"#))
+        } catch {
+            throw .start("the request could not be written")
+        }
+        let response: IETF.RFC.`9110`.Message.Response<[Byte]>
+        do throws(HTTP.Client.Error) {
+            response = try await source.http.send(message)
+        } catch {
+            throw .start("\(error)")
+        }
+        guard response.status.code == 204 else { throw .start("GitHub answered \(response.status.code)") }
+    }
+}

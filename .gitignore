@@ -1,0 +1,17 @@
+/*
+!/Sources
+!/Tests
+!/Package.swift
+!/README.md
+!/LICENSE.md
+!/.gitignore
+!/census-server
+
+/Sources/**
+!/Sources/**/
+!/Sources/**/*.swift
+!/Sources/**/Migrations.lock
+/Tests/**
+!/Tests/**/
+!/Tests/**/*.swift
+!/Tests/**/__Snapshots__/*

@@ -1,0 +1,15 @@
+/*
+!/Sources
+!/Tests
+!/Package.swift
+!/README.md
+!/LICENSE.md
+!/.gitignore
+
+/Sources/**
+!/Sources/**/
+!/Sources/**/*.swift
+/Tests/**
+!/Tests/**/
+!/Tests/**/*.swift
+!/Tests/**/__Snapshots__/*

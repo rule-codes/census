@@ -1,0 +1,32 @@
+public import Census
+import GitHub_Standard
+import SPM_Standard
+public import SQL
+import SQL_Macros
+public import Tagged
+
+extension Census.Package.Dependency {
+    @Table("packageDependencies")
+    public struct Record: SQL::Table, Equatable, Sendable {
+        public let revision: Int
+        public let package: String
+        public let identity: String
+        public let kind: String
+        public let location: String
+        public let requirement: String
+        public let traits: String
+        /// The origin its location names, lowercased, which a fleet rule joins to the run's repositories.
+        public let repository: String?
+
+        public init(_ dependency: Census.Package.Dependency, revision: Census.Revision.ID) {
+            self.revision = revision.underlying
+            package = dependency.package.underlying
+            identity = dependency.identity.underlying
+            kind = dependency.kind.rawValue
+            location = dependency.location
+            requirement = dependency.requirement
+            traits = Census.Stored.list(dependency.traits)
+            repository = GitHub.Repository.Slug(dependency)?.description.lowercased()
+        }
+    }
+}

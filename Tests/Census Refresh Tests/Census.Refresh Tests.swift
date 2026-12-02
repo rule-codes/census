@@ -1,0 +1,102 @@
+import Cardinal
+import Census
+import Census_Inventory
+import Census_Store
+import Census_Test_Support
+import GitHub_Standard
+import Git_Standard
+import HTTP_Client
+import JSON
+import RFC_9110
+import SQLite
+import Tagged
+import Testing
+import Time
+
+@testable import Census_Refresh
+
+@Suite struct `Census.Refresh Tests` {
+    /// A source whose GitHub answers every request with `status`.
+    static func source(answering status: Int = 204) -> Census.Refresh.Source {
+        .init(
+            control: "rule-codes",
+            http: .answered { _ in .init(status: .init(status), headers: [], content: []) },
+            token: "invented",
+            hidden: ["rule-codes/hidden"]
+        )
+    }
+
+    static func refresh(over database: SQLite.Database) -> Census.Refresh {
+        Census.Refresh(database: database, source: source(), now: { .init(secondsSinceUnixEpoch: 1_800_000_000) }, say: { _ in })
+    }
+
+    /// The invented fleet's repositories of the one organization.
+    static var fleet: Census.Run.Reading {
+        var reading = Census.Run.Reading.sound(in: .one)
+        reading.revisions.removeAll { !$0.revision.repository.id.underlying.hasPrefix("rule-codes/") }
+        return reading
+    }
+
+    static func pushed(_ reading: Census.Run.Reading) -> [Census.Repository.ID: String] {
+        Dictionary(reading.revisions.map { ($0.revision.repository.id, $0.revision.commit.rawValue) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    /// The server's database stays small only because a refresh prunes after each run it stores.
+    @Test func `a run a refresh stores leaves only the runs it keeps`() async throws {
+        let database = try SQLite.Database()
+        try await Census.Store(database).install()
+        for _ in 0..<3 {
+            _ = try await Census.Refresh.store(.sound, carrying: false, within: nil, keeping: 2, holding: 1_000, on: database)
+        }
+        #expect(try await Census.Store(database).runs().map(\.id.underlying) == [2, 3])
+    }
+
+    /// The reader reads what moved and sends it in documents. Once every document is stored nothing has moved, so
+    /// the reader's next start reads nothing: without that it would read the same repositories for ever.
+    @Test func `documents received are stored as runs that carry the others, until nothing has moved`() async throws {
+        let database = try SQLite.Database()
+        try await Census.Store(database).install()
+        let refresh = Self.refresh(over: database)
+        let reading = Self.fleet
+        let pushed = Self.pushed(reading)
+        #expect(pushed.count > 2)
+        #expect(Census.Refresh.Held.moved(among: pushed, beyond: try await refresh.held()).count == pushed.count)
+        for part in Census.Run.Reading.parts(of: reading, holding: 2) {
+            _ = try await refresh.received(Census.Inventory.Document.bytes(of: .init(part)))
+        }
+        let held = try await refresh.held()
+        #expect(Census.Refresh.Held.moved(among: pushed, beyond: held) == [])
+        #expect(Census.Refresh.Held(parsing: Array(JSON(held).serialize().utf8)) == held)
+        #expect(Set(try await Census.Store(database).repositories()) == Set(pushed.keys))
+        // A document holds only what a store keeps, so the parts store what the whole reading stores.
+        let whole = try SQLite.Database()
+        try await Census.Store(whole).install()
+        _ = try await Census.Store(whole).ingest(reading)
+        #expect(try await Census.Store(database).tally() == Census.Store(whole).tally())
+    }
+
+    @Test func `a repository pushed since is the only one that moved`() async throws {
+        let held = Census.Refresh.Held(reader: 3, heads: ["rule-codes/alpha": "a", "rule-codes/beta": "b"])
+        let pushed: [Census.Repository.ID: String] = ["Rule-Codes/Alpha": "a", "rule-codes/beta": "c", "rule-codes/gamma": "d"]
+        #expect(Census.Refresh.Held.moved(among: pushed, beyond: held) == ["rule-codes/beta", "rule-codes/gamma"])
+    }
+
+    @Test func `a document of another reader, of another fleet or of no reading is not stored`() async throws {
+        let database = try SQLite.Database()
+        try await Census.Store(database).install()
+        let refresh = Self.refresh(over: database)
+        let other = Census.Inventory.Document(reader: Census.Revision.Facts.version + 1, tables: .init(Self.fleet))
+        await #expect(throws: Census.Refresh.Failure.self) { try await refresh.received(Census.Inventory.Document.bytes(of: other)) }
+        await #expect(throws: Census.Refresh.Failure.self) {
+            try await refresh.received(Census.Inventory.Document.bytes(of: .init(.sound(in: .organizations))))
+        }
+        await #expect(throws: Census.Refresh.Failure.self) { try await refresh.received(Array("not json".utf8)) }
+        await #expect(throws: Census.Refresh.Failure.self) { try await refresh.received(Array(#"{"reader":\#(Census.Revision.Facts.version)}"#.utf8)) }
+        #expect(try await Census.Store(database).runs().isEmpty)
+    }
+
+    @Test func `the reader is started by one request GitHub answers with 204`() async throws {
+        try await Census.Refresh.start(Self.source())
+        await #expect(throws: Census.Refresh.Failure.start("GitHub answered 404")) { try await Census.Refresh.start(Self.source(answering: 404)) }
+    }
+}

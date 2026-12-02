@@ -1,0 +1,43 @@
+public import Census
+import GitHub_Standard
+import Git_Standard
+import Package
+public import SQL
+import SQL_Macros
+public import Tagged
+
+extension Census.Revision {
+    /// A revision's row. Every fact row names one by its `id`.
+    @Table("repositoryRevisions")
+    public struct Record: SQL::Table, Equatable, Sendable {
+        public let id: Int
+        public let repository: String
+        /// The layer the revision states for its organization; none when it states none.
+        public let layer: String?
+        /// The class the revision states, and the destination it states with `pre-institute`.
+        public let `class`: String?
+        public let destination: String?
+        /// Why its metadata could not be read; none when it was read or it has none.
+        public let unread: String?
+        public let concept: String
+        public let head: String
+        /// The version of the reader that read it, ``Census/Revision/Facts/version``: a clean revision read by
+        /// another version is another revision, and is read again.
+        public let reader: Int
+        public let dirty: Bool
+
+        public init(_ facts: Census.Revision.Facts, id: Census.Revision.ID) {
+            let revision = facts.revision
+            self.id = id.underlying
+            repository = revision.repository.id.underlying
+            layer = facts.metadata.layer?.rawValue
+            `class` = facts.metadata.class.map { Census.Repository.Class.Name($0).rawValue }
+            destination = facts.metadata.class?.destination?.underlying
+            unread = facts.metadata.unread
+            concept = Package::Package.Concept(revision.repository.id).text
+            head = revision.commit.rawValue
+            reader = Census.Revision.Facts.version
+            dirty = revision.dirty
+        }
+    }
+}

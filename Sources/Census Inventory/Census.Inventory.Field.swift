@@ -1,0 +1,38 @@
+import Census
+import JSON
+
+extension Census.Inventory {
+    /// One value of a flat row, as a table's file holds it.
+    enum Field: Hashable {
+        case text(Swift.String)
+        case number(Int)
+        case flag(Bool)
+    }
+}
+
+extension Census.Inventory.Field {
+    /// A word of a closed vocabulary, as a flat row spells it: a kind, an access level, a position.
+    static func word(_ word: some RawRepresentable<Swift.String>) -> Self {
+        .text(word.rawValue)
+    }
+
+    /// A word that may be absent: an empty column.
+    static func word(_ word: (some RawRepresentable<Swift.String>)?) -> Self {
+        .text(word?.rawValue ?? "")
+    }
+}
+
+extension JSON {
+    /// A flat row as the JSON object its table's file holds: the columns in the order given.
+    init(_ columns: [(Swift.String, Census.Inventory.Field)]) {
+        self = .object(
+            columns.map { column, field in
+                switch field {
+                case .text(let value): (column, .string(value))
+                case .number(let value): (column, .number(value))
+                case .flag(let value): (column, .bool(value))
+                }
+            }
+        )
+    }
+}
