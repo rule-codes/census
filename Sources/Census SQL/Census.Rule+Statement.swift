@@ -132,7 +132,7 @@ extension Census.Rule {
     /// alone.
     static var own: ISO.`9075`.Fragment {
         """
-        "own" AS (
+        "own" AS MATERIALIZED (
             SELECT DISTINCT y."revision" AS "revision", y."package" AS "package", y."path" AS "path",
                 y."requirements" AS "requirements", y."kind" AS "kind", y."cases" AS "cases", y."claimed" AS "claimed",
                 y."concept" AS "concept", y."enclosing" AS "enclosing"
@@ -151,7 +151,7 @@ extension Census.Rule {
     /// enums without cases.
     static var glue: ISO.`9075`.Fragment {
         """
-        "glue" AS (
+        "glue" AS MATERIALIZED (
             SELECT o."revision" AS "revision", o."package" AS "package"
             FROM \(Census.Package.Record.self) o
             JOIN "placed" r ON r."id" = o."revision"
