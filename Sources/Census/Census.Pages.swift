@@ -1,4 +1,4 @@
-public import Interface_Macro
+public import Interface
 
 extension Census {
     /// What a client may ask of the census: the work list, the findings and the runs. Each question is a public

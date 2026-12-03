@@ -76,7 +76,7 @@ let package = Package(
                 .product(name: "Git Standard", package: "git-standard"),
                 .product(name: "GitHub Standard", package: "github-standard"),
                 .product(name: "Time", package: "time"),
-                .product(name: "Interface Macro", package: "interface"),
+                .product(name: "Interface", package: "interface"),
             ]
         ),
         .target(
