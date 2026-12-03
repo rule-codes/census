@@ -3,8 +3,6 @@ public import Census
 import Census_Rules
 import Census_Store
 public import ISO_9075_Call_Level_Interface
-import SQL
-import SQL_Migrations
 import Tagged
 
 extension Census {
@@ -25,10 +23,16 @@ extension Census.Laws {
         func count(_ reading: Census.Run.Reading) -> Cardinal { Cardinal(UInt(reading.revisions.count)) }
         let store = Census.Store(database)
         let rules = Census.Rules(database)
-        do throws(SQL.Migrator<Database>.Error) {
-            try await store.install()
-            try await store.install()
-        } catch {
+        func failure<Failure: Swift.Error>(installingTwice install: () async throws(Failure) -> Void) async -> Failure? {
+            do throws(Failure) {
+                try await install()
+                try await install()
+                return nil
+            } catch {
+                return error
+            }
+        }
+        if let error = await failure(installingTwice: store.install) {
             return [.init(law: "the schema installs, twice as once", expected: "no error", actual: "\(error)")]
         }
         expect("an empty store has no findings", try await rules.findings(), [])

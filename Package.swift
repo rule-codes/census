@@ -264,8 +264,6 @@ let package = Package(
                 .product(name: "Text", package: "text"),
                 .product(name: "Version", package: "version"),
                 .product(name: "Path", package: "path"),
-                .product(name: "SQL", package: "sql"),
-                .product(name: "SQL Migrations", package: "sql"),
                 .product(name: "Time", package: "time"),
             ]
         ),
