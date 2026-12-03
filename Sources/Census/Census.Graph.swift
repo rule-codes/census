@@ -25,8 +25,10 @@ extension Census.Graph {
     public func findings(of rule: Census.Rule) -> [Census.Finding] {
         switch rule {
         case .packageCycle: cycles
+
         case .kindPackage:
             kinds.filter { $0.round != nil }.map { .init(rule: .kindPackage, package: $0.package, detail: $0.parent.underlying) }
+
         default: []
         }
     }
@@ -58,7 +60,8 @@ extension Census.Graph {
         var findings: [Census.Finding] = []
         for (source, targets) in out {
             guard let from = package[source] else { continue }
-            let next = targets
+            let next =
+                targets
                 .filter { reached(from: $0).contains(source) }
                 .compactMap { package[$0]?.underlying }
                 .min { $0.utf8.lexicographicallyPrecedes($1.utf8) }

@@ -1,7 +1,7 @@
+import Cardinal
 public import Census
 import Census_SQL
 public import ISO_9075_Call_Level_Interface
-import Cardinal
 import SQL
 public import Tagged
 
@@ -28,7 +28,8 @@ extension Census.Store {
                 uniquingKeysWith: { first, _ in first }
             )
             let members = try Census.Run.Member.where { $0.run.eq(carried) }.fetch.all(connection)
-            let joining = members
+            let joining =
+                members
                 .filter { member in
                     let repository = (repositories[member.revision] ?? "").lowercased()
                     return !read.contains(repository) && kept.map { $0.contains(repository) } ?? true

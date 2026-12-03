@@ -5,11 +5,11 @@ import Census_Rules
 import Census_Store
 import File_System
 import File_System_Test_Support
-import GitHub_Standard
-import Git_Standard
+import Git
+import GitHub
 import Package
+import Package_Manager_Model
 import Path
-import SPM_Standard
 import SQLite
 import Tagged
 import Testing

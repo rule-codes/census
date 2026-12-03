@@ -23,7 +23,7 @@ import Testing
 struct `Census_Schema on PostgreSQL` {
     @Test func `a fresh PostgreSQL database holds the recorded schema`() async throws {
         let database = PostgreSQL.TestDatabase.database
-        try await Census_Schema.migrator().migrate(database)
+        try await Census_Schema::Census_Schema.migrator().migrate(database)
         let rows = try await database.read { connection in
             try #sql(
                 """

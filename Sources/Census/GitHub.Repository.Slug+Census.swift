@@ -1,4 +1,4 @@
-public import GitHub_Standard
+public import GitHub
 import Tagged
 
 extension GitHub.Repository.Slug {

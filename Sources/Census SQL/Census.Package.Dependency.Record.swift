@@ -1,13 +1,13 @@
 public import Census
-import GitHub_Standard
-import SPM_Standard
+import GitHub
+import Package_Manager_Model
 public import SQL
 import SQL_Macros
 public import Tagged
 
 extension Census.Package.Dependency {
     @Table("packageDependencies")
-    public struct Record: SQL::Table, Equatable, Sendable {
+    public struct Record: SQL::SQL.Table, Equatable, Sendable {
         public let revision: Int
         public let package: String
         public let identity: String

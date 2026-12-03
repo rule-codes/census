@@ -1,15 +1,15 @@
 public import Cardinal
 public import Census
 import Package
+import Package_Manager_Model
 import Path
-import SPM_Standard
 public import SQL
 import SQL_Macros
 public import Tagged
 
 extension Census.Target {
     @Table("targets")
-    public struct Record: SQL::Table, Equatable, Sendable {
+    public struct Record: SQL::SQL.Table, Equatable, Sendable {
         public let revision: Int
         public let package: String
         public let name: String

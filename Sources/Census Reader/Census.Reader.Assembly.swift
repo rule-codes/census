@@ -1,6 +1,6 @@
 internal import Cardinal
 internal import Census
-internal import GitHub_Standard
+internal import GitHub
 internal import Package
 internal import Package_Manager
 internal import Path
@@ -191,10 +191,12 @@ extension Census.Reader.Assembly {
                 kind = .target
                 name = named.underlying
                 from = nil
+
             case .product(let named, let package):
                 kind = .product
                 name = named.underlying
                 from = package
+
             case .byName(let named):
                 kind = graph.sameTarget(named, package: target.package) == nil ? .product : .target
                 name = named
@@ -269,10 +271,13 @@ extension Census.Reader.Assembly {
                 switch dependency.source {
                 case .fileSystem(_, let path):
                     found = Self.relative(Self.normalize(path, in: directory), root: root).flatMap { byPath[$0] }
+
                 case .sourceControl(_, .local(let path), _):
                     found = Self.relative(Self.normalize(path, in: directory), root: root).flatMap { byPath[$0] }
+
                 case .sourceControl(_, .remote(let uri), _):
                     found = GitHub.Repository.Slug(remote: "\(uri)").flatMap(canonical)
+
                 case .registry:
                     found = nil
                 }

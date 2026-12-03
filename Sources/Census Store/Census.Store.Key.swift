@@ -1,5 +1,5 @@
 import Census
-import Git_Standard
+import Git
 import Tagged
 
 extension Census.Store {

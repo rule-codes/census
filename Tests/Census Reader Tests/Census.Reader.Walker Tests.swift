@@ -1,8 +1,8 @@
 import Cardinal
 import Census
 import Package
+import Package_Manager_Model
 import Path
-import SPM_Standard
 import Tagged
 import Testing
 import Text

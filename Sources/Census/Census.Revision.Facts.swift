@@ -1,5 +1,5 @@
 import Package
-import SPM_Standard
+import Package_Manager_Model
 import Tagged
 
 extension Census.Revision {
@@ -80,7 +80,7 @@ extension Census.Revision.Facts {
         var reached: Set<Exposed> = []
         var pending: [Exposed] = []
         for product in products {
-            guard case .library(_) = product.kind else { continue }
+            guard case .library = product.kind else { continue }
             pending += product.targets.map { .init(package: product.package, target: $0) }
         }
         while let next = pending.popLast() {

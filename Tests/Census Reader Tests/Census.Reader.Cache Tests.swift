@@ -2,9 +2,8 @@ import Async_Fanout
 import Census
 import File_System
 import File_System_Test_Support
-import GitHub_Standard
-import Git_Foundation
-import Git_Standard
+import Git
+import GitHub
 import JSON
 import Path
 import Tagged

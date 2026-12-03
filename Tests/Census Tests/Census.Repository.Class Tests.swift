@@ -1,6 +1,6 @@
 import Census
-import GitHub_Standard
-import SPM_Standard
+import GitHub
+import Package_Manager_Model
 import Tagged
 import Testing
 import Text

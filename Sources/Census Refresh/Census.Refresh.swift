@@ -3,7 +3,7 @@ public import Cardinal
 public import Census
 import Census_Inventory
 import Census_Store
-public import GitHub_Standard
+public import GitHub
 import GitHub_HTTP_Client
 public import HTTP
 public import HTTP_Client
@@ -92,7 +92,7 @@ extension Census.Refresh {
 
     /// Runs until cancelled: it starts the reader after each push, and every `interval`, starting now, after it
     /// listed the fleet. Pushes that arrive while the reader is being started start it once more, together.
-    public func run(every interval: Duration) async {
+    public func run(every interval: Duration, clock: some Clock<Duration> = ContinuousClock()) async {
         await withTaskGroup(of: Void.self) { group in
             group.addTask { [signals] in
                 for await _ in signals { await self.start() }
@@ -100,7 +100,7 @@ extension Census.Refresh {
             group.addTask {
                 while !Task.isCancelled {
                     await self.list()
-                    do { try await Task.sleep(for: interval) } catch { return }
+                    do { try await clock.sleep(for: interval) } catch { return }
                 }
             }
             await group.waitForAll()
@@ -211,7 +211,8 @@ extension Census.Refresh {
         let request = GitHub.Organization.Repositories.Request(organization: .init(source.control.underlying), type: .all, page: first, size: size)
         do {
             let summaries = try await client.all(request, limit: .init(pages: pages, items: items), duplicate: .first, order: .server)
-            return summaries
+            return
+                summaries
                 .filter { !$0.archived && !$0.disabled && $0.visibility.rawValue == "public" }
                 .map { GitHub.Repository.Slug(owner: source.control, name: $0.name) }
         } catch {

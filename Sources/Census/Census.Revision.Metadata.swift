@@ -1,4 +1,4 @@
-public import GitHub_Standard
+public import GitHub
 public import Tagged
 
 extension Census.Revision {

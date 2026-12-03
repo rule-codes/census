@@ -11,7 +11,7 @@ extension Census.Declaration {
     /// A public declaration, with what the rules join on. The store keeps a revision's public declarations alone: no
     /// rule asks of another.
     @Table("declarations")
-    public struct Record: SQL::Table, Equatable, Sendable {
+    public struct Record: SQL::SQL.Table, Equatable, Sendable {
         public let revision: Int
         public let package: String
         public let target: String

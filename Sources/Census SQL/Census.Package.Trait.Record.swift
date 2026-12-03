@@ -5,7 +5,7 @@ public import Tagged
 
 extension Census.Package.Trait {
     @Table("packageTraits")
-    public struct Record: SQL::Table, Equatable, Sendable {
+    public struct Record: SQL::SQL.Table, Equatable, Sendable {
         public let revision: Int
         public let package: String
         public let name: String

@@ -7,7 +7,7 @@ extension Census_Schema {
 }
 
 extension Census_Schema.Version1 {
-    static var statements: [SQLQueryExpression<Void>] {
+    static var statements: [SQL.Expression<Void>] {
         [
             #sql(
                 """

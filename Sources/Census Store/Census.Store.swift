@@ -3,7 +3,7 @@ public import Census
 import Census_SQL
 import Census_Schema
 public import ISO_9075_Call_Level_Interface
-import SQL
+public import SQL
 import SQL_Macros
 public import SQL_Migrations
 import Tagged
@@ -21,7 +21,7 @@ extension Census {
 
 extension Census.Store {
     /// Brings the database to the current schema version.
-    public func install() async throws(Migrator<Database>.Error) {
+    public func install() async throws(SQL.Migrator<Database>.Error) {
         try await Census_Schema.migrator(for: Database.self).migrate(database)
     }
 
@@ -133,7 +133,7 @@ extension Census.Store {
     }
 
     /// Inserts `rows` in batches, a statement each.
-    static func insert<Row: SQL::Table>(
+    static func insert<Row: SQL::SQL.Table>(
         _ rows: [Row],
         on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
     ) throws(ISO.`9075`.Error) where Row.QueryOutput == Row {
@@ -233,7 +233,7 @@ extension Census.Store {
     }
 
     /// The statement that removes the rows of `table` whose revision no run holds.
-    static func orphaned<Row: SQL::Table>(_ table: Row.Type) -> SQLQueryExpression<Void> {
+    static func orphaned<Row: SQL::SQL.Table>(_ table: Row.Type) -> SQL.Expression<Void> {
         #sql(
             """
             DELETE FROM \(table) WHERE "revision" NOT IN (SELECT "revision" FROM \(Census.Run.Member.self))

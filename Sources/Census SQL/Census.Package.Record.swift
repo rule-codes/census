@@ -6,7 +6,7 @@ import Version
 
 extension Census.Package {
     @Table("packages")
-    public struct Record: SQL::Table, Equatable, Sendable {
+    public struct Record: SQL::SQL.Table, Equatable, Sendable {
         public let revision: Int
         public let package: String
         public let name: String

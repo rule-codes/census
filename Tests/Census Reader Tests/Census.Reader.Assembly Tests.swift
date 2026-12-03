@@ -3,12 +3,12 @@ import Census
 import Census_Inventory
 import Census_Rules
 import Census_Store
-import GitHub_Standard
-import Git_Standard
+import Git
+import GitHub
 import Package
 import Package_Manager
+import Package_Manager_Model
 import Path
-import SPM_Standard
 import SQLite
 import Tagged
 import Testing
@@ -134,7 +134,7 @@ import Version
         _ = try await store.ingest(reading)
         #expect(
             try await Census.Rules(database).findings() == [
-                .init(rule: .unreadManifest, package: "swift-molecules/swift-alpha-beta/Examples", detail: "invented"),
+                .init(rule: .unreadManifest, package: "swift-molecules/swift-alpha-beta/Examples", detail: "invented")
             ]
         )
     }

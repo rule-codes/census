@@ -1,8 +1,8 @@
 public import Async_Fanout
 public import Census
 public import Census_Reader
+public import GitHub
 import GitHub_HTTP_Client
-public import GitHub_Standard
 import HTTP_Client
 import HTTP_Client_Network
 import JSON

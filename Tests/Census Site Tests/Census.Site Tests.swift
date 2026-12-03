@@ -93,8 +93,10 @@ import Testing
         let before = Set(try await store.repositories(in: first.run).map(\.underlying))
         let after = Set(try await store.repositories(in: second.run).map(\.underlying))
         #expect(after == before)
-        #expect(try await Census.Pages(database, hiding: []).worklist(run: second.run, repository: nil)
-            == Census.Pages(database, hiding: []).worklist(run: first.run, repository: nil))
+        #expect(
+            try await Census.Pages(database, hiding: []).worklist(run: second.run, repository: nil)
+                == Census.Pages(database, hiding: []).worklist(run: first.run, repository: nil)
+        )
     }
 
     @Test func `a repository the fleet no longer holds is not carried`() async throws {

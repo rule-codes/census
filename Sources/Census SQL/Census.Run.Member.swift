@@ -1,5 +1,5 @@
 public import Census
-import GitHub_Standard
+import GitHub
 public import SQL
 import SQL_Macros
 public import Tagged
@@ -9,7 +9,7 @@ extension Census.Run {
     /// is no fact of its commit. Both are lowercased, as GitHub compares owner and repository names, and as a
     /// dependency's `repository` is.
     @Table("runMembers")
-    public struct Member: SQL::Table, Equatable, Sendable {
+    public struct Member: SQL::SQL.Table, Equatable, Sendable {
         public let run: Int
         public let revision: Int
         public let origin: String?

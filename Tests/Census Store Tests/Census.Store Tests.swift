@@ -2,10 +2,10 @@ import Cardinal
 import Census
 import Census_SQL
 import Census_Store
-import GitHub_Standard
 import Census_Test_Support
-import SPM_Standard
+import GitHub
 import Package
+import Package_Manager_Model
 import Path
 import SQL
 import SQL_Macros

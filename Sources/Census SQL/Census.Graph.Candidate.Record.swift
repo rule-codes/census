@@ -14,7 +14,7 @@ extension Census.Graph.Candidate {
 
 extension Census.Graph.Candidate {
     /// A statement whose rows are these.
-    public typealias Statement = SQLQueryExpression<Record>
+    public typealias Statement = SQL.Expression<Record>
 }
 
 extension Census.Graph.Candidate {

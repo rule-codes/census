@@ -94,6 +94,8 @@ extension Census.Rule {
     /// ignores the case of ASCII letters and PostgreSQL's does not. A start below 1 is read apart by the two engines,
     /// so the length is tested first.
     static func suffix(_ column: String, _ suffix: String) -> ISO.`9075`.Fragment {
+        // swift-linter:disable:next string utf8 scanning
+        // REASON: SQL LENGTH counts characters, not bytes, so the suffix is counted the same way.
         let length = suffix.unicodeScalars.count
         return """
             (LENGTH(\(raw: column)) >= \(raw: "\(length)") AND SUBSTR(\(raw: column), LENGTH(\(raw: column)) - \(raw: "\(length - 1)")) = \(bind: suffix))

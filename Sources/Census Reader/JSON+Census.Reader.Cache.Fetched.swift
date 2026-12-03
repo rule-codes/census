@@ -1,6 +1,6 @@
 public import Census
-internal import GitHub_Standard
-internal import Git_Standard
+internal import Git
+internal import GitHub
 public import JSON
 
 extension JSON {

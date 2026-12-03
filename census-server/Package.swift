@@ -37,8 +37,6 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/process", branch: "main"),
         .package(url: "https://github.com/rule-codes/tagged", branch: "main"),
         .package(url: "https://github.com/rule-codes/time", branch: "main"),
-        .package(url: "https://github.com/rule-codes/git-standard", branch: "main"),
-        .package(url: "https://github.com/rule-codes/github-standard", branch: "main"),
     ],
     targets: [
         // The composition: it opens the store on the database a command names, runs the migrator, and wires the
@@ -70,8 +68,8 @@ let package = Package(
                 .product(name: "Path", package: "path"),
                 .product(name: "Tagged", package: "tagged"),
                 .product(name: "Time", package: "time"),
-                .product(name: "Git Standard", package: "git-standard"),
-                .product(name: "GitHub Standard", package: "github-standard"),
+                .product(name: "Git", package: "git"),
+                .product(name: "GitHub", package: "github"),
                 .product(name: "GitHub HTTP Client", package: "github"),
                 .product(name: "HTTP Client", package: "http-client"),
                 .product(name: "HTTP Client Network", package: "http-client"),
@@ -112,8 +110,7 @@ let package = Package(
                 .product(name: "Path", package: "path"),
                 .product(name: "Tagged", package: "tagged"),
                 .product(name: "Time", package: "time"),
-                .product(name: "Git Standard", package: "git-standard"),
-                .product(name: "GitHub Standard", package: "github-standard"),
+                .product(name: "GitHub", package: "github"),
             ],
             exclude: ["__Snapshots__"]
         ),

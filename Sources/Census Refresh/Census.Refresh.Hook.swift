@@ -1,5 +1,5 @@
 public import Census
-public import GitHub_Standard
+public import GitHub
 import JSON
 import RFC_2104
 

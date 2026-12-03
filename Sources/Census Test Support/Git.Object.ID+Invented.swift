@@ -1,4 +1,4 @@
-public import Git_Standard
+public import Git
 import Tagged
 
 extension Git.Object.ID {

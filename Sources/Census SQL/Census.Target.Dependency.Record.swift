@@ -5,7 +5,7 @@ public import Tagged
 
 extension Census.Target.Dependency {
     @Table("targetDependencies")
-    public struct Record: SQL::Table, Equatable, Sendable {
+    public struct Record: SQL::SQL.Table, Equatable, Sendable {
         public let revision: Int
         public let package: String
         public let target: String

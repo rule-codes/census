@@ -30,12 +30,14 @@ extension Census.Reader.Assembly.Graph {
             switch dependency {
             case .target(let name):
                 if let found = sameTarget(name.underlying, package: package) { result.append(found) }
+
             case .byName(let name):
                 if let found = sameTarget(name, package: package) {
                     result.append(found)
                 } else {
                     for other in dependencyPackages[package].values { result += product(name, in: other) }
                 }
+
             case .product(let name, let from):
                 let token = from.underlying.lowercased()
                 let other =

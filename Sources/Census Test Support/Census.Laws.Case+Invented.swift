@@ -1,10 +1,10 @@
 import Cardinal
 public import Census
-import GitHub_Standard
-import Git_Standard
+import Git
+import GitHub
 import Package
+import Package_Manager_Model
 import Path
-import SPM_Standard
 import Tagged
 import Text
 import Time
@@ -372,7 +372,9 @@ extension Census.Laws.Case {
         let up = invented(form, .atoms, "nu", takes: [form.slug(.standards, "omicron")])
         let level = invented(form, .atoms, "pi", takes: [form.slug(.molecules, "xi")])
         var tested = invented(form, .atoms, "rho", targets: ["Rho", "Rho Test Support"])
-        tested.dependencies.append(.init(package: form.package(.atoms, "rho"), identity: .init(form.identity(.compositions, "sigma")), location: "https://github.com/\(form.slug(.compositions, "sigma")).git"))
+        tested.dependencies.append(
+            .init(package: form.package(.atoms, "rho"), identity: .init(form.identity(.compositions, "sigma")), location: "https://github.com/\(form.slug(.compositions, "sigma")).git")
+        )
         tested.targetDependencies += [
             .init(package: form.package(.atoms, "rho"), target: "Rho Tests", name: "Sigma", provider: .init(form.identity(.compositions, "sigma"))),
             .init(package: form.package(.atoms, "rho"), target: "Rho Test Support", name: "Sigma", provider: .init(form.identity(.compositions, "sigma"))),
@@ -415,7 +417,13 @@ extension Census.Laws.Case {
 
     /// Who a duplicated path falls on, and what a path is.
     static func duplicates(in form: Census.Laws.Form) -> [Self] {
-        func declared(_ facts: Census.Revision.Facts, _ path: Census.Declaration.Path, kind: Census.Declaration.Kind = .struct, requirements: String = "", target: Package::Target.Name? = nil) -> Census.Revision.Facts {
+        func declared(
+            _ facts: Census.Revision.Facts,
+            _ path: Census.Declaration.Path,
+            kind: Census.Declaration.Kind = .struct,
+            requirements: String = "",
+            target: Package::Target.Name? = nil
+        ) -> Census.Revision.Facts {
             var facts = facts
             let package = facts.packages[0].id
             let target = target ?? facts.targets[0].name
@@ -460,20 +468,26 @@ extension Census.Laws.Case {
             ),
             .init(
                 "a claim is read from the path's first component: a document under an authority's namespace is claimed by the name that holds the authority",
-                fleet(in: form, [
-                    declared(invented(form, .standards, "abc-1234", types: ["ABC"]), "Authority.ABC.1234.Value"),
-                    declared(invented(form, .standards, "authority-abc-1234", types: ["Authority"]), "Authority.ABC.1234.Value"),
-                ]),
+                fleet(
+                    in: form,
+                    [
+                        declared(invented(form, .standards, "abc-1234", types: ["ABC"]), "Authority.ABC.1234.Value"),
+                        declared(invented(form, .standards, "authority-abc-1234", types: ["Authority"]), "Authority.ABC.1234.Value"),
+                    ]
+                ),
                 asking: [.duplicatePath],
                 finds: [.init(rule: .duplicatePath, package: form.package(.standards, "abc-1234"), detail: "Authority.ABC.1234.Value")]
             ),
             .init(
                 "two types of one path under different requirements are two types, and under the same requirements one",
-                fleet(in: form, [
-                    declared(nu, "Nu.Rho", requirements: "Tag == Nu"),
-                    declared(declared(xi, "Nu.Rho", requirements: "Tag == Xi"), "Nu.Sigma", requirements: "Tag == Nu"),
-                    declared(invented(form, .atoms, "chi"), "Nu.Sigma", requirements: "Tag == Nu"),
-                ]),
+                fleet(
+                    in: form,
+                    [
+                        declared(nu, "Nu.Rho", requirements: "Tag == Nu"),
+                        declared(declared(xi, "Nu.Rho", requirements: "Tag == Xi"), "Nu.Sigma", requirements: "Tag == Nu"),
+                        declared(invented(form, .atoms, "chi"), "Nu.Sigma", requirements: "Tag == Nu"),
+                    ]
+                ),
                 asking: [.duplicatePath],
                 finds: [
                     .init(rule: .duplicatePath, package: form.package(.atoms, "chi"), detail: "Nu.Sigma where Tag == Nu"),
@@ -482,10 +496,13 @@ extension Census.Laws.Case {
             ),
             .init(
                 "a typealias duplicates a type, and a macro is no type",
-                fleet(in: form, [
-                    declared(nu, "Rho.Value", kind: .macro),
-                    declared(declared(xi, "Nu.Value", kind: .typealias), "Rho.Value", kind: .macro),
-                ]),
+                fleet(
+                    in: form,
+                    [
+                        declared(nu, "Rho.Value", kind: .macro),
+                        declared(declared(xi, "Nu.Value", kind: .typealias), "Rho.Value", kind: .macro),
+                    ]
+                ),
                 asking: [.duplicatePath],
                 finds: [.init(rule: .duplicatePath, package: form.package(.atoms, "xi"), detail: "Nu.Value")]
             ),
@@ -515,7 +532,7 @@ extension Census.Laws.Case {
                     target: target,
                     path: path,
                     kind: kind,
-                    cases: kind == .enum ? Cardinal(0) : nil,
+                    cases: kind == .enum ? .zero : nil,
                     file: .invented("Sources/\(target)/\(path).swift")
                 )
             }
@@ -536,15 +553,18 @@ extension Census.Laws.Case {
         return [
             .init(
                 "a package of extensions alone is glue, as is one of an enum without cases and its static functions; one with a struct or a macro is not",
-                fleet(in: form, [
-                    invented(form, .atoms, "nu"),
-                    invented(form, .atoms, "xi"),
-                    joining("nu-xi", [], isStatic: false),
-                    joining("xi-nu", [("XiNu", .enum)], isStatic: true),
-                    joining("nu-rho", [("NuRho", .struct)], isStatic: false),
-                    joining("nu-sigma", [("NuSigma", .macro)], isStatic: false),
-                    invented(form, .compositions, "tau", types: []),
-                ]),
+                fleet(
+                    in: form,
+                    [
+                        invented(form, .atoms, "nu"),
+                        invented(form, .atoms, "xi"),
+                        joining("nu-xi", [], isStatic: false),
+                        joining("xi-nu", [("XiNu", .enum)], isStatic: true),
+                        joining("nu-rho", [("NuRho", .struct)], isStatic: false),
+                        joining("nu-sigma", [("NuSigma", .macro)], isStatic: false),
+                        invented(form, .compositions, "tau", types: []),
+                    ]
+                ),
                 asking: [.gluePackage],
                 finds: [
                     .init(rule: .gluePackage, package: form.package(.compositions, "nu-xi"), detail: "nuxi"),
@@ -580,10 +600,13 @@ extension Census.Laws.Case {
             ),
             .init(
                 "of two kinds that would each fold alone, the one that folds first leaves the other on a cycle",
-                fleet(in: form, [
-                    phi, sheltered, kind("phi-psi", "Phi.Psi", takes: [form.slug(.molecules, "upsilon")]),
-                    invented(form, .molecules, "upsilon", takes: [form.slug(.molecules, "phi-chi")]),
-                ]),
+                fleet(
+                    in: form,
+                    [
+                        phi, sheltered, kind("phi-psi", "Phi.Psi", takes: [form.slug(.molecules, "upsilon")]),
+                        invented(form, .molecules, "upsilon", takes: [form.slug(.molecules, "phi-chi")]),
+                    ]
+                ),
                 asking: [.kindPackage],
                 finds: [.init(rule: .kindPackage, package: form.package(.molecules, "phi-chi"), detail: form.package(.atoms, "phi").underlying)],
                 kinds: [
@@ -593,11 +616,14 @@ extension Census.Laws.Case {
             ),
             .init(
                 "a kind that takes a library above its parent's layer stands on layer, and a gated edge does not keep a kind from folding",
-                fleet(in: form, [
-                    phi, gated, kind("phi-rho", "Phi.Rho", takes: [form.slug(.standards, "omicron")]),
-                    invented(form, .standards, "omicron"),
-                    invented(form, .molecules, "upsilon", takes: [form.slug(.atoms, "phi")]),
-                ]),
+                fleet(
+                    in: form,
+                    [
+                        phi, gated, kind("phi-rho", "Phi.Rho", takes: [form.slug(.standards, "omicron")]),
+                        invented(form, .standards, "omicron"),
+                        invented(form, .molecules, "upsilon", takes: [form.slug(.atoms, "phi")]),
+                    ]
+                ),
                 asking: [.kindPackage],
                 finds: [.init(rule: .kindPackage, package: form.package(.molecules, "phi-omega"), detail: form.package(.atoms, "phi").underlying)],
                 kinds: [
@@ -660,13 +686,16 @@ extension Census.Laws.Case {
                 the target takes under a framework's name keep no composition up; one that ships no target is not \
                 asked
                 """,
-                fleet(in: form, [
-                    invented(form, .atoms, "nu"),
-                    support,
-                    importing("AppKit", in: "Iota Tests", composition("iota")),
-                    importing("Kernel", in: "Kappa", named),
-                    unshipped,
-                ]),
+                fleet(
+                    in: form,
+                    [
+                        invented(form, .atoms, "nu"),
+                        support,
+                        importing("AppKit", in: "Iota Tests", composition("iota")),
+                        importing("Kernel", in: "Kappa", named),
+                        unshipped,
+                    ]
+                ),
                 asking: [.layerPlacement],
                 finds: [
                     .init(rule: .layerPlacement, package: form.package(.compositions, "iota"), detail: "atoms"),
@@ -680,19 +709,22 @@ extension Census.Laws.Case {
                 package or only a target beside its primary target imports a platform framework; one that takes a \
                 standard, gated or not, or an outside package, or whose own model imports a platform framework, is not
                 """,
-                fleet(in: form, [
-                    invented(form, .atoms, "nu"),
-                    invented(form, .standards, "xi"),
-                    composition("omicron"),
-                    gated,
-                    macro,
-                    composition("sigma", takes: ["invented/outside"]),
-                    importing("Metal", in: "Tau Metal", beside),
-                    importing("AppKit", in: "Upsilon", composition("upsilon")),
-                    importing("Metal", in: "Phi Metal", parts),
-                    importing("Foundation", in: "Chi", composition("chi")),
-                    composition("psi", takes: [form.slug(.standards, "xi")]),
-                ]),
+                fleet(
+                    in: form,
+                    [
+                        invented(form, .atoms, "nu"),
+                        invented(form, .standards, "xi"),
+                        composition("omicron"),
+                        gated,
+                        macro,
+                        composition("sigma", takes: ["invented/outside"]),
+                        importing("Metal", in: "Tau Metal", beside),
+                        importing("AppKit", in: "Upsilon", composition("upsilon")),
+                        importing("Metal", in: "Phi Metal", parts),
+                        importing("Foundation", in: "Chi", composition("chi")),
+                        composition("psi", takes: [form.slug(.standards, "xi")]),
+                    ]
+                ),
                 asking: [.layerPlacement],
                 finds: [
                     .init(rule: .layerPlacement, package: form.package(.compositions, "chi"), detail: "atoms"),
@@ -700,7 +732,7 @@ extension Census.Laws.Case {
                     .init(rule: .layerPlacement, package: form.package(.compositions, "rho"), detail: "atoms"),
                     .init(rule: .layerPlacement, package: form.package(.compositions, "tau"), detail: "atoms"),
                 ]
-            )
+            ),
         ]
     }
 
@@ -714,7 +746,11 @@ extension Census.Laws.Case {
         )
         var pi = invented(form, .atoms, "pi")
         pi.dependencies.append(
-            .init(package: form.package(.atoms, "pi"), identity: .init(form.identity(.standards, "omicron")), location: "https://github.com/\(form.slug(.standards, "omicron").description.uppercased()).git")
+            .init(
+                package: form.package(.atoms, "pi"),
+                identity: .init(form.identity(.standards, "omicron")),
+                location: "https://github.com/\(form.slug(.standards, "omicron").description.uppercased()).git"
+            )
         )
         pi.targetDependencies.append(.init(package: form.package(.atoms, "pi"), target: "Pi", name: "Omicron", provider: .init(form.identity(.standards, "omicron"))))
         return [

@@ -1,11 +1,11 @@
 import Cardinal
 public import Census
-import GitHub_Standard
-import Git_Standard
+import Git
+import GitHub
 import JSON
 import Package
+import Package_Manager_Model
 import Path
-import SPM_Standard
 import Tagged
 import Text
 import Version

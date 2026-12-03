@@ -1,6 +1,6 @@
 public import Census
-public import GitHub_Standard
-public import Git_Standard
+public import Git
+public import GitHub
 public import Package
 public import Tagged
 

@@ -6,7 +6,7 @@ public import Time
 
 extension Census.Run {
     @Table("runs")
-    public struct Record: SQL::Table, Equatable, Sendable {
+    public struct Record: SQL::SQL.Table, Equatable, Sendable {
         public let id: Int
         public let name: String
         public let at: Time.Instant

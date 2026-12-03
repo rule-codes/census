@@ -1,6 +1,6 @@
 import Census
 import Census_Refresh
-import GitHub_Standard
+import GitHub
 import Testing
 
 /// A push is read only when GitHub signed it with the secret, and only when it went to a public repository's

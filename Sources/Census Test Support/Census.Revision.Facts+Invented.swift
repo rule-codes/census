@@ -1,9 +1,9 @@
 public import Census
-public import GitHub_Standard
-public import Git_Standard
+public import Git
+public import GitHub
 public import Package
+import Package_Manager_Model
 import Path
-import SPM_Standard
 public import Tagged
 import Text
 import Version

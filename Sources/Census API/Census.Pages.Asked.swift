@@ -48,6 +48,7 @@ extension Census.Pages.Asked {
         switch segments.count {
         case 0:
             self.init(call: .worklist(.init(run: run, repository: nil)), form: form)
+
         case 1 where segments[0] == "findings":
             var rule: Census.Rule?
             if let text = query["rule"] {
@@ -55,10 +56,13 @@ extension Census.Pages.Asked {
                 rule = named
             }
             self.init(call: .findings(.init(run: run, rule: rule)), form: form)
+
         case 1 where segments[0] == "runs":
             self.init(call: .runs(.init()), form: form)
+
         case 2:
             self.init(call: .worklist(.init(run: run, repository: Census.Repository.ID("\(segments[0])/\(segments[1])"))), form: form)
+
         default:
             return nil
         }

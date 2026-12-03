@@ -3,8 +3,8 @@ import Census
 import Census_Inventory
 import Census_Store
 import Census_Test_Support
-import GitHub_Standard
-import Git_Standard
+import Git
+import GitHub
 import HTTP_Client
 import JSON
 import RFC_9110

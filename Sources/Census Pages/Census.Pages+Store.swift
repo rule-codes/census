@@ -13,9 +13,10 @@ extension Census.Pages {
             worklist: { input throws(Census.Absence) in
                 if let repository = input.repository, Self.hides(hidden, repository) { throw .notFound }
                 let findings = try await Self.findings(on: database, of: Census.Rule.allCases, in: input.run, hiding: hidden)
-                let shown = input.repository.map { repository in
-                    findings.filter { Census.Package.lies($0.package, in: repository) }
-                } ?? findings
+                let shown =
+                    input.repository.map { repository in
+                        findings.filter { Census.Package.lies($0.package, in: repository) }
+                    } ?? findings
                 if let repository = input.repository, shown.isEmpty, try await !Self.holds(repository, on: database, in: input.run) {
                     throw .notFound
                 }

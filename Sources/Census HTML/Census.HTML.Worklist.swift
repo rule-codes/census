@@ -1,6 +1,6 @@
 public import Census
-public import HTML
 import Census_API
+public import HTML
 import Tagged
 
 extension Census.HTML {

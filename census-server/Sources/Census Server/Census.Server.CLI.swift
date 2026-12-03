@@ -82,24 +82,31 @@ extension Census.Server {
             case .fetch(var command):
                 try await command.run()
                 self = .fetch(command)
+
             case .ingest(var command):
                 try await command.run()
                 self = .ingest(command)
+
             case .read(var command):
                 try await command.run()
                 self = .read(command)
+
             case .findings(var command):
                 try await command.run()
                 self = .findings(command)
+
             case .worklist(var command):
                 try await command.run()
                 self = .worklist(command)
+
             case .kinds(var command):
                 try await command.run()
                 self = .kinds(command)
+
             case .runs(var command):
                 try await command.run()
                 self = .runs(command)
+
             case .tally(var command):
                 try await command.run()
                 self = .tally(command)

@@ -1,6 +1,6 @@
 public import Census
 public import File_System
-public import GitHub_Standard
+public import GitHub
 
 extension Census.Reader {
     /// The repositories a run reads at their pushed heads, each once, in the order first named.

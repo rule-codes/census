@@ -15,7 +15,7 @@ extension Census.Graph.Node {
 
 extension Census.Graph.Node {
     /// A statement whose rows are these.
-    public typealias Statement = SQLQueryExpression<Record>
+    public typealias Statement = SQL.Expression<Record>
 }
 
 extension Census.Graph.Node {

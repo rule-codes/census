@@ -3,6 +3,7 @@ public import Census
 import Census_Rules
 import Census_Store
 public import ISO_9075_Call_Level_Interface
+import SQL
 import SQL_Migrations
 import Tagged
 
@@ -24,7 +25,7 @@ extension Census.Laws {
         func count(_ reading: Census.Run.Reading) -> Cardinal { Cardinal(UInt(reading.revisions.count)) }
         let store = Census.Store(database)
         let rules = Census.Rules(database)
-        do throws(Migrator<Database>.Error) {
+        do throws(SQL.Migrator<Database>.Error) {
             try await store.install()
             try await store.install()
         } catch {

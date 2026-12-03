@@ -1,4 +1,4 @@
-internal import GitHub_Standard
+internal import GitHub
 
 extension GitHub.Repository.Slug {
     // swift-linter:disable:next raw concept

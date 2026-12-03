@@ -22,7 +22,8 @@ extension Census.Refresh.Held {
     public static func moved(among pushed: [Census.Repository.ID: Swift.String], beyond held: Self) -> [Census.Repository.ID] {
         var known: [Swift.String: Swift.String] = [:]
         for (repository, head) in held.heads { known[repository.underlying.lowercased()] = head }
-        return pushed
+        return
+            pushed
             .filter { known[$0.key.underlying.lowercased()] != $0.value }
             .map(\.key)
             .sorted { $0.underlying < $1.underlying }

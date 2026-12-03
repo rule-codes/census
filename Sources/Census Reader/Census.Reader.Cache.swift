@@ -1,9 +1,8 @@
 public import Async_Fanout
 public import Census
 public import File_System
-internal import GitHub_Standard
-internal import Git_Foundation
-internal import Git_Standard
+internal import Git
+internal import GitHub
 internal import Path
 internal import Tagged
 
@@ -36,15 +35,14 @@ extension Census.Reader.Cache {
         let owners = Swift.Set(roster.repositories.map(\.owner.underlying)).sorted()
         for owner in owners { try Census.Reader.create("\(directory.string)/\(owner)") }
         let total = roster.repositories.count
-        let outcomes = await fanout.map(
-            roster.repositories,
-            completed: { done in if done % 50 == 0 || done == total { progress("fetched \(done)/\(total) repositories") } }
-        ) { repository -> (fetched: Fetched?, reason: Swift.String) in
+        let outcomes = await fanout.map(roster.repositories) { repository -> (fetched: Fetched?, reason: Swift.String) in
             do throws(Git.Client.Error) {
                 return (try Self.fetch(repository, into: self), "")
             } catch {
                 return (nil, "\(repository): \(Self.reason(error))")
             }
+        } completed: { done in
+            if done % 50 == 0 || done == total { progress("fetched \(done)/\(total) repositories") }
         }
         let failed = outcomes.filter { $0.fetched == nil }.map(\.reason)
         guard failed.isEmpty else { throw .unfetched(failed) }

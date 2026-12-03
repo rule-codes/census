@@ -1,4 +1,4 @@
-public import SPM_Standard
+public import Package_Manager_Model
 public import Tagged
 
 extension Census.Package {

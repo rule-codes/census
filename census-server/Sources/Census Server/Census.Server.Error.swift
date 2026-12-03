@@ -26,6 +26,7 @@ extension Census.Server.Error: Swift.CustomStringConvertible {
         case .database(let message): "the database failed: \(message)"
         case .reader(let error): "\(error)"
         case .tables(let message): "the tables are no run: \(message)"
+
         case .dirty(let repositories):
             "nothing was ingested: \(repositories.count) repositories have uncommitted changes: "
                 + repositories.map(\.underlying).joined(separator: ", ")

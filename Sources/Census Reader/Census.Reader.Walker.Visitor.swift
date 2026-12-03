@@ -494,6 +494,8 @@ extension Census.Reader.Walker.Visitor {
     }
 
     static func capitalised(_ name: Swift.String) -> Swift.Bool {
+        // swift-linter:disable:next string utf8 scanning
+        // REASON: an identifier may start with any Unicode letter; only its scalar properties say it is uppercase.
         guard let first = name.unicodeScalars.first else { return false }
         return first.properties.isUppercase
     }
@@ -567,6 +569,7 @@ extension Census.Reader.Walker.Visitor {
             guard let block = binding.accessorBlock else { return true }
             switch block.accessors {
             case .getter: return false
+
             case .accessors(let accessors):
                 return accessors.allSatisfy { ["willSet", "didSet"].contains($0.accessorSpecifier.text) }
             }
@@ -683,6 +686,7 @@ extension Census.Reader.Walker.Visitor {
                 guard let block = binding.accessorBlock else { return .stored }
                 switch block.accessors {
                 case .getter: return .return
+
                 case .accessors(let accessors):
                     let observers = accessors.allSatisfy { ["willSet", "didSet"].contains($0.accessorSpecifier.text) }
                     return observers ? .stored : .return

@@ -1,4 +1,4 @@
-public import Git_Standard
+public import Git
 
 extension Census {
     /// A repository as it was read: at one commit, with or without uncommitted changes. Facts belong to a revision.

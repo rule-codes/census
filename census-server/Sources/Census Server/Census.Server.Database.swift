@@ -1,7 +1,7 @@
 public import Census
+import Environment
 public import Path
 public import PostgreSQL
-import Environment
 
 extension Census.Server {
     /// The database a command works on: the one choice a leaf makes for its root.

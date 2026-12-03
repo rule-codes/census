@@ -1,6 +1,6 @@
 import Cardinal
 import Census
-import Git_Standard
+import Git
 import JSON
 import Path
 import Tagged

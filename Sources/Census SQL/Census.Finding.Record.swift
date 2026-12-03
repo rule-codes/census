@@ -15,7 +15,7 @@ extension Census.Finding {
 
 extension Census.Finding {
     /// A rule's query: a statement whose rows are findings.
-    public typealias Statement = SQLQueryExpression<Record>
+    public typealias Statement = SQL.Expression<Record>
 }
 
 extension Census.Finding {

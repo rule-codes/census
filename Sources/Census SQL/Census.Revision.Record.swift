@@ -1,6 +1,6 @@
 public import Census
-import GitHub_Standard
-import Git_Standard
+import Git
+import GitHub
 import Package
 public import SQL
 import SQL_Macros
@@ -9,7 +9,7 @@ public import Tagged
 extension Census.Revision {
     /// A revision's row. Every fact row names one by its `id`.
     @Table("repositoryRevisions")
-    public struct Record: SQL::Table, Equatable, Sendable {
+    public struct Record: SQL::SQL.Table, Equatable, Sendable {
         public let id: Int
         public let repository: String
         /// The layer the revision states for its organization; none when it states none.

@@ -1,13 +1,13 @@
 public import Census
 import Package
-import SPM_Standard
+import Package_Manager_Model
 public import SQL
 import SQL_Macros
 public import Tagged
 
 extension Census.Product {
     @Table("products")
-    public struct Record: SQL::Table, Equatable, Sendable {
+    public struct Record: SQL::SQL.Table, Equatable, Sendable {
         public let revision: Int
         public let package: String
         public let name: String
@@ -25,9 +25,11 @@ extension Census.Product {
             case .library(let type):
                 kind = "library"
                 library = type.rawValue
+
             case .executable:
                 kind = "executable"
                 library = nil
+
             case .plugin:
                 kind = "plugin"
                 library = nil

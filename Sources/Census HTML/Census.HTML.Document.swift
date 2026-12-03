@@ -1,6 +1,6 @@
 public import Census
-public import HTML
 import Census_API
+public import HTML
 
 extension Census.HTML {
     /// A whole page: its title, the links between the census's pages, the link to its JSON copy, and its content.

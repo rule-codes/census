@@ -1,6 +1,6 @@
 public import Census
-public import GitHub_Standard
-public import Git_Standard
+public import Git
+public import GitHub
 
 extension Census.Reader.Cache {
     /// One repository of the cache after a fetch: where its clone's head is, and what the fetch did.

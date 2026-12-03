@@ -2,9 +2,8 @@ internal import Async_Fanout
 public import Census
 internal import Census_Inventory
 internal import File_System
-internal import GitHub_Standard
-internal import Git_Foundation
-internal import Git_Standard
+internal import Git
+internal import GitHub
 internal import Package_Manager
 internal import Path
 internal import Tagged
@@ -66,16 +65,15 @@ extension Census.Reader {
         let scratch = configuration.output + "/.scratch"
         let total = discovery.packages.count
         let indexed = Swift.Array(discovery.packages.enumerated())
-        let evaluated = await fanout.map(
-            indexed,
-            completed: { done in if done % 200 == 0 || done == total { progress("evaluated \(done)/\(total) manifests") } }
-        ) { offset, path in
+        let evaluated = await fanout.map(indexed) { offset, path in
             Self.evaluate(
                 path,
                 root: root,
                 repository: Self.enclosing(path, in: discovery.repositories),
                 scratch: scratch + "/\(offset)"
             )
+        } completed: { done in
+            if done % 200 == 0 || done == total { progress("evaluated \(done)/\(total) manifests") }
         }
         if let directory = Discovery.path(scratch) {
             do throws(File.System.Delete.Error) {
@@ -101,10 +99,7 @@ extension Census.Reader {
             target.files.map { file in (target: offset, file: file) }
         }
         let fileCount = jobs.count
-        let facts = await fanout.map(
-            jobs,
-            completed: { done in if done % 5000 == 0 || done == fileCount { progress("parsed \(done)/\(fileCount) files") } }
-        ) { job -> Facts? in
+        let facts = await fanout.map(jobs) { job -> Facts? in
             let target = sources[job.target]
             let package = packages[target.package].path
             let relative = target.path == "." ? job.file : target.path + "/" + job.file
@@ -112,6 +107,8 @@ extension Census.Reader {
             let location = Walker.Location(package: .init(package), target: target.manifest.name, file: file)
             let absolute = Self.absolute(package, root: root) + "/" + relative
             return Discovery.text(at: absolute).map { Walker.facts(source: $0, at: location) }
+        } completed: { done in
+            if done % 5000 == 0 || done == fileCount { progress("parsed \(done)/\(fileCount) files") }
         }
 
         let assembly = Assembly(
@@ -253,6 +250,7 @@ extension Census.Reader {
                 .joined(separator: " | ")
             let clipped = chosen.count > 600 ? Swift.String(chosen.prefix(600)) + "…" : chosen
             return "dump-package failed (\(termination)): \(clipped)"
+
         case .timedOut: return "dump-package timed out after 180 seconds"
         case .execution: return "could not start swift"
         case .output: return "dump-package wrote nothing"

@@ -1,6 +1,6 @@
 public import ISO_9075_Call_Level_Interface
+public import SQL
 public import SQL_Migrations
-import SQL
 
 /// The census schema: one migrator, one migration per version. It names no row type, so a shipped migration never
 /// changes when a row does.
@@ -10,11 +10,10 @@ extension Census_Schema {
     /// The migrator for any database: every version, in order.
     public static func migrator<Database: ISO.`9075`.Database>(
         for database: Database.Type = Database.self
-    ) -> Migrator<Database> {
-        var migrator = Migrator<Database>()
+    ) -> SQL.Migrator<Database> {
+        var migrator = SQL.Migrator<Database>()
         migrator.register("Census 1") { (connection: borrowing Database.Connection) throws(ISO.`9075`.Error) in
-            // The statements run here, where the connection is named: the version file holds statements alone, so
-            // what Migrations.lock locks changes only when the schema does.
+            // WHY: statements run where the connection is named, so Migrations.lock changes only with the schema.
             for statement in Census_Schema.Version1.statements {
                 _ = try connection.execute(statement.query)
             }
