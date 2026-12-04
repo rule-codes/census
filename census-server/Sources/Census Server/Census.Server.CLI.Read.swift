@@ -4,7 +4,6 @@ import Census_Inventory
 import Census_Reader
 import Census_Refresh
 public import Command
-public import Command_Schema
 import File_System
 import JSON
 import Tagged
@@ -13,7 +12,7 @@ import Time
 
 extension Census.Server.CLI {
     /// `census read`: what moved in a fleet, read and written as documents for a census elsewhere to store.
-    public struct Read: Swift.Sendable, Command_Schema::Command.`Protocol` {
+    public struct Read: Swift.Sendable, Command::Command.`Protocol` {
         public var cache: Swift.String
         public var pushed: Swift.String
         public var held: Swift.String
@@ -46,7 +45,7 @@ extension Census.Server.CLI {
 }
 
 extension Census.Server.CLI.Read {
-    public static var configuration: Command_Schema::Command.Configuration {
+    public static var configuration: Command::Command.Configuration {
         .init(
             name: "read",
             abstract: "Read the repositories a census does not hold at their pushed heads, and write them as documents.",
@@ -63,51 +62,51 @@ extension Census.Server.CLI.Read {
         )
     }
 
-    public static var schema: Command_Schema::Command.Schema.Definition<Self> {
+    public static var schema: Command::Command.Schema.Definition<Self> {
         .init {
-            Command_Schema::Command.Option(
+            Command::Command.Option(
                 \.cache,
                 name: .long(.literal("cache")),
                 placeholder: "directory",
                 help: .init(abstract: "The directory of clones the repositories are fetched into.")
             )
-            Command_Schema::Command.Option(
+            Command::Command.Option(
                 \.pushed,
                 name: .long(.literal("pushed")),
                 placeholder: "file",
                 help: .init(abstract: "The fleet's pushed heads, as one JSON object of owner/name and commit.")
             )
-            Command_Schema::Command.Option(
+            Command::Command.Option(
                 \.held,
                 name: .long(.literal("held")),
                 placeholder: "file",
                 help: .init(abstract: "What the census holds, as it answers; every repository is read without it.")
             )
-            Command_Schema::Command.Option(
+            Command::Command.Option(
                 \.out,
                 name: .long(.literal("out")),
                 placeholder: "directory",
                 help: .init(abstract: "Where the documents are written.")
             )
-            Command_Schema::Command.Option(
+            Command::Command.Option(
                 \.documents,
                 name: .long(.literal("documents")),
                 placeholder: "count",
                 help: .init(abstract: "The most repositories one document holds.")
             )
-            Command_Schema::Command.Option(
+            Command::Command.Option(
                 \.remote,
                 name: .long(.literal("remote")),
                 placeholder: "prefix",
                 help: .init(abstract: "What a remote is spelled with before owner/name.git.")
             )
-            Command_Schema::Command.Option(
+            Command::Command.Option(
                 \.scratch,
                 name: .long(.literal("scratch")),
                 placeholder: "directory",
                 help: .init(abstract: "Where manifests are evaluated; a directory under TMPDIR unless given.")
             )
-            Command_Schema::Command.Option(
+            Command::Command.Option(
                 \.jobs,
                 name: .long(.literal("jobs")),
                 placeholder: "count",
@@ -116,12 +115,12 @@ extension Census.Server.CLI.Read {
         }
     }
 
-    public mutating func validate() throws(Command_Schema::Command.Error) {
+    public mutating func validate() throws(Command::Command.Error) {
         guard !cache.isEmpty, !pushed.isEmpty, !out.isEmpty else { throw .validationFailed(reason: "read needs --cache, --pushed and --out") }
         guard documents > 0 else { throw .validationFailed(reason: "--documents is at least 1") }
     }
 
-    public mutating func run() async throws(Command_Schema::Command.Error) {
+    public mutating func run() async throws(Command::Command.Error) {
         do throws(Census.Server.Error) {
             Census.Server.CLI.quiet()
             let now = Census.Server.Clock.now()

@@ -2,12 +2,11 @@ import Async_Fanout
 public import Census
 import Census_Reader
 public import Command
-public import Command_Schema
 import JSON
 
 extension Census.Server.CLI {
     /// `census fetch`: a cache of plain shallow clones brought to the pushed heads of a roster.
-    public struct Fetch: Swift.Sendable, Command_Schema::Command.`Protocol` {
+    public struct Fetch: Swift.Sendable, Command::Command.`Protocol` {
         public var cache: Swift.String
         public var control: Swift.String
         public var accounts: [Swift.String]
@@ -37,7 +36,7 @@ extension Census.Server.CLI {
 }
 
 extension Census.Server.CLI.Fetch {
-    public static var configuration: Command_Schema::Command.Configuration {
+    public static var configuration: Command::Command.Configuration {
         .init(
             name: "fetch",
             abstract: "Bring a cache of shallow clones to the pushed heads of a fleet's repositories.",
@@ -56,45 +55,45 @@ extension Census.Server.CLI.Fetch {
         )
     }
 
-    public static var schema: Command_Schema::Command.Schema.Definition<Self> {
+    public static var schema: Command::Command.Schema.Definition<Self> {
         .init {
-            Command_Schema::Command.Option(
+            Command::Command.Option(
                 \.cache,
                 name: .long(.literal("cache")),
                 placeholder: "directory",
                 help: .init(abstract: "The directory the clones are kept in; created when missing.")
             )
-            Command_Schema::Command.Option(
+            Command::Command.Option(
                 \.control,
                 name: .long(.literal("control")),
                 placeholder: "organization",
                 help: .init(abstract: "The control organization: the fleet is its repositories, and those of the organizations its .github repository says it governs.")
             )
-            Command_Schema::Command.Option.Many(
+            Command::Command.Option.Many(
                 \.accounts,
                 name: .long(.literal("account")),
                 placeholder: "login",
                 help: .init(abstract: "With --control: a personal account whose repositories join the fleet; repeatable.")
             )
-            Command_Schema::Command.Option(
+            Command::Command.Option(
                 \.roster,
                 name: .long(.literal("roster")),
                 placeholder: "file",
                 help: .init(abstract: "A file of owner/name lines; an empty line and one that starts with # name nothing.")
             )
-            Command_Schema::Command.Option(
+            Command::Command.Option(
                 \.remote,
                 name: .long(.literal("remote")),
                 placeholder: "prefix",
                 help: .init(abstract: "What a remote is spelled with before owner/name.git; https://github.com/ unless given.")
             )
-            Command_Schema::Command.Option(
+            Command::Command.Option(
                 \.jobs,
                 name: .long(.literal("jobs")),
                 placeholder: "count",
                 help: .init(abstract: "How many repositories are fetched at once.")
             )
-            Command_Schema::Command.Positional.Many(
+            Command::Command.Positional.Many(
                 \.repositories,
                 name: "repositories",
                 placeholder: "owner/name",
@@ -103,7 +102,7 @@ extension Census.Server.CLI.Fetch {
         }
     }
 
-    public mutating func validate() throws(Command_Schema::Command.Error) {
+    public mutating func validate() throws(Command::Command.Error) {
         guard !cache.isEmpty else { throw .validationFailed(reason: "fetch needs --cache") }
         guard !control.isEmpty || !roster.isEmpty || !repositories.isEmpty else {
             throw .validationFailed(reason: "fetch needs a fleet: --control, --roster, or owner/name arguments")
@@ -111,7 +110,7 @@ extension Census.Server.CLI.Fetch {
         guard accounts.isEmpty || !control.isEmpty else { throw .validationFailed(reason: "--account goes with --control") }
     }
 
-    public mutating func run() async throws(Command_Schema::Command.Error) {
+    public mutating func run() async throws(Command::Command.Error) {
         do throws(Census.Server.Error) {
             Census.Server.CLI.quiet()
             let directory = try Census.Server.CLI.directory(cache, option: "--cache", creating: true)

@@ -19,7 +19,7 @@ let package = Package(
         .package(name: "census", path: ".."),
         .package(url: "https://github.com/rule-codes/postgresql", branch: "main", traits: ["PostgresNIO"]),
         .package(url: "https://github.com/rule-codes/sqlite", branch: "main"),
-        .package(url: "https://github.com/rule-codes/arguments", branch: "main"),
+        .package(url: "https://github.com/rule-codes/command", branch: "main"),
         .package(url: "https://github.com/rule-codes/console", branch: "main"),
         .package(url: "https://github.com/rule-codes/environment", branch: "main"),
         .package(url: "https://github.com/rule-codes/kernel", branch: "main"),
@@ -52,8 +52,7 @@ let package = Package(
                 .product(name: "Census Refresh", package: "census"),
                 .product(name: "PostgreSQL", package: "postgresql"),
                 .product(name: "SQLite", package: "sqlite"),
-                .product(name: "Command", package: "arguments"),
-                .product(name: "Command Schema", package: "arguments"),
+                .product(name: "Command", package: "command"),
                 .product(name: "Console", package: "console"),
                 .product(name: "Environment", package: "environment"),
                 .product(name: "Kernel Core", package: "kernel"),
@@ -80,7 +79,7 @@ let package = Package(
             name: "census-server",
             dependencies: [
                 .target(name: "Census Server"),
-                .product(name: "Command", package: "arguments"),
+                .product(name: "Command", package: "command"),
             ]
         ),
         .testTarget(
@@ -98,8 +97,7 @@ let package = Package(
                 .product(name: "PostgreSQL", package: "postgresql"),
                 .product(name: "PostgreSQL Test Support", package: "postgresql"),
                 .product(name: "SQLite", package: "sqlite"),
-                .product(name: "Command", package: "arguments"),
-                .product(name: "Command Schema", package: "arguments"),
+                .product(name: "Command", package: "command"),
                 .product(name: "Environment", package: "environment"),
                 .product(name: "File System", package: "file-system"),
                 .product(name: "File System Test Support", package: "file-system"),

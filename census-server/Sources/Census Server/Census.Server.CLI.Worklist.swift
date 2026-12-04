@@ -1,13 +1,12 @@
 public import Census
 import Census_Inventory
 public import Command
-public import Command_Schema
 import JSON
 import Tagged
 
 extension Census.Server.CLI {
     /// `census worklist`: what there is to do in one run, as a view over what the rules find in it.
-    public struct Worklist: Swift.Sendable, Command_Schema::Command.`Protocol` {
+    public struct Worklist: Swift.Sendable, Command::Command.`Protocol` {
         public var database: Swift.String
         /// The run asked; 0 asks the latest.
         public var run: Swift.Int
@@ -20,7 +19,7 @@ extension Census.Server.CLI {
 }
 
 extension Census.Server.CLI.Worklist {
-    public static var configuration: Command_Schema::Command.Configuration {
+    public static var configuration: Command::Command.Configuration {
         .init(
             name: "worklist",
             abstract: "Print what there is to do in a run: its findings, package by package, each with its action.",
@@ -34,9 +33,9 @@ extension Census.Server.CLI.Worklist {
         )
     }
 
-    public static var schema: Command_Schema::Command.Schema.Definition<Self> {
+    public static var schema: Command::Command.Schema.Definition<Self> {
         .init {
-            Command_Schema::Command.Option(
+            Command::Command.Option(
                 \.database,
                 name: .long(.literal("database")),
                 placeholder: "url-or-file",
@@ -45,7 +44,7 @@ extension Census.Server.CLI.Worklist {
                 ),
                 environment: "CENSUS_DATABASE"
             )
-            Command_Schema::Command.Option(
+            Command::Command.Option(
                 \.run,
                 name: .long(.literal("run")),
                 placeholder: "number",
@@ -54,12 +53,12 @@ extension Census.Server.CLI.Worklist {
         }
     }
 
-    public mutating func validate() throws(Command_Schema::Command.Error) {
+    public mutating func validate() throws(Command::Command.Error) {
         guard !database.isEmpty else { throw .validationFailed(reason: "worklist needs --database, or CENSUS_DATABASE") }
         guard run >= 0 else { throw .validationFailed(reason: "--run \(run) is no run") }
     }
 
-    public mutating func run() async throws(Command_Schema::Command.Error) {
+    public mutating func run() async throws(Command::Command.Error) {
         do throws(Census.Server.Error) {
             let asked = run == 0 ? nil : Census.Run.ID(run)
             let session = try await Census.Server.CLI.session(database)

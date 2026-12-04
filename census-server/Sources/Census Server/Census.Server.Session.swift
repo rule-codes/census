@@ -54,7 +54,7 @@ extension Census.Server.Session {
         on database: Database,
         closing: @escaping @Sendable () async -> Void = {}
     ) async throws(Census.Server.Error) {
-        do throws(Migrator<Database>.Error) {
+        do throws(SQL.Migrator<Database>.Error) {
             try await Census.Store(database).install()
         } catch {
             throw .database("\(error)")

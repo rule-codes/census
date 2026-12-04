@@ -2,7 +2,6 @@ import Async_Fanout
 import Census
 import Census_Reader
 import Command
-import Command_Schema
 import Console
 import Environment
 import File_System
@@ -16,7 +15,7 @@ extension Census.Server.CLI {
     }
 
     /// Says `error` on standard error and gives the exit a failed command takes: 1, with nothing more printed.
-    static func failure(_ error: Census.Server.Error) -> Command_Schema::Command.Error {
+    static func failure(_ error: Census.Server.Error) -> Command::Command.Error {
         say("\(error)")
         return .exit(code: 1)
     }

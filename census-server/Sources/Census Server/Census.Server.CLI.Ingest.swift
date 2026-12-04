@@ -3,14 +3,13 @@ public import Census
 import Census_Inventory
 import Census_Reader
 public import Command
-public import Command_Schema
 import File_System
 import JSON
 import Time
 
 extension Census.Server.CLI {
     /// `census ingest`: one reading of a fleet, stored as one run.
-    public struct Ingest: Swift.Sendable, Command_Schema::Command.`Protocol` {
+    public struct Ingest: Swift.Sendable, Command::Command.`Protocol` {
         public var database: Swift.String
         public var cache: Swift.String
         public var root: Swift.String
@@ -58,7 +57,7 @@ extension Census.Server.CLI {
 }
 
 extension Census.Server.CLI.Ingest {
-    public static var configuration: Command_Schema::Command.Configuration {
+    public static var configuration: Command::Command.Configuration {
         .init(
             name: "ingest",
             abstract: "Read a fleet and store what was read as one run.",
@@ -76,9 +75,9 @@ extension Census.Server.CLI.Ingest {
         )
     }
 
-    public static var schema: Command_Schema::Command.Schema.Definition<Self> {
+    public static var schema: Command::Command.Schema.Definition<Self> {
         .init {
-            Command_Schema::Command.Option(
+            Command::Command.Option(
                 \.database,
                 name: .long(.literal("database")),
                 placeholder: "url-or-file",
@@ -87,73 +86,73 @@ extension Census.Server.CLI.Ingest {
                 ),
                 environment: "CENSUS_DATABASE"
             )
-            Command_Schema::Command.Option(
+            Command::Command.Option(
                 \.cache,
                 name: .long(.literal("cache")),
                 placeholder: "directory",
                 help: .init(abstract: "Read the roster at its pushed heads, fetched into this directory of clones.")
             )
-            Command_Schema::Command.Option(
+            Command::Command.Option(
                 \.root,
                 name: .long(.literal("root")),
                 placeholder: "directory",
                 help: .init(abstract: "Read the checkouts under this directory as they are.")
             )
-            Command_Schema::Command.Option(
+            Command::Command.Option(
                 \.tables,
                 name: .long(.literal("tables")),
                 placeholder: "directory",
                 help: .init(abstract: "Read a run written earlier as JSON tables in this directory.")
             )
-            Command_Schema::Command.Option(
+            Command::Command.Option(
                 \.control,
                 name: .long(.literal("control")),
                 placeholder: "organization",
                 help: .init(abstract: "With --cache: the fleet is this organization's repositories, and those of the organizations its .github repository says it governs.")
             )
-            Command_Schema::Command.Option.Many(
+            Command::Command.Option.Many(
                 \.accounts,
                 name: .long(.literal("account")),
                 placeholder: "login",
                 help: .init(abstract: "With --control: a personal account whose repositories join the fleet; repeatable.")
             )
-            Command_Schema::Command.Option(
+            Command::Command.Option(
                 \.roster,
                 name: .long(.literal("roster")),
                 placeholder: "file",
                 help: .init(abstract: "With --cache: a file of owner/name lines.")
             )
-            Command_Schema::Command.Option(
+            Command::Command.Option(
                 \.remote,
                 name: .long(.literal("remote")),
                 placeholder: "prefix",
                 help: .init(abstract: "With --cache: what a remote is spelled with before owner/name.git.")
             )
-            Command_Schema::Command.Option.Many(
+            Command::Command.Option.Many(
                 \.exclude,
                 name: .long(.literal("exclude")),
                 placeholder: "path-prefix",
                 help: .init(abstract: "With --root: a directory, relative to the root, that is not walked; repeatable.")
             )
-            Command_Schema::Command.Option(
+            Command::Command.Option(
                 \.name,
                 name: .long(.literal("name")),
                 placeholder: "name",
                 help: .init(abstract: "What the run is called; the instant's seconds since the Unix epoch unless given.")
             )
-            Command_Schema::Command.Option(
+            Command::Command.Option(
                 \.scratch,
                 name: .long(.literal("scratch")),
                 placeholder: "directory",
                 help: .init(abstract: "Where manifests are evaluated; a directory under TMPDIR unless given.")
             )
-            Command_Schema::Command.Option(
+            Command::Command.Option(
                 \.jobs,
                 name: .long(.literal("jobs")),
                 placeholder: "count",
                 help: .init(abstract: "How many repositories are fetched, manifests evaluated and files parsed at once.")
             )
-            Command_Schema::Command.Positional.Many(
+            Command::Command.Positional.Many(
                 \.repositories,
                 name: "repositories",
                 placeholder: "owner/name",
@@ -162,7 +161,7 @@ extension Census.Server.CLI.Ingest {
         }
     }
 
-    public mutating func validate() throws(Command_Schema::Command.Error) {
+    public mutating func validate() throws(Command::Command.Error) {
         guard !database.isEmpty else { throw .validationFailed(reason: "ingest needs --database, or CENSUS_DATABASE") }
         guard [cache, root, tables].count(where: { !$0.isEmpty }) == 1 else {
             throw .validationFailed(reason: "ingest reads exactly one of --cache, --root and --tables")
@@ -196,7 +195,7 @@ extension Census.Server.CLI.Ingest {
         return .tables(try Census.Server.CLI.directory(tables, option: "--tables"))
     }
 
-    public mutating func run() async throws(Command_Schema::Command.Error) {
+    public mutating func run() async throws(Command::Command.Error) {
         do throws(Census.Server.Error) {
             Census.Server.CLI.quiet()
             let now = Census.Server.Clock.now()
