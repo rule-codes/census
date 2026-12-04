@@ -7,7 +7,7 @@ import Text
 import Version
 
 @Suite struct `GitHub.Repository.Slug+Census Tests` {
-    private func dependency(kind: Census.Package.Dependency.Kind = .url, _ location: String) -> Census.Package.Dependency {
+    private func dependency(kind: Census.Dependency.Kind = .url, _ location: String) -> Census.Dependency {
         .init(package: "swift-molecules/swift-alpha-beta", identity: "swift-alpha", kind: kind, location: location)
     }
 

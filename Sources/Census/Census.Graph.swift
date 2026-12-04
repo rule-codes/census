@@ -125,8 +125,8 @@ extension Census.Graph {
             return false
         }
 
-        var standings: [Census.Graph.Candidate: Census.Kind.Standing] = [:]
-        var rounds: [Census.Graph.Candidate: Cardinal] = [:]
+        var standings: [Census.Candidate: Census.Kind.Standing] = [:]
+        var rounds: [Census.Candidate: Cardinal] = [:]
         var round: Cardinal = 0
         var folds = true
         while folds {

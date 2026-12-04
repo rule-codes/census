@@ -1,99 +1,101 @@
-public import Byte
-public import Census
-public import Census_API
-import Census_HTML
-import Census_Inventory
-import HTML
-import JSON
-import Operation
-public import RFC_9110
-import Tagged
+#if Site
+    public import Byte
+    public import Census
+    public import Census_API
+    import Census_HTML
+    import Census_Inventory
+    import HTML
+    import JSON
+    import Operation
+    public import RFC_9110
+    import Tagged
 
-extension Census {
-    /// The census's pages over HTTP: a request becomes the call it asks, the call is answered by ``Census/Pages``, and
-    /// the answer is drawn as a page or written as its JSON copy. Both forms come from the one answer.
-    public struct Site: Swift.Sendable {
-        public let pages: Census.Pages
+    extension Census {
+        /// The census's pages over HTTP: a request becomes the call it asks, the call is answered by ``Census/Pages``, and
+        /// the answer is drawn as a page or written as its JSON copy. Both forms come from the one answer.
+        public struct Site: Swift.Sendable {
+            public let pages: Census.Pages
 
-        public init(pages: Census.Pages) {
-            self.pages = pages
-        }
-    }
-}
-
-extension Census.Site {
-    public typealias Answer = IETF.RFC.`9110`.Message.Response<[Byte]>
-
-    /// The answer to `request`; nil when it asks none of the census's pages.
-    public func answer<Content>(_ request: IETF.RFC.`9110`.Message.Request<Content>) async -> Answer? {
-        guard let asked = Census.Pages.Asked(request) else { return nil }
-        return await Self.answer(asked, from: pages)
-    }
-
-    /// What `asked` answers, read from `pages`.
-    public static func answer(_ asked: Census.Pages.Asked, from pages: Census.Pages) async -> Answer {
-        let json = asked.form == .json
-        let eliminate = Census.Pages.Call.Eliminator<Answer>(
-            worklist: { application in
-                let worklist = try await application.run(on: pages)
-                let repository = application.input.repository
-                if json { return Self.copy(JSON(worklist)) }
-                return Self.page(
-                    title: repository.map { "Work list of \($0.underlying)" } ?? "Work list",
-                    copy: Census.Pages.address(worklist: repository, run: application.input.run, form: .json),
-                    content: Census.HTML.Worklist(worklist)
-                )
-            },
-            findings: { application in
-                let findings = try await application.run(on: pages)
-                if json { return Self.copy(JSON(findings: findings)) }
-                return Self.page(
-                    title: application.input.rule.map { "Findings of \($0.rawValue)" } ?? "Findings",
-                    copy: Census.Pages.address(findings: application.input.rule, run: application.input.run, form: .json),
-                    content: Census.HTML.Findings(findings)
-                )
-            },
-            runs: { application in
-                let runs = try await application.run(on: pages)
-                if json { return Self.copy(JSON(runs: runs)) }
-                return Self.page(title: "Runs", copy: Census.Pages.address(runs: .json), content: Census.HTML.Runs(runs))
+            public init(pages: Census.Pages) {
+                self.pages = pages
             }
-        )
-        do {
-            return try await eliminate(asked.call)
-        } catch Census.Absence.notFound {
-            return Self.refusal(.notFound, "not held by the census", json: json)
-        } catch {
-            return Self.refusal(.serviceUnavailable, "the census could not be read just now; try again", json: json)
         }
     }
-}
 
-extension Census.Site {
-    /// Every answer may be kept for a minute: the census changes with a run, at most every few minutes.
-    static let caching = "public, max-age=60"
+    extension Census.Site {
+        public typealias Answer = IETF.RFC.`9110`.Message.Response<[Byte]>
 
-    static func copy(_ json: JSON) -> Answer {
-        answer(.ok, type: "application/json", bytes: [Byte](utf8: json.serialize()))
-    }
-
-    static func page(title: Swift.String, copy: Swift.String, content: some HTML.View & Sendable) -> Answer {
-        let document = Census.HTML.Document(title: title, copy: copy, content: content)
-        return answer(.ok, type: "text/html; charset=utf-8", bytes: Swift.Array(ContiguousArray<Byte>(document, configuration: nil)))
-    }
-
-    static func refusal(_ status: IETF.RFC.`9110`.Status, _ reason: Swift.String, json: Swift.Bool) -> Answer {
-        if json { return answer(status, type: "application/json", bytes: [Byte](utf8: JSON.object([("error", .string(reason))]).serialize())) }
-        return answer(status, type: "text/plain; charset=utf-8", bytes: [Byte](utf8: reason))
-    }
-
-    static func answer(_ status: IETF.RFC.`9110`.Status, type: Swift.String, bytes: [Byte]) -> Answer {
-        var headers: IETF.RFC.`9110`.Message.Headers = [
-            IETF.RFC.`9110`.Field(name: .contentType, value: IETF.RFC.`9110`.Field.Value(unchecked: type))
-        ]
-        if status == .ok {
-            headers.append(IETF.RFC.`9110`.Field(name: .cacheControl, value: IETF.RFC.`9110`.Field.Value(unchecked: caching)))
+        /// The answer to `request`; nil when it asks none of the census's pages.
+        public func answer<Content>(_ request: IETF.RFC.`9110`.Message.Request<Content>) async -> Answer? {
+            guard let asked = Census.Pages.Asked(request) else { return nil }
+            return await Self.answer(asked, from: pages)
         }
-        return Answer(status: status, headers: headers, content: bytes)
+
+        /// What `asked` answers, read from `pages`.
+        public static func answer(_ asked: Census.Pages.Asked, from pages: Census.Pages) async -> Answer {
+            let json = asked.form == .json
+            let eliminate = Census.Pages.Call.Eliminator<Answer>(
+                worklist: { application in
+                    let worklist = try await application.run(on: pages)
+                    let repository = application.input.repository
+                    if json { return Self.copy(JSON(worklist)) }
+                    return Self.page(
+                        title: repository.map { "Work list of \($0.underlying)" } ?? "Work list",
+                        copy: Census.Pages.address(worklist: repository, run: application.input.run, form: .json),
+                        content: Census.HTML.Worklist(worklist)
+                    )
+                },
+                findings: { application in
+                    let findings = try await application.run(on: pages)
+                    if json { return Self.copy(JSON(findings: findings)) }
+                    return Self.page(
+                        title: application.input.rule.map { "Findings of \($0)" } ?? "Findings",
+                        copy: Census.Pages.address(findings: application.input.rule, run: application.input.run, form: .json),
+                        content: Census.HTML.Findings(findings)
+                    )
+                },
+                runs: { application in
+                    let runs = try await application.run(on: pages)
+                    if json { return Self.copy(JSON(runs: runs)) }
+                    return Self.page(title: "Runs", copy: Census.Pages.address(runs: .json), content: Census.HTML.Runs(runs))
+                }
+            )
+            do {
+                return try await eliminate(asked.call)
+            } catch Census.Absence.notFound {
+                return Self.refusal(.notFound, "not held by the census", json: json)
+            } catch {
+                return Self.refusal(.serviceUnavailable, "the census could not be read just now; try again", json: json)
+            }
+        }
     }
-}
+
+    extension Census.Site {
+        /// Every answer may be kept for a minute: the census changes with a run, at most every few minutes.
+        static let caching = "public, max-age=60"
+
+        static func copy(_ json: JSON) -> Answer {
+            answer(.ok, type: "application/json", bytes: [Byte](utf8: json.serialize()))
+        }
+
+        static func page(title: Swift.String, copy: Swift.String, content: some HTML.View & Sendable) -> Answer {
+            let document = Census.HTML.Document(title: title, copy: copy, content: content)
+            return answer(.ok, type: "text/html; charset=utf-8", bytes: Swift.Array(ContiguousArray<Byte>(document, configuration: nil)))
+        }
+
+        static func refusal(_ status: IETF.RFC.`9110`.Status, _ reason: Swift.String, json: Swift.Bool) -> Answer {
+            if json { return answer(status, type: "application/json", bytes: [Byte](utf8: JSON.object([("error", .string(reason))]).serialize())) }
+            return answer(status, type: "text/plain; charset=utf-8", bytes: [Byte](utf8: reason))
+        }
+
+        static func answer(_ status: IETF.RFC.`9110`.Status, type: Swift.String, bytes: [Byte]) -> Answer {
+            var headers: IETF.RFC.`9110`.Message.Headers = [
+                IETF.RFC.`9110`.Field(name: .contentType, value: IETF.RFC.`9110`.Field.Value(unchecked: type))
+            ]
+            if status == .ok {
+                headers.append(IETF.RFC.`9110`.Field(name: .cacheControl, value: IETF.RFC.`9110`.Field.Value(unchecked: caching)))
+            }
+            return Answer(status: status, headers: headers, content: bytes)
+        }
+    }
+#endif

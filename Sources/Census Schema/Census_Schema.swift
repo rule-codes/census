@@ -1,28 +1,30 @@
-public import ISO_9075_Call_Level_Interface
-public import SQL
-public import SQL_Migrations
+#if Schema
+    public import ISO_9075_Call_Level_Interface
+    public import SQL
+    public import SQL_Migrations
 
-/// The census schema: one migrator, one migration per version. It names no row type, so a shipped migration never
-/// changes when a row does.
-public enum Census_Schema {}
+    /// The census schema: one migrator, one migration per version. It names no row type, so a shipped migration never
+    /// changes when a row does.
+    public enum Census_Schema {}
 
-extension Census_Schema {
-    /// The migrator for any database: every version, in order.
-    public static func migrator<Database: ISO.`9075`.Database>(
-        for database: Database.Type = Database.self
-    ) -> SQL.Migrator<Database> {
-        var migrator = SQL.Migrator<Database>()
-        migrator.register("Census 1") { (connection: borrowing Database.Connection) throws(ISO.`9075`.Error) in
-            // WHY: statements run where the connection is named, so Migrations.lock changes only with the schema.
-            for statement in Census_Schema.Version1.statements {
-                _ = try connection.execute(statement.query)
+    extension Census_Schema {
+        /// The migrator for any database: every version, in order.
+        public static func migrator<Database: ISO.`9075`.Database>(
+            for database: Database.Type = Database.self
+        ) -> SQL.Migrator<Database> {
+            var migrator = SQL.Migrator<Database>()
+            migrator.register("Census 1") { (connection: borrowing Database.Connection) throws(ISO.`9075`.Error) in
+                // WHY: statements run where the connection is named, so Migrations.lock changes only with the schema.
+                for statement in Census_Schema.Version1.statements {
+                    _ = try connection.execute(statement.query)
+                }
             }
-        }
-        migrator.register("Census 2") { (connection: borrowing Database.Connection) throws(ISO.`9075`.Error) in
-            for statement in Census_Schema.Version2.statements {
-                _ = try connection.execute(statement.query)
+            migrator.register("Census 2") { (connection: borrowing Database.Connection) throws(ISO.`9075`.Error) in
+                for statement in Census_Schema.Version2.statements {
+                    _ = try connection.execute(statement.query)
+                }
             }
+            return migrator
         }
-        return migrator
     }
-}
+#endif

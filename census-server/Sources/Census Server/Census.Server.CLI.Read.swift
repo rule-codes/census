@@ -138,7 +138,7 @@ extension Census.Server.CLI.Read {
             }
             guard holding.reader == Census.Revision.Facts.version else {
                 throw .configuration(
-                    "the census stores reader version \(holding.reader) and this reader is version \(Census.Revision.Facts.version): release the census's server first"
+                    "the census stores reader version \(holding.reader.underlying) and this reader is version \(Census.Revision.Facts.version.underlying): release the census's server first"
                 )
             }
             let moved = Census.Refresh.Held.moved(among: heads, beyond: holding)

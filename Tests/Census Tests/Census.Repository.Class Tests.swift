@@ -7,10 +7,10 @@ import Text
 import Version
 
 @Suite struct `Census.Repository.Class Tests` {
-    @Test(arguments: Census.Repository.Class.Name.allCases.filter { $0 != .preInstitute })
-    func `a class is named by one word, and has no destination`(_ name: Census.Repository.Class.Name) throws {
+    @Test(arguments: Census.Repository.Word.allCases.filter { $0 != .preInstitute })
+    func `a class is named by one word, and has no destination`(_ name: Census.Repository.Word) throws {
         let stated = try #require(Census.Repository.Class(name))
-        #expect(Census.Repository.Class.Name(stated) == name)
+        #expect(Census.Repository.Word(stated) == name)
         #expect(stated.destination == nil)
         #expect(Census.Repository.Class(name, destination: "swift-atoms") == nil)
     }

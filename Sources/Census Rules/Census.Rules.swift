@@ -1,110 +1,112 @@
-public import Census
-import Census_SQL
-public import ISO_9075_Call_Level_Interface
-import SQL
-public import Tagged
+#if Rules
+    public import Census
+    import Census_SQL
+    public import ISO_9075_Call_Level_Interface
+    import SQL
+    public import Tagged
 
-extension Census {
-    /// The fleet rules asked of a census database, over one run. A rule is answered by its one statement, or, for
-    /// `package cycle` and `kind package`, by ``Census/Graph`` over the rows of three statements. Nothing a rule finds
-    /// is stored.
-    public struct Rules<Database: ISO.`9075`.Reader>: Sendable {
-        public let database: Database
+    extension Census {
+        /// The fleet rules asked of a census database, over one run. A rule is answered by its one statement, or, for
+        /// `package cycle` and `kind package`, by ``Census/Graph`` over the rows of three statements. Nothing a rule finds
+        /// is stored.
+        public struct Rules<Database: ISO.`9075`.Reader>: Sendable {
+            public let database: Database
 
-        public init(_ database: Database) {
-            self.database = database
-        }
-    }
-}
-
-extension Census.Rules {
-    /// What `rules` find in `run`, or in the latest run when none is named; nothing when no run is stored.
-    public func findings(
-        of rules: [Census.Rule] = Census.Rule.allCases,
-        in run: Census.Run.ID? = nil
-    ) async throws(ISO.`9075`.Error) -> [Census.Finding] {
-        try await database.read { connection throws(ISO.`9075`.Error) in
-            let asked = if let run { run } else { try Self.latest(on: connection) }
-            guard let asked else { return [] }
-            return try Self.findings(of: rules, in: asked, on: connection)
-        }
-    }
-}
-
-extension Census.Rules {
-    /// The run ingested last.
-    public static func latest(on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable) throws(ISO.`9075`.Error) -> Census.Run.ID? {
-        try Census.Run.Record.select { $0.id.max() }.fetch.one(connection).flatMap { $0 }.map { Census.Run.ID($0) }
-    }
-
-    /// What each of `rules` finds in `run`, rule by rule in the order given, and each rule's findings in the rule's
-    /// own order. The graph is read once, when the first rule that needs it is asked.
-    public static func findings(
-        of rules: [Census.Rule],
-        in run: Census.Run.ID,
-        on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
-    ) throws(ISO.`9075`.Error) -> [Census.Finding] {
-        var findings: [Census.Finding] = []
-        var graph: Census.Graph?
-        for rule in rules {
-            if let statement = Census.Rule.statement(for: rule, in: run) {
-                findings += Census.Rule.ordered(try statement.fetch.all(connection).compactMap(Census.Finding.init))
-            } else {
-                let read = if let graph { graph } else { try Self.graph(of: run, on: connection) }
-                graph = read
-                findings += Census.Rule.ordered(read.findings(of: rule))
+            public init(_ database: Database) {
+                self.database = database
             }
         }
-        return findings
     }
 
-    /// The graph of `run`'s libraries, read by its three statements.
-    public static func graph(
-        of run: Census.Run.ID,
-        on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
-    ) throws(ISO.`9075`.Error) -> Census.Graph {
-        .init(
-            nodes: try Census.Graph.nodes(of: run).fetch.all(connection).compactMap(Census.Graph.Node.init),
-            edges: try Census.Graph.edges(of: run).fetch.all(connection).map(Census.Graph.Edge.init),
-            candidates: try Census.Graph.candidates(of: run).fetch.all(connection).map(Census.Graph.Candidate.init)
-        )
-    }
-
-    /// Every kind package of `run` and where it stands, by package and then by parent, in the order of their
-    /// bytes.
-    public static func kinds(
-        in run: Census.Run.ID,
-        on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
-    ) throws(ISO.`9075`.Error) -> [Census.Kind] {
-        try graph(of: run, on: connection).kinds
-    }
-}
-
-extension Census.Rules {
-    /// Every kind package of `run`, or of the latest run when none is named, and where it stands; nothing when no
-    /// run is stored.
-    public func kinds(in run: Census.Run.ID? = nil) async throws(ISO.`9075`.Error) -> [Census.Kind] {
-        try await database.read { connection throws(ISO.`9075`.Error) in
-            let asked = if let run { run } else { try Self.latest(on: connection) }
-            guard let asked else { return [] }
-            return try Self.kinds(in: asked, on: connection)
+    extension Census.Rules {
+        /// What `rules` find in `run`, or in the latest run when none is named; nothing when no run is stored.
+        public func findings(
+            of rules: [Census.Rule] = Census.Rule.allCases,
+            in run: Census.Run.ID? = nil
+        ) async throws(ISO.`9075`.Error) -> [Census.Finding] {
+            try await database.read { connection throws(ISO.`9075`.Error) in
+                let asked = if let run { run } else { try Self.latest(on: connection) }
+                guard let asked else { return [] }
+                return try Self.findings(of: rules, in: asked, on: connection)
+            }
         }
     }
-}
 
-extension Census.Rules {
-    /// What every rule finds in `run`, or in the latest run when none is named, and where its kinds stand: read in one
-    /// transaction, so the two answers are of one run and one state of the database. Nothing when no run is stored.
-    public func worklist(
-        in run: Census.Run.ID? = nil
-    ) async throws(ISO.`9075`.Error) -> (findings: [Census.Finding], kinds: [Census.Kind]) {
-        try await database.read { connection throws(ISO.`9075`.Error) in
-            let asked = if let run { run } else { try Self.latest(on: connection) }
-            guard let asked else { return ([], []) }
-            return (
-                try Self.findings(of: Census.Rule.allCases, in: asked, on: connection),
-                try Self.kinds(in: asked, on: connection)
+    extension Census.Rules {
+        /// The run ingested last.
+        public static func latest(on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable) throws(ISO.`9075`.Error) -> Census.Run.ID? {
+            try Census.Run.Record.select { $0.id.max() }.fetch.one(connection).flatMap { $0 }.map { Census.Run.ID($0) }
+        }
+
+        /// What each of `rules` finds in `run`, rule by rule in the order given, and each rule's findings in the rule's
+        /// own order. The graph is read once, when the first rule that needs it is asked.
+        public static func findings(
+            of rules: [Census.Rule],
+            in run: Census.Run.ID,
+            on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
+        ) throws(ISO.`9075`.Error) -> [Census.Finding] {
+            var findings: [Census.Finding] = []
+            var graph: Census.Graph?
+            for rule in rules {
+                if let statement = Census.Rule.statement(for: rule, in: run) {
+                    findings += Census.Rule.ordered(try statement.fetch.all(connection).compactMap(Census.Finding.init))
+                } else {
+                    let read = if let graph { graph } else { try Self.graph(of: run, on: connection) }
+                    graph = read
+                    findings += Census.Rule.ordered(read.findings(of: rule))
+                }
+            }
+            return findings
+        }
+
+        /// The graph of `run`'s libraries, read by its three statements.
+        public static func graph(
+            of run: Census.Run.ID,
+            on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
+        ) throws(ISO.`9075`.Error) -> Census.Graph {
+            .init(
+                nodes: try Census.Graph.nodes(of: run).fetch.all(connection).compactMap(Census.Node.init),
+                edges: try Census.Graph.edges(of: run).fetch.all(connection).map(Census.Edge.init),
+                candidates: try Census.Graph.candidates(of: run).fetch.all(connection).map(Census.Candidate.init)
             )
         }
+
+        /// Every kind package of `run` and where it stands, by package and then by parent, in the order of their
+        /// bytes.
+        public static func kinds(
+            in run: Census.Run.ID,
+            on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
+        ) throws(ISO.`9075`.Error) -> [Census.Kind] {
+            try graph(of: run, on: connection).kinds
+        }
     }
-}
+
+    extension Census.Rules {
+        /// Every kind package of `run`, or of the latest run when none is named, and where it stands; nothing when no
+        /// run is stored.
+        public func kinds(in run: Census.Run.ID? = nil) async throws(ISO.`9075`.Error) -> [Census.Kind] {
+            try await database.read { connection throws(ISO.`9075`.Error) in
+                let asked = if let run { run } else { try Self.latest(on: connection) }
+                guard let asked else { return [] }
+                return try Self.kinds(in: asked, on: connection)
+            }
+        }
+    }
+
+    extension Census.Rules {
+        /// What every rule finds in `run`, or in the latest run when none is named, and where its kinds stand: read in one
+        /// transaction, so the two answers are of one run and one state of the database. Nothing when no run is stored.
+        public func worklist(
+            in run: Census.Run.ID? = nil
+        ) async throws(ISO.`9075`.Error) -> (findings: [Census.Finding], kinds: [Census.Kind]) {
+            try await database.read { connection throws(ISO.`9075`.Error) in
+                let asked = if let run { run } else { try Self.latest(on: connection) }
+                guard let asked else { return ([], []) }
+                return (
+                    try Self.findings(of: Census.Rule.allCases, in: asked, on: connection),
+                    try Self.kinds(in: asked, on: connection)
+                )
+            }
+        }
+    }
+#endif

@@ -24,7 +24,7 @@ extension Census.Repository {
 extension Census.Repository.Class {
     /// The class its name and its destination state together; none when they contradict each other: a destination is
     /// stated with `pre-institute`, and only with it.
-    public init?(_ name: Name, destination: GitHub.Owner.Login? = nil) {
+    public init?(_ name: Census.Repository.Word, destination: GitHub.Owner.Login? = nil) {
         switch (name, destination) {
         case (.preInstitute, let destination?): self = .preInstitute(destination: destination)
         case (.preInstitute, nil), (_, _?): return nil

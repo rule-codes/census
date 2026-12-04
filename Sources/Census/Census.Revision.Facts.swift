@@ -1,6 +1,6 @@
 import Package
 import Package_Manager_Model
-import Tagged
+public import Tagged
 
 extension Census.Revision {
     /// Everything read from one revision: its packages and what they declare.
@@ -9,12 +9,12 @@ extension Census.Revision {
         /// What the revision's metadata states of its repository.
         public var metadata: Census.Revision.Metadata
         public var packages: [Census.Package]
-        public var dependencies: [Census.Package.Dependency]
+        public var dependencies: [Census.Dependency]
         public var products: [Census.Product]
         public var targets: [Census.Target]
         public var declarations: [Census.Declaration]
-        public var traits: [Census.Package.Trait]
-        public var targetDependencies: [Census.Target.Dependency]
+        public var traits: [Census.Trait]
+        public var requirements: [Census.Requirement]
         public var imports: [Census.Import]
         public var extensions: [Census.Extension]
         public var members: [Census.Member]
@@ -26,12 +26,12 @@ extension Census.Revision {
             revision: Census.Revision,
             metadata: Census.Revision.Metadata = .init(),
             packages: [Census.Package] = [],
-            dependencies: [Census.Package.Dependency] = [],
+            dependencies: [Census.Dependency] = [],
             products: [Census.Product] = [],
             targets: [Census.Target] = [],
             declarations: [Census.Declaration] = [],
-            traits: [Census.Package.Trait] = [],
-            targetDependencies: [Census.Target.Dependency] = [],
+            traits: [Census.Trait] = [],
+            requirements: [Census.Requirement] = [],
             imports: [Census.Import] = [],
             extensions: [Census.Extension] = [],
             members: [Census.Member] = [],
@@ -47,7 +47,7 @@ extension Census.Revision {
             self.targets = targets
             self.declarations = declarations
             self.traits = traits
-            self.targetDependencies = targetDependencies
+            self.requirements = requirements
             self.imports = imports
             self.extensions = extensions
             self.members = members
@@ -62,7 +62,10 @@ extension Census.Revision.Facts {
     /// The version of what a reader reads from a revision and what the store derives from it. A clean revision is
     /// stored once per version, so a change to a fact, to how one is read, or to a column derived at ingest bumps it,
     /// and the next run reads every repository again.
-    public static let version = 3
+    public static let version: Version = 3
+
+    /// The version of a reader, as ``version`` states it.
+    public typealias Version = Tagged<Census.Revision.Facts, Int>
 }
 
 extension Census.Revision.Facts {
@@ -70,15 +73,15 @@ extension Census.Revision.Facts {
     /// the package that one of those depends on. What a library declares to its consumers is declared in these. A
     /// macro or plugin target runs on the host and is no module of the library: neither it nor what it depends on is
     /// shipped through it.
-    public var exposed: Set<Exposed> {
-        var edges: [Exposed: [Exposed]] = [:]
-        for dependency in targetDependencies where dependency.kind == .target {
+    public var exposed: Set<Census.Revision.Exposed> {
+        var edges: [Census.Revision.Exposed: [Census.Revision.Exposed]] = [:]
+        for dependency in requirements where dependency.kind == .target {
             edges[.init(package: dependency.package, target: dependency.target), default: []]
                 .append(.init(package: dependency.package, target: .init(dependency.name)))
         }
-        let hosted = Set(targets.filter { $0.kind == .macro || $0.kind == .plugin }.map { Exposed(package: $0.package, target: $0.name) })
-        var reached: Set<Exposed> = []
-        var pending: [Exposed] = []
+        let hosted = Set(targets.filter { $0.kind == .macro || $0.kind == .plugin }.map { Census.Revision.Exposed(package: $0.package, target: $0.name) })
+        var reached: Set<Census.Revision.Exposed> = []
+        var pending: [Census.Revision.Exposed] = []
         for product in products {
             guard case .library = product.kind else { continue }
             pending += product.targets.map { .init(package: product.package, target: $0) }
@@ -88,5 +91,20 @@ extension Census.Revision.Facts {
             pending += edges[next] ?? []
         }
         return reached
+    }
+}
+
+extension Census.Revision.Facts {
+    /// What a store keeps of `facts`: everything but its extensions, its member uses, its written references, and
+    /// the declarations and members that are not public. A store that ingests this stores what it stores of `facts`,
+    /// and a document of it is a fraction of the size.
+    public static func stored(of facts: Self) -> Self {
+        var stored = facts
+        stored.declarations.removeAll { $0.access != .public }
+        stored.members.removeAll { $0.access != .public }
+        stored.extensions = []
+        stored.uses = []
+        stored.references = []
+        return stored
     }
 }

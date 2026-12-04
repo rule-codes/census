@@ -10,7 +10,7 @@ extension Census {
         public let targets: Cardinal
         public let declarations: Cardinal
         public let traits: Cardinal
-        public let targetDependencies: Cardinal
+        public let requirements: Cardinal
         public let imports: Cardinal
         public let failures: Cardinal
 
@@ -22,7 +22,7 @@ extension Census {
             targets: Cardinal = 0,
             declarations: Cardinal = 0,
             traits: Cardinal = 0,
-            targetDependencies: Cardinal = 0,
+            requirements: Cardinal = 0,
             imports: Cardinal = 0,
             failures: Cardinal = 0
         ) {
@@ -33,7 +33,7 @@ extension Census {
             self.targets = targets
             self.declarations = declarations
             self.traits = traits
-            self.targetDependencies = targetDependencies
+            self.requirements = requirements
             self.imports = imports
             self.failures = failures
         }

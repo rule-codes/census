@@ -1,19 +1,21 @@
-public import Census
-import Tagged
+#if Inventory
+    public import Census
+    import Tagged
 
-extension Census.Inventory {
-    public enum Error: Swift.Error, Hashable, Sendable {
-        /// The table's file could not be read.
-        case unreadable(Table, Swift.String)
-        /// The table's file could not be written.
-        case unwritable(Table, Swift.String)
-        /// The document is no JSON object that states its reader's version.
-        case document(Swift.String)
-        /// The table is not a JSON array of objects.
-        case malformed(Table, Swift.String)
-        /// A row lacks a column, or holds another kind of value there. Rows count from 0.
-        case column(Table, row: Int, Swift.String)
-        /// A row names a package or a repository that its own table does not hold.
-        case orphan(Table, row: Int, Swift.String)
+    extension Census.Inventory {
+        public enum Error: Swift.Error, Hashable, Sendable {
+            /// The table's file could not be read.
+            case unreadable(Table, Swift.String)
+            /// The table's file could not be written.
+            case unwritable(Table, Swift.String)
+            /// The document is no JSON object that states its reader's version.
+            case document(Swift.String)
+            /// The table is not a JSON array of objects.
+            case malformed(Table, Swift.String)
+            /// A row lacks a column, or holds another kind of value there. Rows count from 0.
+            case column(Table, row: Int, Swift.String)
+            /// A row names a package or a repository that its own table does not hold.
+            case orphan(Table, row: Int, Swift.String)
+        }
     }
-}
+#endif

@@ -27,7 +27,7 @@ import Testing
                 .init(package: package, name: "Alpha Macros", kind: .macro, path: "Sources/Alpha Macros"),
                 .init(package: package, name: "Alpha Macro Core", path: "Sources/Alpha Macro Core"),
             ],
-            targetDependencies: [
+            requirements: [
                 .init(package: package, target: "Alpha", kind: .target, name: "Alpha Inner"),
                 .init(package: package, target: "Alpha Tests", kind: .target, name: "Alpha Helper"),
                 .init(package: package, target: "Tool", kind: .target, name: "Alpha Helper"),

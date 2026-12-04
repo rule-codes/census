@@ -1,38 +1,40 @@
-import Census
-import JSON
+#if Inventory
+    import Census
+    import JSON
 
-extension Census.Inventory {
-    /// One value of a flat row, as a table's file holds it.
-    enum Field: Hashable {
-        case text(Swift.String)
-        case number(Int)
-        case flag(Bool)
-    }
-}
-
-extension Census.Inventory.Field {
-    /// A word of a closed vocabulary, as a flat row spells it: a kind, an access level, a position.
-    static func word(_ word: some RawRepresentable<Swift.String>) -> Self {
-        .text(word.rawValue)
+    extension Census.Inventory {
+        /// One value of a flat row, as a table's file holds it.
+        enum Field: Hashable {
+            case text(Swift.String)
+            case number(Int)
+            case flag(Bool)
+        }
     }
 
-    /// A word that may be absent: an empty column.
-    static func word(_ word: (some RawRepresentable<Swift.String>)?) -> Self {
-        .text(word?.rawValue ?? "")
-    }
-}
+    extension Census.Inventory.Field {
+        /// A word of a closed vocabulary, as a flat row spells it: a kind, an access level, a position.
+        init(word: some RawRepresentable<Swift.String>) {
+            self = .text(word.rawValue)
+        }
 
-extension JSON {
-    /// A flat row as the JSON object its table's file holds: the columns in the order given.
-    init(_ columns: [(Swift.String, Census.Inventory.Field)]) {
-        self = .object(
-            columns.map { column, field in
-                switch field {
-                case .text(let value): (column, .string(value))
-                case .number(let value): (column, .number(value))
-                case .flag(let value): (column, .bool(value))
+        /// A word that may be absent: an empty column.
+        init(word: (some RawRepresentable<Swift.String>)?) {
+            self = .text(word?.rawValue ?? "")
+        }
+    }
+
+    extension JSON {
+        /// A flat row as the JSON object its table's file holds: the columns in the order given.
+        init(_ columns: [(Swift.String, Census.Inventory.Field)]) {
+            self = .object(
+                columns.map { column, field in
+                    switch field {
+                    case .text(let value): (column, .string(value))
+                    case .number(let value): (column, .number(value))
+                    case .flag(let value): (column, .bool(value))
+                    }
                 }
-            }
-        )
+            )
+        }
     }
-}
+#endif

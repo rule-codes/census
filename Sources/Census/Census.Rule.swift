@@ -45,3 +45,8 @@ extension Census.Rule {
         }
     }
 }
+
+extension Census.Rule: CustomStringConvertible {
+    /// The word the metadata and the fleet's pages spell it with.
+    public var description: String { rawValue }
+}

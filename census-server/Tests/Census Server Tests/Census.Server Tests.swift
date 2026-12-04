@@ -44,7 +44,7 @@ import Time
             #expect(try await session.ingest(.sound) == .init(run: 1, stored: 10, known: 0))
             #expect(try await session.findings() == [])
             #expect(try await session.ingest(.unsound) == .init(run: 2, stored: 10, known: 0))
-            #expect(try await session.findings() == Census.Run.Reading.unsoundFindings)
+            #expect(try await session.findings() == Census.Run.Reading.Unsound.findings)
             #expect(try await session.findings(of: [.gluePackage], in: 1) == [])
             await session.close()
             #expect(File.System.Stat.exists(at: try File.Path(file)))
@@ -67,7 +67,7 @@ import Time
             await session.close()
 
             let worklist = Census.Worklist(findings)
-            #expect(kinds == Census.Run.Reading.unsoundKinds)
+            #expect(kinds == Census.Run.Reading.Unsound.kinds)
             #expect(Set(worklist.items) == Set(findings.map(Census.Worklist.Item.init)))
             #expect(worklist.items.count == findings.count)
             #expect(
@@ -129,7 +129,7 @@ import Time
             try await command.run()
             let session = try await Census.Server.Session(try Census.Server.Database(file, password: nil))
             #expect(try await session.runs().map(\.name) == ["invented"])
-            #expect(try await session.findings() == Census.Run.Reading.unsoundFindings)
+            #expect(try await session.findings() == Census.Run.Reading.Unsound.findings)
             await session.close()
         }
     }
@@ -146,8 +146,8 @@ import Time
             #expect(try await session.ingest(.sound(in: .one)) == .init(run: 1, stored: 8, known: 0))
             #expect(try await session.findings() == [])
             #expect(try await session.ingest(.unsound(in: .one)) == .init(run: 2, stored: 8, known: 0))
-            #expect(try await session.findings() == Census.Run.Reading.unsoundFindings(in: .one))
-            #expect(try await session.kinds() == Census.Run.Reading.unsoundKinds(in: .one))
+            #expect(try await session.findings() == Census.Run.Reading.Unsound.findings(in: .one))
+            #expect(try await session.kinds() == Census.Run.Reading.Unsound.kinds(in: .one))
             await session.close()
         }
     }

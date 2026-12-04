@@ -16,7 +16,11 @@ let package = Package(
         .executable(name: "census", targets: ["census-server"]),
     ],
     dependencies: [
-        .package(name: "census", path: ".."),
+        .package(
+            name: "census",
+            path: "..",
+            traits: ["Store", "Rules", "Inventory", "Reader", "ISO_9075", "RFC_9110", "HTML", "Site", "MCP", "Refresh"]
+        ),
         .package(url: "https://github.com/rule-codes/postgresql", branch: "main", traits: ["PostgresNIO"]),
         .package(url: "https://github.com/rule-codes/sqlite", branch: "main"),
         .package(url: "https://github.com/rule-codes/command", branch: "main"),
