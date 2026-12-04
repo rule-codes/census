@@ -274,7 +274,6 @@ let package = Package(
                 .product(name: "Tagged Test Support", package: "tagged"),
                 .product(name: "Package Test Support", package: "package"),
                 .product(name: "Text Test Support", package: "text"),
-                .product(name: "Version Test Support", package: "version"),
                 .product(name: "Time Test Support", package: "time"),
             ]
         ),

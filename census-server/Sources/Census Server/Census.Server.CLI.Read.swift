@@ -168,7 +168,7 @@ extension Census.Server.CLI.Read {
             if !unread.isEmpty {
                 Census.Server.CLI.say("moved and not in the reading: \(unread.map(\.underlying).joined(separator: ", "))")
             }
-            let parts = Census.Run.Reading.parts(of: reading, holding: documents)
+            let parts = Census.Run.Reading.parts(of: reading, holding: Cardinal(Swift.UInt(documents)))
             for (offset, part) in parts.enumerated() {
                 let number = Swift.String(offset + 1)
                 let name = "reading-" + Swift.String(repeating: "0", count: Swift.max(0, 4 - number.count)) + number + ".json"

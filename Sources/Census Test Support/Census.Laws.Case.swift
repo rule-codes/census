@@ -800,7 +800,7 @@
                             composition("omicron"),
                             gated,
                             macro,
-                            composition("sigma", takes: ["invented/outside"]),
+                            composition("sigma", takes: [.init(owner: "invented", name: "outside")]),
                             importing("Metal", in: "Tau Metal", beside),
                             importing("AppKit", in: "Upsilon", composition("upsilon")),
                             importing("Metal", in: "Phi Metal", parts),

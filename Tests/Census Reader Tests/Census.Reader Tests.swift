@@ -69,9 +69,9 @@
         /// `Sources` is a source file, not a manifest.
         static func fleet(under root: File.Directory) throws -> [Git.Object.ID] {
             [
-                try repository("swift-atoms/.github", holding: [(".github/metadata.yaml", "# invented\nlayer: atoms\n")], under: root),
+                try repository(.init(owner: "swift-atoms", name: ".github"), holding: [(".github/metadata.yaml", "# invented\nlayer: atoms\n")], under: root),
                 try repository(
-                    "swift-atoms/swift-alpha",
+                    .init(owner: "swift-atoms", name: "swift-alpha"),
                     holding: [
                         (".github/metadata.yaml", "{class: library}\n"),
                         (
@@ -98,9 +98,9 @@
                     ],
                     under: root
                 ),
-                try repository("swift-compositions/.github", holding: [(".github/metadata.yaml", "{layer: compositions}\n")], under: root),
+                try repository(.init(owner: "swift-compositions", name: ".github"), holding: [(".github/metadata.yaml", "{layer: compositions}\n")], under: root),
                 try repository(
-                    "swift-compositions/swift-beta",
+                    .init(owner: "swift-compositions", name: "swift-beta"),
                     holding: [
                         (
                             "Package.swift",
@@ -195,7 +195,7 @@
         static func moved(under root: File.Directory) throws -> [Git.Object.ID] {
             [
                 try repository(
-                    "rule-codes/alpha",
+                    .init(owner: "rule-codes", name: "alpha"),
                     holding: [
                         (".github/metadata.yaml", "{layer: atoms, class: library}\n"),
                         (
@@ -222,7 +222,7 @@
                     under: root
                 ),
                 try repository(
-                    "rule-codes/beta",
+                    .init(owner: "rule-codes", name: "beta"),
                     holding: [
                         (".github/metadata.yaml", "# invented\nlayer: compositions\n"),
                         (

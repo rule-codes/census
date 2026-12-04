@@ -58,7 +58,7 @@
                         revision: .init(
                             repository: .init(
                                 id: "swift-molecules/swift-alpha-beta",
-                                origin: "swift-molecules/swift-alpha-beta",
+                                origin: .init(owner: "swift-molecules", name: "swift-alpha-beta"),
                                 organization: "swift-molecules"
                             ),
                             commit: commit
@@ -66,7 +66,7 @@
                     ),
                     .init(
                         revision: .init(
-                            repository: .init(id: "swift-molecules/.github", origin: "swift-molecules/.github", organization: "swift-molecules"),
+                            repository: .init(id: "swift-molecules/.github", origin: .init(owner: "swift-molecules", name: ".github"), organization: "swift-molecules"),
                             commit: commit
                         ),
                         metadata: .init(yaml: "{layer: molecules}")

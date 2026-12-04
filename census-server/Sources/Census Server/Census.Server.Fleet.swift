@@ -79,17 +79,16 @@ extension Census.Server.Fleet {
         client: GitHub.Organization.Repositories.Client
     ) async throws(Census.Server.Error) -> [GitHub.Repository.Slug] {
         guard let first = GitHub.Page.Number(rawValue: 1), let size = GitHub.Page.Size(rawValue: 100),
-            let pages = GitHub.Organization.Repositories.Traversal.Limit.Pages(rawValue: 100),
-            let items = GitHub.Organization.Repositories.Traversal.Limit.Items(rawValue: 10_000)
+            let limit = GitHub.Traversal.Limit(pages: 100, items: 10_000)
         else { throw .configuration("the listing's limits are out of range") }
-        let request = GitHub.Organization.Repositories.Request(
+        let request = GitHub.Organization.Repositories(
             organization: .init(organization.underlying),
             type: .all,
             page: first,
             size: size
         )
         do {
-            let summaries = try await client.all(request, limit: .init(pages: pages, items: items), duplicate: .first, order: .server)
+            let summaries = try await client.all(request, limit: limit, duplicate: .first, order: .server)
             return summaries.filter { !$0.archived && !$0.disabled }.map { .init(owner: organization, name: $0.name) }
         } catch {
             throw .configuration("cannot list the repositories of \(organization): \(error)")

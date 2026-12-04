@@ -177,12 +177,11 @@
         static func listing(_ source: Source) async throws(Census.Refresh.Failure) -> [GitHub.Repository.Slug] {
             let client = GitHub.Organization.Repositories.Client(http: source.http, token: source.token)
             guard let first = GitHub.Page.Number(rawValue: 1), let size = GitHub.Page.Size(rawValue: 100),
-                let pages = GitHub.Organization.Repositories.Traversal.Limit.Pages(rawValue: 100),
-                let items = GitHub.Organization.Repositories.Traversal.Limit.Items(rawValue: 10_000)
+                let limit = GitHub.Traversal.Limit(pages: 100, items: 10_000)
             else { throw .listing("the listing's limits are out of range") }
-            let request = GitHub.Organization.Repositories.Request(organization: .init(source.control.underlying), type: .all, page: first, size: size)
+            let request = GitHub.Organization.Repositories(organization: .init(source.control.underlying), type: .all, page: first, size: size)
             do {
-                let summaries = try await client.all(request, limit: .init(pages: pages, items: items), duplicate: .first, order: .server)
+                let summaries = try await client.all(request, limit: limit, duplicate: .first, order: .server)
                 return
                     summaries
                     .filter { !$0.archived && !$0.disabled && $0.visibility == .public }
