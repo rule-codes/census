@@ -16,10 +16,6 @@
         /// The rows of each table, parsed and not yet read as facts.
         public struct Tables: Sendable {
             var rows: [Table: [JSON]]
-
-            init(rows: [Table: [JSON]]) {
-                self.rows = rows
-            }
         }
     }
 
