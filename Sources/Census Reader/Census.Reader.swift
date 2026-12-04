@@ -28,8 +28,14 @@
             progress: @escaping @Sendable (Swift.String) -> Void = { _ in }
         ) async throws(Census.Reader.Error) -> Summary {
             let (reading, summary) = try await Self.reading(configuration, name: name, at: at, progress: progress)
+            let output: File.Directory
+            do throws(File.Path.Error) {
+                output = File.Directory(try File.Path(configuration.output))
+            } catch {
+                throw .filesystem("cannot write into \(configuration.output): \(error)")
+            }
             do throws(Census.Inventory.Error) {
-                try Census.Inventory.Tables(reading).write(into: configuration.output)
+                try Census.Inventory.Tables(reading).write(into: output)
             } catch {
                 throw .filesystem("\(error)")
             }

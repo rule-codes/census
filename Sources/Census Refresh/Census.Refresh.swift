@@ -62,9 +62,9 @@
             signal.yield()
         }
 
-        /// Runs until cancelled: it starts the reader after each push, and every `interval`, starting now, after it
-        /// listed the fleet. Pushes that arrive while the reader is being started start it once more, together.
-        public func run(every interval: Duration, clock: some Clock<Duration> = ContinuousClock()) async {
+        /// Runs until cancelled: it starts the reader after each push, and every `interval` of `clock`, starting now,
+        /// after it listed the fleet. Pushes that arrive while the reader is being started start it once more, together.
+        public func run(every interval: Duration, clock: some Clock<Duration>) async {
             await withTaskGroup(of: Void.self) { group in
                 group.addTask { [signals] in
                     for await _ in signals { await self.start() }
@@ -77,6 +77,11 @@
                 }
                 await group.waitForAll()
             }
+        }
+
+        @available(*, deprecated, message: "rewrite: run(every: $0, clock: ContinuousClock())")
+        public func run(every interval: Duration) async {
+            await run(every: interval, clock: ContinuousClock())
         }
 
         /// What the census holds now, for its reader to compare the fleet with.
