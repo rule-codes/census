@@ -1,5 +1,6 @@
 #if Reader
     public import Census
+    public import File_System
     internal import GitHub
     internal import Tagged
     internal import YAML
@@ -80,7 +81,16 @@
     extension Census.Revision.Metadata {
         /// What the `.github/metadata.yaml` of the checkout at `directory` states; nothing when it has none. This blocks
         /// on the file system.
+        public init(checkout directory: File.Directory) {
+            self.init(at: "\(directory)")
+        }
+
+        @available(*, deprecated, message: "rewrite: Census.Revision.Metadata(checkout: try File.Directory(validating: $0))")
         public init(checkout directory: Swift.String) {
+            self.init(at: directory)
+        }
+
+        init(at directory: Swift.String) {
             guard let text = Census.Reader.Discovery.text(at: directory + "/.github/metadata.yaml") else {
                 self.init()
                 return

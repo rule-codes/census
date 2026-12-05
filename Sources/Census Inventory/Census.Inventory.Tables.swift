@@ -16,10 +16,6 @@
         /// The rows of each table, parsed and not yet read as facts.
         public struct Tables: Sendable {
             var rows: [Table: [JSON]]
-
-            init(rows: [Table: [JSON]]) {
-                self.rows = rows
-            }
         }
     }
 
@@ -77,7 +73,16 @@
         }
 
         /// Writes every table into `directory` as `<table>.json`. This blocks on the file system.
+        public func write(into directory: File.Directory) throws(Census.Inventory.Error) {
+            try write(at: "\(directory)")
+        }
+
+        @available(*, deprecated, message: "rewrite: write(into: try File.Directory(validating: $0))")
         public func write(into directory: Swift.String) throws(Census.Inventory.Error) {
+            try write(at: directory)
+        }
+
+        func write(at directory: Swift.String) throws(Census.Inventory.Error) {
             for table in Census.Inventory.Table.allCases {
                 let file: File
                 let path = "\(directory)/\(table.rawValue).json"

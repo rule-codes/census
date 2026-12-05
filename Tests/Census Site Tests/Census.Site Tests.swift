@@ -80,7 +80,7 @@
     }
 
     /// A run made from one repository's reading holds every other repository of the run it carries.
-    @Suite(.timeLimit(.minutes(1))) struct `Census.Store carrying Tests` {
+    @Suite(.timeLimit(.minutes(1))) struct `Census.Store Tests` {
         @Test func `a run read from one repository carries the others over`() async throws {
             let database = try SQLite.Database()
             let store = Census.Store(database)
