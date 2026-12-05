@@ -1,6 +1,7 @@
 #if Store && Rules
     import Cardinal
     public import Census
+    import Git
     import Census_Rules
     import Census_Store
     public import ISO_9075_Call_Level_Interface
@@ -92,6 +93,10 @@
                 ["sound", "sound", "unsound", "sound", "sound"]
             )
 
+            violations += try await sweeps(of: store)
+            let checks = try await store.checks()
+            let lint = try await store.lint()
+
             let held = try await store.tally()
             try await store.prune(keeping: 4, holding: 1_000)
             expect("pruning removes the earlier runs", try await store.runs().map(\.id.underlying), [2, 3, 4, 5])
@@ -101,6 +106,68 @@
             try await store.prune(keeping: 1, holding: 0)
             expect("pruning keeps the latest run, whatever it holds", try await store.runs().map(\.id.underlying), [5])
             expect("pruning removes every revision no kept run holds, with its facts", try await store.tally(), Census.Tally(dirty))
+            expect("pruning keeps every check", try await store.checks(), checks)
+            expect("pruning keeps every lint count", try await store.lint(), lint)
+            return violations
+        }
+
+        /// Every law of recording sweeps that `store` breaks: a sweep recorded twice is recorded once, a later sweep
+        /// replaces what an earlier one wrote of the same repository, commit and kind, an earlier one does not, and the
+        /// latest check is the one filtered by state.
+        static func sweeps<Database: ISO.`9075`.Database>(
+            of store: Census.Store<Database>
+        ) async throws(ISO.`9075`.Error) -> [Violation] {
+            var violations: [Violation] = []
+            func expect<Value: Equatable>(_ law: String, _ actual: Value, _ expected: Value) {
+                if actual != expected { violations.append(.init(law: law, expected: "\(expected)", actual: "\(actual)")) }
+            }
+            let alpha: Census.Repository.ID = "rule-codes/alpha"
+            let beta: Census.Repository.ID = "rule-codes/beta"
+            let first = Git.Object.ID.invented(101)
+            let second = Git.Object.ID.invented(102)
+            expect("an empty store has no checks", try await store.checks(), [])
+
+            let monday = Census.Sweep.invented(
+                at: 1_000,
+                checks: [(alpha, first, .green), (beta, first, .red)],
+                lint: [(alpha, first, .swiftLinter, 3), (alpha, first, .swiftFormat, 0)]
+            )
+            expect("a sweep writes each of its rows", try await store.record(monday), .init(checks: 2, lint: 2))
+            let once = try await store.checks()
+            let counted = try await store.lint()
+            expect("a sweep's checks are the latest", once, monday.checks)
+            expect("a sweep's lint counts are the latest", counted, monday.lint)
+            _ = try await store.record(monday)
+            expect("a sweep recorded twice is recorded once", try await store.checks(), once)
+            expect("a sweep's lint recorded twice is recorded once", try await store.lint(), counted)
+
+            let tuesday = Census.Sweep.invented(at: 2_000, checks: [(alpha, first, .red)], lint: [(alpha, first, .swiftLinter, 1)])
+            _ = try await store.record(tuesday)
+            expect("a later sweep replaces a check of the same commit", try await store.checks(repository: alpha), tuesday.checks)
+            expect(
+                "a later sweep replaces a lint count of the same commit",
+                try await store.lint(repository: alpha, tool: .swiftLinter),
+                tuesday.lint
+            )
+
+            let sunday = Census.Sweep.invented(at: 500, checks: [(alpha, first, .green)], lint: [(alpha, first, .swiftLinter, 9)])
+            expect("an earlier sweep writes nothing", try await store.record(sunday), .init(checks: 0, lint: 0))
+            expect("an earlier sweep keeps a later check", try await store.checks(repository: alpha), tuesday.checks)
+            expect("an earlier sweep keeps a later lint count", try await store.lint(repository: alpha, tool: .swiftLinter), tuesday.lint)
+
+            expect("a state asks the latest check: alpha is red", try await store.checks(state: .red).map(\.repository), [alpha, beta])
+            let wednesday = Census.Sweep.invented(at: 3_000, checks: [(alpha, second, .green)])
+            _ = try await store.record(wednesday)
+            expect("a state asks the latest check: alpha is green again", try await store.checks(state: .red).map(\.repository), [beta])
+            expect("the latest check of a repository is of its latest sweep", try await store.checks(repository: "Rule-Codes/Alpha"), wednesday.checks)
+            let macos = Census.Sweep.invented(.macos, at: 2_500, checks: [(alpha, first, .red)])
+            _ = try await store.record(macos)
+            expect(
+                "each kind has its latest check, ordered by repository and then by kind",
+                try await store.checks().map { "\($0.repository.underlying) \($0.kind.rawValue)" },
+                ["rule-codes/alpha linux", "rule-codes/alpha macos", "rule-codes/beta linux"]
+            )
+            expect("a kind asks its own checks", try await store.checks(kind: .macos), macos.checks)
             return violations
         }
     }

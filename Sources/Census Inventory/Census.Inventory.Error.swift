@@ -16,6 +16,9 @@
             case column(Table, row: Int, Swift.String)
             /// A row names a package or a repository that its own table does not hold.
             case orphan(Table, row: Int, Swift.String)
+            /// The record of a sweep is none: no JSON object, a platform this census does not know, or no run or no time
+            /// it finished.
+            case sweep(Swift.String)
         }
     }
 #endif

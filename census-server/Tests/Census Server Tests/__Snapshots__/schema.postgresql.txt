@@ -1,3 +1,10 @@
+column checks 001 repository text NOT NULL
+column checks 002 commit text NOT NULL
+column checks 003 kind text NOT NULL
+column checks 004 state text NOT NULL
+column checks 005 detail text NOT NULL
+column checks 006 run text NOT NULL
+column checks 007 at timestamp with time zone NOT NULL
 column declarations 001 revision integer NOT NULL
 column declarations 002 package text NOT NULL
 column declarations 003 target text NOT NULL
@@ -24,6 +31,12 @@ column imports 006 isExported boolean NOT NULL
 column imports 007 attributes text NOT NULL
 column imports 008 condition text NOT NULL
 column imports 009 files integer NOT NULL
+column lint 001 repository text NOT NULL
+column lint 002 commit text NOT NULL
+column lint 003 tool text NOT NULL
+column lint 004 findings integer NOT NULL
+column lint 005 run text NOT NULL
+column lint 006 at timestamp with time zone NOT NULL
 column packageDependencies 001 revision integer NOT NULL
 column packageDependencies 002 package text NOT NULL
 column packageDependencies 003 identity text NOT NULL
@@ -100,10 +113,14 @@ constraint runMembers runMembers_run_fkey FOREIGN KEY (run) REFERENCES runs(id) 
 constraint runs runs_pkey PRIMARY KEY (id)
 constraint targetDependencies targetDependencies_revision_fkey FOREIGN KEY (revision) REFERENCES "repositoryRevisions"(id) ON DELETE CASCADE
 constraint targets targets_revision_fkey1 FOREIGN KEY (revision) REFERENCES "repositoryRevisions"(id) ON DELETE CASCADE
+index checksKey CREATE UNIQUE INDEX "checksKey" ON public.checks USING btree (repository, commit, kind)
+index checksLatest CREATE INDEX "checksLatest" ON public.checks USING btree (repository, kind, at)
 index declarationsTarget CREATE INDEX "declarationsTarget" ON public.declarations USING btree (revision, package, target)
 index failuresPackage CREATE INDEX "failuresPackage" ON public.failures USING btree (revision, package)
 index governed_pkey CREATE UNIQUE INDEX governed_pkey ON public.governed USING btree (revision, place)
 index importsPackage CREATE INDEX "importsPackage" ON public.imports USING btree (revision, package, target)
+index lintKey CREATE UNIQUE INDEX "lintKey" ON public.lint USING btree (repository, commit, tool)
+index lintLatest CREATE INDEX "lintLatest" ON public.lint USING btree (repository, tool, at)
 index packageDependenciesKey CREATE UNIQUE INDEX "packageDependenciesKey" ON public."packageDependencies" USING btree (revision, package, identity)
 index packageDependenciesRepository CREATE INDEX "packageDependenciesRepository" ON public."packageDependencies" USING btree (repository)
 index packageTraitsKey CREATE UNIQUE INDEX "packageTraitsKey" ON public."packageTraits" USING btree (revision, package, name)

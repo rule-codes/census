@@ -96,6 +96,41 @@
             #expect(try await Census.Store(database).runs().isEmpty)
         }
 
+        /// A sweep's record names bare repositories, which the control organization holds.
+        static func record(_ name: String, finished: String = "2026-01-02T04:05:06Z") -> [UInt8] {
+            Array(
+                #"""
+                {"platform": "macos", "run": "https://invented.example/runs/1", "finished": "\#(finished)",
+                 "results": [{"name": "\#(name)", "sha": "000000000000000000000000000000000000000a", "state": "red", "detail": "its tests fail"}]}
+                """#.utf8
+            )
+        }
+
+        @Test func `a sweep's record is kept as checks of the control organization's repositories`() async throws {
+            let database = try SQLite.Database()
+            try await Census.Store(database).install()
+            let refresh = Self.refresh(over: database)
+            #expect(try await refresh.swept(Self.record("alpha")) == .init(checks: 1, lint: 0))
+            let checks = try await Census.Store(database).checks()
+            #expect(checks.map(\.repository) == ["rule-codes/alpha"])
+            #expect(checks.map(\.kind) == [.macos])
+            #expect(checks.map(\.state) == [.red])
+            #expect(try await refresh.swept(Self.record("alpha", finished: "2026-01-01T00:00:00Z")) == .init(checks: 0, lint: 0))
+            #expect(try await Census.Store(database).runs().isEmpty)
+        }
+
+        @Test func `a sweep that names a hidden repository, or no sweep, is not recorded`() async throws {
+            let database = try SQLite.Database()
+            try await Census.Store(database).install()
+            let refresh = Self.refresh(over: database)
+            await #expect(throws: Census.Refresh.Failure.self) { try await refresh.swept(Self.record("hidden")) }
+            await #expect(throws: Census.Refresh.Failure.self) { try await refresh.swept(Array("not json".utf8)) }
+            await #expect(throws: Census.Refresh.Failure.self) {
+                try await refresh.swept(Array(#"{"platform": "solaris", "run": "r", "finished": "2026-01-02T04:05:06Z"}"#.utf8))
+            }
+            #expect(try await Census.Store(database).checks().isEmpty)
+        }
+
         @Test func `the reader is started by one request GitHub answers with 204`() async throws {
             try await Census.Refresh.start(Self.source())
             await #expect(throws: Census.Refresh.Failure.start("GitHub answered 404")) { try await Census.Refresh.start(Self.source(answering: 404)) }

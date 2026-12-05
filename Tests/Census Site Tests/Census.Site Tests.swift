@@ -8,7 +8,10 @@
     import Census_Site
     import Census_Store
     import Census_Test_Support
+    import Git
     import JSON
+    import MCP
+    import Operation
     import IETF_RFC_9110
     import SQLite
     import Tagged
@@ -76,6 +79,130 @@
             #expect(!worklist.items.isEmpty || Census.Run.Reading.Unsound.findings.allSatisfy { Census.Package.lies($0.package, in: repository) })
             #expect(worklist.items.allSatisfy { !Census.Package.lies($0.package, in: repository) })
             #expect(await Self.get(Census.Pages.address(worklist: repository, form: .json), from: site)?.status == .notFound)
+        }
+    }
+
+    extension `Census.Site Tests` {
+        /// The latest checks and lint counts are pages, JSON copies and tools like the others, and the page of one
+        /// repository shows its own.
+        @Suite(.timeLimit(.minutes(1))) struct Sweeps {
+            /// A repository the invented run holds, which a sweep found red on Linux and green on macOS.
+            static var held: Census.Repository.ID {
+                let first = Census.Run.Reading.Unsound.findings.first?.package.underlying ?? ""
+                return Census.Repository.ID(first.split(separator: "/").prefix(2).joined(separator: "/"))
+            }
+
+            static let other: Census.Repository.ID = "rule-codes/other"
+
+            static func site(hiding hidden: Set<Census.Repository.ID> = []) async throws -> (Census.Site, Census.Pages) {
+                let database = try SQLite.Database()
+                let store = Census.Store(database)
+                try await store.install()
+                _ = try await store.ingest(.unsound)
+                _ = try await store.record(
+                    .invented(
+                        at: 1_000,
+                        checks: [(held, .invented(7), .red), (other, .invented(8), .green)],
+                        lint: [(held, .invented(7), .swiftLinter, 4), (other, .invented(8), .swiftFormat, 1)]
+                    )
+                )
+                _ = try await store.record(.invented(.macos, at: 1_100, checks: [(held, .invented(7), .green)]))
+                let pages = Census.Pages(database, hiding: hidden)
+                return (Census.Site(pages: pages), pages)
+            }
+
+            @Test func `the checks' and the lint counts' copies are the use case's`() async throws {
+                let (site, pages) = try await Self.site()
+                let red = await Self.get(Census.Pages.address(checks: nil, state: .red, form: .json), from: site)
+                #expect(red?.status == .ok)
+                let checks = try await pages.checks(repository: nil, kind: nil, state: .red)
+                #expect(checks.map(\.repository) == [Self.held])
+                #expect(Self.text(red) == JSON(checks: checks).serialize())
+                let lint = await Self.get(Census.Pages.address(lint: Self.other, tool: .swiftFormat, form: .json), from: site)
+                #expect(Self.text(lint) == JSON(lint: try await pages.lint(repository: Self.other, tool: .swiftFormat)).serialize())
+                #expect(try await pages.lint(repository: Self.other, tool: .swiftFormat).map(\.findings) == [1])
+            }
+
+            @Test func `the page of a repository shows its latest checks and lint counts`() async throws {
+                let (site, pages) = try await Self.site()
+                let copy = await Self.get(Census.Pages.address(worklist: Self.held, form: .json), from: site)
+                #expect(copy?.status == .ok)
+                let expected = JSON(
+                    try await pages.worklist(run: nil, repository: Self.held),
+                    checks: try await pages.checks(repository: Self.held, kind: nil, state: nil),
+                    lint: try await pages.lint(repository: Self.held, tool: nil)
+                )
+                #expect(Self.text(copy) == expected.serialize())
+                #expect(try await pages.checks(repository: Self.held, kind: nil, state: nil).map(\.state) == [.red, .green])
+                let call = Census.Pages.Call.worklist(.init(run: nil, repository: Self.held))
+                #expect(try await Census.MCP.answer(call, from: pages) == expected)
+                let page = await Self.get(Census.Pages.address(worklist: Self.held), from: site)
+                #expect(Self.text(page).contains("Checks"))
+                #expect(Self.text(page).contains("red"))
+            }
+
+            @Test func `a tool answers the checks' and the lint counts' copies`() async throws {
+                let (_, pages) = try await Self.site()
+                let checks = Census.Pages.Call.checks(.init(repository: nil, kind: .linux, state: nil))
+                #expect(try await Census.MCP.answer(checks, from: pages) == JSON(checks: try await pages.checks(repository: nil, kind: .linux, state: nil)))
+                let lint = Census.Pages.Call.lint(.init(repository: Self.held, tool: nil))
+                #expect(try await Census.MCP.answer(lint, from: pages) == JSON(lint: try await pages.lint(repository: Self.held, tool: nil)))
+                let server = Census.MCP.server(pages, version: "invented")
+                let names = server.tools.map(\.definition.name)
+                #expect(names.contains("census_checks") && names.contains("census_lint"))
+                let tool = try #require(server.tools.first { $0.definition.name == "census_checks" })
+                #expect(await tool.call(.object([("kind", .string("linux"))])).isError != true)
+                #expect(await tool.call(.object([("kind", .string("solaris"))])).isError == true)
+            }
+
+            @Test func `a hidden repository's checks and lint counts are on no page`() async throws {
+                let (site, pages) = try await Self.site(hiding: [Self.other])
+                #expect(try await pages.checks(repository: nil, kind: nil, state: nil).allSatisfy { $0.repository != Self.other })
+                #expect(try await pages.lint(repository: nil, tool: nil).allSatisfy { $0.repository != Self.other })
+                #expect(await Self.get(Census.Pages.address(checks: Self.other, form: .json), from: site)?.status == .notFound)
+                #expect(await Self.get(Census.Pages.address(lint: Self.other), from: site)?.status == .notFound)
+            }
+
+            @Test func `the checks and the lint counts are pages`() async throws {
+                let (site, _) = try await Self.site()
+                let checks = await Self.get(Census.Pages.address(checks: nil), from: site)
+                #expect(checks?.status == .ok)
+                #expect(Self.text(checks).contains("rule-codes/other"))
+                #expect(await Self.get(Census.Pages.address(lint: nil), from: site)?.status == .ok)
+            }
+
+            @Test func `an address asks what it names, and a word outside a vocabulary asks nothing`() {
+                func asked(_ address: String) -> Census.Pages.Asked? {
+                    Census.Pages.Asked(IETF.RFC.`9110`.Message.Request<[Byte]>(method: .get, target: .init(unchecked: address)))
+                }
+                let repository: Census.Repository.ID = "rule-codes/buffer"
+                guard case .checks(let checks) = asked(Census.Pages.address(checks: repository, kind: .macos, state: .red, form: .json))?.call else {
+                    Issue.record("the address of the checks asks no checks")
+                    return
+                }
+                #expect(checks.input == .init(repository: repository, kind: .macos, state: .red))
+                guard case .lint(let lint) = asked(Census.Pages.address(lint: repository, tool: .swiftLinter))?.call else {
+                    Issue.record("the address of the lint counts asks no lint counts")
+                    return
+                }
+                #expect(lint.input == .init(repository: repository, tool: .swiftLinter))
+                guard case .checks(let encoded) = asked("/repositories/checks?repository=rule-codes%2Fbuffer")?.call else {
+                    Issue.record("an encoded repository asks no checks")
+                    return
+                }
+                #expect(encoded.input.repository == repository)
+                #expect(asked("/repositories/checks?kind=solaris") == nil)
+                #expect(asked("/repositories/checks?state=amber") == nil)
+                #expect(asked("/repositories/lint.json?tool=pylint") == nil)
+            }
+
+            static func get(_ address: String, from site: Census.Site) async -> Census.Site.Answer? {
+                await `Census.Site Tests`.get(address, from: site)
+            }
+
+            static func text(_ answer: Census.Site.Answer?) -> String {
+                `Census.Site Tests`.text(answer)
+            }
         }
     }
 

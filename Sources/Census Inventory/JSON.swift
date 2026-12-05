@@ -2,6 +2,7 @@
     public import Census
     public import JSON
     import Cardinal
+    import Git
     import Tagged
     import Time
 
@@ -20,6 +21,25 @@
         /// Runs, oldest first: `{"runs": [...]}`, each as `census runs` prints it.
         public init(runs: [Census.Run]) {
             self = .object([("runs", .array(runs.map(JSON.init)))])
+        }
+
+        /// The latest checks: `{"checks": [...]}`, by repository and then by kind.
+        public init(checks: [Census.Check]) {
+            self = .object([("checks", .array(checks.map(JSON.init)))])
+        }
+
+        /// The latest lint counts: `{"lint": [...]}`, by repository and then by tool.
+        public init(lint: [Census.Lint]) {
+            self = .object([("lint", .array(lint.map(JSON.init)))])
+        }
+
+        /// The page of one repository: its work list's `items`, and its latest `checks` and `lint` counts.
+        public init(_ worklist: Census.Worklist, checks: [Census.Check], lint: [Census.Lint]) {
+            self = .object([
+                ("items", .array(worklist.items.map(JSON.init))),
+                ("checks", .array(checks.map(JSON.init))),
+                ("lint", .array(lint.map(JSON.init))),
+            ])
         }
     }
 
@@ -62,6 +82,31 @@
                 ("run", .number(run.id.underlying)),
                 ("name", .text(run.name)),
                 ("at", .number(Int(clamping: run.at.seconds))),
+            ])
+        }
+
+        /// A check: `repository`, `commit`, `kind`, `state`, `detail`, `run`, and `at` in seconds since the Unix epoch.
+        public init(_ check: Census.Check) {
+            self.init([
+                ("repository", .text(check.repository.underlying)),
+                ("commit", .text(check.commit.rawValue)),
+                ("kind", .init(word: check.kind)),
+                ("state", .init(word: check.state)),
+                ("detail", .text(check.detail)),
+                ("run", .text(check.run)),
+                ("at", .number(Int(clamping: check.at.seconds))),
+            ])
+        }
+
+        /// A lint count: `repository`, `commit`, `tool`, `findings`, `run`, and `at` in seconds since the Unix epoch.
+        public init(_ lint: Census.Lint) {
+            self.init([
+                ("repository", .text(lint.repository.underlying)),
+                ("commit", .text(lint.commit.rawValue)),
+                ("tool", .init(word: lint.tool)),
+                ("findings", .number(Int(clamping: lint.findings))),
+                ("run", .text(lint.run)),
+                ("at", .number(Int(clamping: lint.at.seconds))),
             ])
         }
 

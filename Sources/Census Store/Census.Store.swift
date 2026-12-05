@@ -3,6 +3,7 @@
     public import Census
     import Census_SQL
     import Census_Schema
+    import Git
     public import ISO_9075_Call_Level_Interface
     public import SQL
     import SQL_Macros
@@ -320,6 +321,163 @@
             let members = Swift.Set(try Census.Run.Member.where { $0.run.eq(asked) }.select { $0.revision }.fetch.all(connection))
             let revisions = try Census.Revision.Record.select { ($0.id, $0.repository) }.fetch.all(connection)
             return revisions.filter { members.contains($0.0) }.map { Census.Repository.ID($0.1) }
+        }
+    }
+
+    extension Census.Store {
+        /// Writes what `sweep` found, in one write: a check, or a lint count, for the same repository, commit and kind,
+        /// or tool, is replaced when the sweep finished at the same time or later than the one that wrote it, and kept
+        /// when it finished earlier. So sweeps may be recorded in any order, and one recorded twice changes nothing.
+        public func record(_ sweep: Census.Sweep) async throws(ISO.`9075`.Error) -> Census.Sweep.Recorded {
+            try await database.write { connection throws(ISO.`9075`.Error) in try Self.record(sweep, on: connection) }
+        }
+
+        /// Writes on `connection` what ``record(_:)`` writes. Of two rows of the sweep with one key the last is kept,
+        /// because PostgreSQL refuses a statement that writes one row twice.
+        public static func record(
+            _ sweep: Census.Sweep,
+            on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
+        ) throws(ISO.`9075`.Error) -> Census.Sweep.Recorded {
+            var checks: [Swift.String: Census.Check.Record] = [:]
+            var order: [Swift.String] = []
+            for check in sweep.checks.map(Census.Check.Record.init) {
+                let key = "\(check.repository)\u{0}\(check.commit)\u{0}\(check.kind)"
+                if checks.updateValue(check, forKey: key) == nil { order.append(key) }
+            }
+            var lint: [Swift.String: Census.Lint.Record] = [:]
+            var counted: [Swift.String] = []
+            for count in sweep.lint.map(Census.Lint.Record.init) {
+                let key = "\(count.repository)\u{0}\(count.commit)\u{0}\(count.tool)"
+                if lint.updateValue(count, forKey: key) == nil { counted.append(key) }
+            }
+            let checked = try upsert(order.compactMap { checks[$0] }, on: connection)
+            let linted = try upsert(counted.compactMap { lint[$0] }, on: connection)
+            return .init(checks: Cardinal(Swift.UInt(checked)), lint: Cardinal(Swift.UInt(linted)))
+        }
+
+        /// Inserts `rows` in batches, a statement each, replacing a row of the same key that a sweep wrote at the same
+        /// time or earlier; how many rows were inserted or replaced.
+        static func upsert(
+            _ rows: [Census.Check.Record],
+            on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
+        ) throws(ISO.`9075`.Error) -> Swift.Int {
+            var written = 0
+            var start = rows.startIndex
+            while start < rows.endIndex {
+                let end = min(start + batch, rows.endIndex)
+                written += try Census.Check.Record.insert(
+                    values: { Swift.Array(rows[start..<end]) },
+                    onConflict: { ($0.repository, $0.commit, $0.kind) },
+                    where: { _ in return [] },
+                    doUpdate: { row, excluded in
+                        row.state = excluded.state
+                        row.detail = excluded.detail
+                        row.run = excluded.run
+                        row.at = excluded.at
+                    },
+                    where: { row, excluded in row.at.lte(excluded.at) }
+                )
+                .returning { $0.kind }
+                .fetch.all(connection).count
+                start = end
+            }
+            return written
+        }
+
+        /// Inserts `rows` in batches, a statement each, replacing a row of the same key that a sweep wrote at the same
+        /// time or earlier; how many rows were inserted or replaced.
+        static func upsert(
+            _ rows: [Census.Lint.Record],
+            on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
+        ) throws(ISO.`9075`.Error) -> Swift.Int {
+            var written = 0
+            var start = rows.startIndex
+            while start < rows.endIndex {
+                let end = min(start + batch, rows.endIndex)
+                written += try Census.Lint.Record.insert(
+                    values: { Swift.Array(rows[start..<end]) },
+                    onConflict: { ($0.repository, $0.commit, $0.tool) },
+                    where: { _ in return [] },
+                    doUpdate: { row, excluded in
+                        row.findings = excluded.findings
+                        row.run = excluded.run
+                        row.at = excluded.at
+                    },
+                    where: { row, excluded in row.at.lte(excluded.at) }
+                )
+                .returning { $0.tool }
+                .fetch.all(connection).count
+                start = end
+            }
+            return written
+        }
+    }
+
+    extension Census.Store {
+        /// The latest check of each repository on each kind, as ``Census/Pages/checks(repository:kind:state:)`` asks,
+        /// ordered by repository and then by kind.
+        public func checks(
+            repository: Census.Repository.ID? = nil,
+            kind: Census.Check.Kind? = nil,
+            state: Census.Check.State? = nil
+        ) async throws(ISO.`9075`.Error) -> [Census.Check] {
+            try await database.read { connection throws(ISO.`9075`.Error) in
+                try Self.checks(repository: repository, kind: kind, state: state, on: connection)
+            }
+        }
+
+        public static func checks(
+            repository: Census.Repository.ID?,
+            kind: Census.Check.Kind?,
+            state: Census.Check.State?,
+            on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
+        ) throws(ISO.`9075`.Error) -> [Census.Check] {
+            let rows = try Census.Check.Record.latest(repository: repository, kind: kind, state: state).fetch.all(connection)
+            var latest: [Swift.String: Census.Check] = [:]
+            for check in rows.compactMap(Census.Check.init) {
+                let key = "\(check.repository.underlying)\u{0}\(check.kind.rawValue)"
+                if let held = latest[key], held.commit.description >= check.commit.description { continue }
+                latest[key] = check
+            }
+            let kinds = Census.Check.Kind.allCases
+            return latest.values.sorted { first, second in
+                if first.repository != second.repository {
+                    return first.repository.underlying.utf8.lexicographicallyPrecedes(second.repository.underlying.utf8)
+                }
+                return (kinds.firstIndex(of: first.kind) ?? 0) < (kinds.firstIndex(of: second.kind) ?? 0)
+            }
+        }
+
+        /// The latest lint count of each repository for each tool, as ``Census/Pages/lint(repository:tool:)`` asks,
+        /// ordered by repository and then by tool.
+        public func lint(
+            repository: Census.Repository.ID? = nil,
+            tool: Census.Lint.Tool? = nil
+        ) async throws(ISO.`9075`.Error) -> [Census.Lint] {
+            try await database.read { connection throws(ISO.`9075`.Error) in
+                try Self.lint(repository: repository, tool: tool, on: connection)
+            }
+        }
+
+        public static func lint(
+            repository: Census.Repository.ID?,
+            tool: Census.Lint.Tool?,
+            on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
+        ) throws(ISO.`9075`.Error) -> [Census.Lint] {
+            let rows = try Census.Lint.Record.latest(repository: repository, tool: tool).fetch.all(connection)
+            var latest: [Swift.String: Census.Lint] = [:]
+            for count in rows.compactMap(Census.Lint.init) {
+                let key = "\(count.repository.underlying)\u{0}\(count.tool.rawValue)"
+                if let held = latest[key], held.commit.description >= count.commit.description { continue }
+                latest[key] = count
+            }
+            let tools = Census.Lint.Tool.allCases
+            return latest.values.sorted { first, second in
+                if first.repository != second.repository {
+                    return first.repository.underlying.utf8.lexicographicallyPrecedes(second.repository.underlying.utf8)
+                }
+                return (tools.firstIndex(of: first.tool) ?? 0) < (tools.firstIndex(of: second.tool) ?? 0)
+            }
         }
     }
 #endif

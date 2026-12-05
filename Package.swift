@@ -66,6 +66,7 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/html", branch: "main"),
         .package(url: "https://github.com/rule-codes/w3c-css", branch: "main"),
         .package(url: "https://github.com/rule-codes/mcp", branch: "main"),
+        .package(url: "https://github.com/rule-codes/ietf-rfc-3339", branch: "main"),
         .package(url: "https://github.com/rule-codes/ietf-rfc-3986", branch: "main"),
         .package(url: "https://github.com/rule-codes/ietf-rfc-9110", branch: "main"),
         .package(url: "https://github.com/rule-codes/ietf-rfc-2104", branch: "main"),
@@ -160,6 +161,7 @@ let package = Package(
                 .product(name: "Text", package: "text"),
                 .product(name: "Version", package: "version"),
                 .product(name: "Time", package: "time"),
+                .product(name: "IETF RFC 3339", package: "ietf-rfc-3339"),
             ]
         ),
         .target(
@@ -210,6 +212,7 @@ let package = Package(
             dependencies: [
                 .target(name: "Census"),
                 .target(name: "Census API"),
+                .product(name: "Git", package: "git"),
                 .product(name: "HTML", package: "html"),
                 .product(name: "W3C CSS", package: "w3c-css"),
                 .product(name: "Tagged", package: "tagged"),
@@ -382,7 +385,10 @@ let package = Package(
                 .target(name: "Census Store"),
                 .target(name: "Census Test Support"),
                 .product(name: "Byte", package: "byte"),
+                .product(name: "Git", package: "git"),
                 .product(name: "JSON", package: "json"),
+                .product(name: "MCP", package: "mcp"),
+                .product(name: "Operation", package: "operation"),
                 .product(name: "IETF RFC 9110", package: "ietf-rfc-9110"),
                 .product(name: "SQLite", package: "sqlite"),
                 .product(name: "Tagged", package: "tagged"),

@@ -109,13 +109,27 @@ states it; without either every rule answers nothing for that package.
 
 ## Pages
 
-What a client may ask is one contract, `Census.Pages`: the work list, the findings and the runs. `Census Pages` answers it
-over the store, leaving out every package of the repositories it is told to hide. `Census Site` serves each answer as
-a page under `/repositories` and as its JSON copy (the same path with `.json`): `/repositories`,
-`/repositories/<owner>/<name>`, `/repositories/findings?rule=layer-direction` and `/repositories/runs`, each with
-`?run=<number>` for an earlier run. `Census MCP` serves the same answers as the tools `census_worklist`,
-`census_findings` and `census_runs`. A JSON copy is `{"items": [...]}`, `{"findings": [...]}` or `{"runs": [...]}`,
-each row as the command prints it. A server composes them with the store it opens.
+What a client may ask is one contract, `Census.Pages`: the work list, the findings, the runs, and the latest checks and
+lint counts of the sweeps. `Census Pages` answers it over the store, leaving out every package, check and lint count of
+the repositories it is told to hide. `Census Site` serves each answer as a page under `/repositories` and as its JSON
+copy (the same path with `.json`): `/repositories`, `/repositories/<owner>/<name>`,
+`/repositories/findings?rule=layer-direction` and `/repositories/runs`, each with `?run=<number>` for an earlier run,
+and `/repositories/checks?repository=<owner>/<name>&kind=macos&state=red` and
+`/repositories/lint?repository=<owner>/<name>&tool=swift-linter`, each query optional. A check page answers, for each
+repository and kind, the latest check, and then filters it: `state=red` is the repositories whose latest check is red.
+The page of one repository also shows its latest checks and lint counts. `Census MCP` serves the same answers as the
+tools `census_worklist`, `census_findings`, `census_runs`, `census_checks` and `census_lint`. A JSON copy is
+`{"items": [...]}` (with `"checks"` and `"lint"` for one repository), `{"findings": [...]}`, `{"runs": [...]}`,
+`{"checks": [...]}` or `{"lint": [...]}`, each row as the command prints it. A server composes them with the store it
+opens.
+
+A sweep is one workflow run that builds and tests every repository of the fleet on one kind of build (`linux`,
+`macos`, `windows`, `embedded`, `linux-release`, `linux-default`), and on some Linux sweeps counts each repository's
+lint findings. `Census.Refresh.swept(_:)` takes its record (`Census.Sweep(parsing:organization:)` reads it, naming
+each repository under the control organization) and `Census.Store.record(_:)` keeps a check per repository, commit
+and kind, and a lint count per repository, commit and tool, green, red or excepted, measured, with a commit. A row is
+replaced by a sweep that finished at the same time or later, and kept against an earlier one, so records may arrive
+in any order and one sent twice changes nothing. A record that names a hidden repository is refused whole.
 
 `Census Refresh` keeps a server's census fresh, and reads no repository itself: reading needs git, a Swift
 toolchain and far more processor than serving does, so a reader on another machine does it. The server answers what
@@ -243,13 +257,13 @@ not among the facts.
 
 | Target | Role | Holds |
 | --- | --- | --- |
-| `Census` | core | the values: `Repository`, `Layer`, `Revision` with its `Metadata` and `Facts`, `Package`, `Product`, `Target`, `Declaration`, `Extension`, `Member`, `Import`, `Reference`, `Run`, `Run.Reading`, `Rule` and its `Action`, `Finding` and its `Count`, `Worklist`, `Kind` and its `Standing`, `Graph`, `Tally` |
+| `Census` | core | the values: `Repository`, `Layer`, `Revision` with its `Metadata` and `Facts`, `Check`, `Lint`, `Sweep`, `Package`, `Product`, `Target`, `Declaration`, `Extension`, `Member`, `Import`, `Reference`, `Run`, `Run.Reading`, `Rule` and its `Action`, `Finding` and its `Count`, `Worklist`, `Kind` and its `Standing`, `Graph`, `Tally` |
 | `Census SQL` | rows and statements | a `Record` per table, `Rule.statement(for:in:)`, the one query of each rule a statement answers, and `Graph.nodes(of:)`, `edges(of:)` and `candidates(of:)`. It runs nothing |
 | `Census Schema` | the migrator | `Census_Schema.migrator(for:)`: one migration per version, as `#sql`, naming no row type |
-| `Census Store` | the store | `Census.Store` over any ISO 9075 database: `install`, `ingest`, `runs`, `tally` |
+| `Census Store` | the store | `Census.Store` over any ISO 9075 database: `install`, `ingest`, `runs`, `tally`, `record` (a sweep), `checks`, `lint` |
 | `Census Rules` | use case | `Census.Rules` over any ISO 9075 reader: `findings(of:in:)`, `kinds(in:)` |
 | `Census Reader` | adapter | `Census.Reader`: reads checkouts by syntax alone (git, `swift package dump-package`, swift-syntax) into a `Run.Reading`; `Census.Reader.Cache` and `Roster`: the clones of a roster at their pushed heads |
-| `Census Inventory` | adapter | the sixteen JSON tables as an export and import format, and `JSON(_:)`, the line a command prints for a finding, an item of the work list, a kind, a run, an ingestion and a tally |
+| `Census Inventory` | adapter | the sixteen JSON tables as an export and import format, a sweep's record (`Census.Sweep(parsing:organization:)`), and `JSON(_:)`, the line a command prints for a finding, an item of the work list, a kind, a run, an ingestion, a tally, a check and a lint count |
 | `Census Test Support` | fixtures and laws | `Run.Reading.sound`, `.unsound` and what the rules find in it, each in every `Census.Laws.Form`; `Census.Laws` for any database |
 | `Census Server`, in `census-server` | composition | `Census.Server.Database`, `Session`, `Source`, `Clock`, and the commands, `Census.Server.CLI` |
 | `census-server`, in `census-server` | executable | `main`, the product `census` |
@@ -268,7 +282,9 @@ database the caller opened.
 
 ## What is stored
 
-Schema version 2: `repositoryRevisions`, `runs`, `runMembers`, and per revision `packages`, `packageDependencies`,
+Schema version 3 adds `checks` and `lint`, what the sweeps found, unique by repository, commit and kind (or tool), and
+indexed on repository, kind (or tool) and `at` for the latest of each. They name no revision or run: pruning leaves
+them, and they are never pruned. Version 2: `repositoryRevisions`, `runs`, `runMembers`, and per revision `packages`, `packageDependencies`,
 `packageTraits`, `products`, `targets`, `targetDependencies`, `imports`, `declarations` (the tables' `types`, the
 public ones alone), `failures` and `governed`. A target holds how many public members it declares (its column `members`),
 which the glue rule asks; the members themselves, member uses, extensions and written references are not stored

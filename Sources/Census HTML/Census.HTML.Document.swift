@@ -37,6 +37,10 @@
                         " · "
                         HTML.a(href: .init(value: Census.Pages.address(runs: .page))) { "Runs" }
                         " · "
+                        HTML.a(href: .init(value: Census.Pages.address(checks: nil))) { "Checks" }
+                        " · "
+                        HTML.a(href: .init(value: Census.Pages.address(lint: nil))) { "Lint" }
+                        " · "
                         HTML.a(href: .init(value: copy)) { "JSON" }
                     }
                     HTML.h1 { title }

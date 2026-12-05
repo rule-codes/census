@@ -133,6 +133,32 @@
     }
 
     extension Census.Refresh {
+        /// Records the sweep whose record is `bytes`, naming the repositories of the control organization: each check
+        /// and lint count is kept per repository, commit and kind or tool, and outlives the runs. A record that names a
+        /// hidden repository is refused whole, and nothing is recorded.
+        public func swept(_ bytes: [Swift.UInt8]) async throws(Census.Refresh.Failure) -> Census.Sweep.Recorded {
+            let sweep: Census.Sweep
+            do throws(Census.Inventory.Error) {
+                sweep = try Census.Sweep(parsing: bytes, organization: source.control)
+            } catch {
+                throw .document("\(error)")
+            }
+            let named = sweep.checks.map(\.repository) + sweep.lint.map(\.repository)
+            if let hidden = named.first(where: { hides($0.underlying) }) {
+                throw .refused("\(hidden.underlying) is no repository of this census")
+            }
+            let recorded: Census.Sweep.Recorded
+            do throws(ISO.`9075`.Error) {
+                recorded = try await Self.record(sweep, on: database)
+            } catch {
+                throw .database("\(error)")
+            }
+            say("census: the \(sweep.kind.rawValue) sweep \(sweep.run) wrote \(recorded.checks) checks and \(recorded.lint) lint counts")
+            return recorded
+        }
+    }
+
+    extension Census.Refresh {
         func hides(_ repository: Swift.String) -> Swift.Bool {
             source.hidden.contains { $0.underlying.lowercased() == repository.lowercased() }
         }
@@ -161,6 +187,13 @@
 
         static func heads<Database: ISO.`9075`.Database>(on database: Database) async throws(ISO.`9075`.Error) -> [Census.Repository.ID: Swift.String] {
             try await Census.Store(database).heads()
+        }
+
+        static func record<Database: ISO.`9075`.Database>(
+            _ sweep: Census.Sweep,
+            on database: Database
+        ) async throws(ISO.`9075`.Error) -> Census.Sweep.Recorded {
+            try await Census.Store(database).record(sweep)
         }
 
         static func store<Database: ISO.`9075`.Database>(

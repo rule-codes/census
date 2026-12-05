@@ -7,9 +7,11 @@
         /// What a request asks of the census's pages: the call and the form it is wanted in.
         ///
         /// The pages live under ``Census/Pages/root``. `GET /repositories` is the work list of every repository,
-        /// `/repositories/<owner>/<name>` that of one repository, `/repositories/findings` the findings and
-        /// `/repositories/runs` the runs. `?run=<number>` asks an earlier run, and `?rule=<rule>` on the findings one
-        /// rule, spelled with hyphens (`layer-direction`). The last segment with `.json` asks the JSON copy.
+        /// `/repositories/<owner>/<name>` that of one repository, `/repositories/findings` the findings,
+        /// `/repositories/runs` the runs, `/repositories/checks` the latest checks and `/repositories/lint` the latest lint
+        /// counts. `?run=<number>` asks an earlier run, and `?rule=<rule>` on the findings one rule, spelled with hyphens
+        /// (`layer-direction`). The checks take `?repository=<owner>/<name>`, `?kind=<kind>` and `?state=<state>`, and the
+        /// lint counts `?repository=` and `?tool=<tool>`. The last segment with `.json` asks the JSON copy.
         public struct Asked: Swift.Sendable {
             public let call: Call
             public let form: Form
@@ -61,6 +63,27 @@
             case 1 where segments[0] == "runs":
                 self.init(call: .runs(.init()), form: form)
 
+            case 1 where segments[0] == "checks":
+                var kind: Census.Check.Kind?
+                if let text = query["kind"] {
+                    guard let named = Census.Check.Kind(rawValue: text) else { return nil }
+                    kind = named
+                }
+                var state: Census.Check.State?
+                if let text = query["state"] {
+                    guard let named = Census.Check.State(rawValue: text) else { return nil }
+                    state = named
+                }
+                self.init(call: .checks(.init(repository: query["repository"].map { Census.Repository.ID($0) }, kind: kind, state: state)), form: form)
+
+            case 1 where segments[0] == "lint":
+                var tool: Census.Lint.Tool?
+                if let text = query["tool"] {
+                    guard let named = Census.Lint.Tool(rawValue: text) else { return nil }
+                    tool = named
+                }
+                self.init(call: .lint(.init(repository: query["repository"].map { Census.Repository.ID($0) }, tool: tool)), form: form)
+
             case 2:
                 self.init(call: .worklist(.init(run: run, repository: Census.Repository.ID("\(segments[0])/\(segments[1])"))), form: form)
 
@@ -69,14 +92,22 @@
             }
         }
 
-        /// The parameters of a query, by name; a name given twice keeps its last value.
+        /// The parameters of a query, by name; a name given twice keeps its last value. A value's `%2F` is a `/`, so
+        /// `repository=rule-codes%2Fbuffer` names `rule-codes/buffer` as `repository=rule-codes/buffer` does.
         static func query(_ text: Swift.String) -> [Swift.String: Swift.String] {
             var parameters: [Swift.String: Swift.String] = [:]
             for pair in text.split(separator: "&") {
                 let parts = pair.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
-                parameters[Swift.String(parts[0])] = parts.count == 2 ? Swift.String(parts[1]) : ""
+                parameters[Swift.String(parts[0])] = parts.count == 2 ? slashed(Swift.String(parts[1])) : ""
             }
             return parameters
+        }
+
+        /// `text` with each `%2F` or `%2f` written as the `/` it encodes.
+        static func slashed(_ text: Swift.String) -> Swift.String {
+            text.split(separator: "%2F", omittingEmptySubsequences: false)
+                .flatMap { $0.split(separator: "%2f", omittingEmptySubsequences: false) }
+                .joined(separator: "/")
         }
     }
 
@@ -102,6 +133,30 @@
         /// The address of the runs.
         public static func address(runs form: Form) -> Swift.String {
             root + "/runs" + (form == .json ? ".json" : "")
+        }
+
+        /// The address of the latest checks of `repository`, or of every repository, of `kind` and in `state`, or of
+        /// every kind and in every state.
+        public static func address(
+            checks repository: Census.Repository.ID?,
+            kind: Census.Check.Kind? = nil,
+            state: Census.Check.State? = nil,
+            form: Form = .page
+        ) -> Swift.String {
+            var parameters: [Swift.String] = []
+            if let repository { parameters.append("repository=\(repository.underlying)") }
+            if let kind { parameters.append("kind=\(kind.rawValue)") }
+            if let state { parameters.append("state=\(state.rawValue)") }
+            return root + "/checks" + (form == .json ? ".json" : "") + (parameters.isEmpty ? "" : "?" + parameters.joined(separator: "&"))
+        }
+
+        /// The address of the latest lint counts of `repository`, or of every repository, for `tool`, or for every
+        /// tool.
+        public static func address(lint repository: Census.Repository.ID?, tool: Census.Lint.Tool? = nil, form: Form = .page) -> Swift.String {
+            var parameters: [Swift.String] = []
+            if let repository { parameters.append("repository=\(repository.underlying)") }
+            if let tool { parameters.append("tool=\(tool.rawValue)") }
+            return root + "/lint" + (form == .json ? ".json" : "") + (parameters.isEmpty ? "" : "?" + parameters.joined(separator: "&"))
         }
 
         static func address(_ tail: Swift.String, run: Census.Run.ID?, form: Form) -> Swift.String {

@@ -37,12 +37,21 @@
             let eliminate = Census.Pages.Call.Eliminator<Answer>(
                 worklist: { application in
                     let worklist = try await application.run(on: pages)
-                    let repository = application.input.repository
-                    if json { return Self.copy(JSON(worklist)) }
+                    guard let repository = application.input.repository else {
+                        if json { return Self.copy(JSON(worklist)) }
+                        return Self.page(
+                            title: "Work list",
+                            copy: Census.Pages.address(worklist: nil, run: application.input.run, form: .json),
+                            content: Census.HTML.Worklist(worklist)
+                        )
+                    }
+                    let checks = try await pages.checks(repository: repository, kind: nil, state: nil)
+                    let lint = try await pages.lint(repository: repository, tool: nil)
+                    if json { return Self.copy(JSON(worklist, checks: checks, lint: lint)) }
                     return Self.page(
-                        title: repository.map { "Work list of \($0.underlying)" } ?? "Work list",
+                        title: "Work list of \(repository.underlying)",
                         copy: Census.Pages.address(worklist: repository, run: application.input.run, form: .json),
-                        content: Census.HTML.Worklist(worklist)
+                        content: Census.HTML.Repository(worklist, checks: checks, lint: lint)
                     )
                 },
                 findings: { application in
@@ -58,6 +67,26 @@
                     let runs = try await application.run(on: pages)
                     if json { return Self.copy(JSON(runs: runs)) }
                     return Self.page(title: "Runs", copy: Census.Pages.address(runs: .json), content: Census.HTML.Runs(runs))
+                },
+                checks: { application in
+                    let checks = try await application.run(on: pages)
+                    let input = application.input
+                    if json { return Self.copy(JSON(checks: checks)) }
+                    return Self.page(
+                        title: input.repository.map { "Checks of \($0.underlying)" } ?? "Checks",
+                        copy: Census.Pages.address(checks: input.repository, kind: input.kind, state: input.state, form: .json),
+                        content: Census.HTML.Checks(checks)
+                    )
+                },
+                lint: { application in
+                    let lint = try await application.run(on: pages)
+                    let input = application.input
+                    if json { return Self.copy(JSON(lint: lint)) }
+                    return Self.page(
+                        title: input.repository.map { "Lint of \($0.underlying)" } ?? "Lint",
+                        copy: Census.Pages.address(lint: input.repository, tool: input.tool, form: .json),
+                        content: Census.HTML.Lint(lint)
+                    )
                 }
             )
             do {
