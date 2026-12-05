@@ -92,7 +92,13 @@
                 return Census.Repository.ID(first.split(separator: "/").prefix(2).joined(separator: "/"))
             }
 
-            static let other: Census.Repository.ID = "rule-codes/other"
+            /// Another repository the invented run holds.
+            static var other: Census.Repository.ID {
+                Census.Run.Reading.unsound.revisions.map(\.revision.repository.id).first { $0 != held } ?? "none/none"
+            }
+
+            /// A repository a sweep checked and the latest run does not hold: retired, renamed or made private.
+            static let retired: Census.Repository.ID = "rule-codes/retired"
 
             static func site(hiding hidden: Set<Census.Repository.ID> = []) async throws -> (Census.Site, Census.Pages) {
                 let database = try SQLite.Database()
@@ -102,8 +108,8 @@
                 _ = try await store.record(
                     .invented(
                         at: 1_000,
-                        checks: [(held, .invented(7), .red), (other, .invented(8), .green)],
-                        lint: [(held, .invented(7), .swiftLinter, 4), (other, .invented(8), .swiftFormat, 1)]
+                        checks: [(held, .invented(7), .red), (other, .invented(8), .green), (retired, .invented(9), .red)],
+                        lint: [(held, .invented(7), .swiftLinter, 4), (other, .invented(8), .swiftFormat, 1), (retired, .invented(9), .swiftLinter, 2)]
                     )
                 )
                 _ = try await store.record(.invented(.macos, at: 1_100, checks: [(held, .invented(7), .green)]))
@@ -163,11 +169,24 @@
                 #expect(await Self.get(Census.Pages.address(lint: Self.other), from: site)?.status == .notFound)
             }
 
+            @Test func `a repository the latest run does not hold has no checks or lint counts on a page`() async throws {
+                let (_, pages) = try await Self.site()
+                #expect(try await pages.checks(repository: nil, kind: nil, state: nil).allSatisfy { $0.repository != Self.retired })
+                #expect(try await pages.checks(repository: Self.retired, kind: nil, state: nil).isEmpty)
+                #expect(try await pages.lint(repository: nil, tool: nil).allSatisfy { $0.repository != Self.retired })
+                let database = try SQLite.Database()
+                let store = Census.Store(database)
+                try await store.install()
+                _ = try await store.record(.invented(at: 1_000, checks: [(Self.held, .invented(7), .red)]))
+                #expect(try await Census.Pages(database, hiding: []).checks(repository: nil, kind: nil, state: nil).isEmpty)
+                #expect(try await store.checks().count == 1)
+            }
+
             @Test func `the checks and the lint counts are pages`() async throws {
                 let (site, _) = try await Self.site()
                 let checks = await Self.get(Census.Pages.address(checks: nil), from: site)
                 #expect(checks?.status == .ok)
-                #expect(Self.text(checks).contains("rule-codes/other"))
+                #expect(Self.text(checks).contains(Self.other.underlying))
                 #expect(await Self.get(Census.Pages.address(lint: nil), from: site)?.status == .ok)
             }
 

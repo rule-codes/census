@@ -85,24 +85,26 @@
             ])
         }
 
-        /// A check: `repository`, `commit`, `kind`, `state`, `detail`, `run`, and `at` in seconds since the Unix epoch.
+        /// A check: `repository`, `head`, `kind`, `state`, `since`, `detail`, `run`, and `at`, the times in seconds since
+        /// the Unix epoch.
         public init(_ check: Census.Check) {
             self.init([
                 ("repository", .text(check.repository.underlying)),
-                ("commit", .text(check.commit.rawValue)),
+                ("head", .text(check.head.rawValue)),
                 ("kind", .init(word: check.kind)),
                 ("state", .init(word: check.state)),
+                ("since", .number(Int(clamping: check.since.seconds))),
                 ("detail", .text(check.detail)),
                 ("run", .text(check.run)),
                 ("at", .number(Int(clamping: check.at.seconds))),
             ])
         }
 
-        /// A lint count: `repository`, `commit`, `tool`, `findings`, `run`, and `at` in seconds since the Unix epoch.
+        /// A lint count: `repository`, `head`, `tool`, `findings`, `run`, and `at` in seconds since the Unix epoch.
         public init(_ lint: Census.Lint) {
             self.init([
                 ("repository", .text(lint.repository.underlying)),
-                ("commit", .text(lint.commit.rawValue)),
+                ("head", .text(lint.head.rawValue)),
                 ("tool", .init(word: lint.tool)),
                 ("findings", .number(Int(clamping: lint.findings))),
                 ("run", .text(lint.run)),

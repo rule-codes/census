@@ -9,8 +9,8 @@
     import Time
 
     @Suite(.timeLimit(.minutes(1))) struct `Census.Sweep Tests` {
-        /// A small invented record of a Linux sweep: three results the census keeps, three it leaves out, and lint
-        /// results of which one was not measured.
+        /// A small invented record of a Linux sweep: five results the census keeps, three it leaves out (an unknown
+        /// state, no head, no name), and lint results of which one was not measured.
         static let record = #"""
             {
               "platform": "linux",
@@ -23,6 +23,8 @@
                 {"name": "beta", "sha": "000000000000000000000000000000000000000b", "state": "red", "detail": "its tests fail"},
                 {"name": "gamma", "sha": "000000000000000000000000000000000000000c", "state": "excepted", "detail": "not on linux", "tests": null},
                 {"name": "delta", "sha": "000000000000000000000000000000000000000d", "state": "notrun", "detail": "not reached"},
+                {"name": "zeta", "sha": "0000000000000000000000000000000000000010", "state": "notbuilt", "detail": "not built"},
+                {"name": "eta", "sha": "0000000000000000000000000000000000000011", "state": "amber", "detail": "unknown"},
                 {"name": "epsilon", "sha": "", "state": "red", "detail": "no clone"},
                 {"name": "", "sha": "000000000000000000000000000000000000000f", "state": "green", "detail": "no name"}
               ],
@@ -47,14 +49,15 @@
             #expect(sweep.kind == .linux)
             #expect(sweep.run == "https://invented.example/runs/7")
             #expect(sweep.at == at)
-            #expect(sweep.checks.map(\.repository) == ["rule-codes/alpha", "rule-codes/beta", "rule-codes/gamma"])
-            #expect(sweep.checks.map(\.state) == [.green, .red, .excepted])
+            #expect(sweep.checks.map(\.repository) == ["rule-codes/alpha", "rule-codes/beta", "rule-codes/gamma", "rule-codes/delta", "rule-codes/zeta"])
+            #expect(sweep.checks.map(\.state) == [.green, .red, .excepted, .notrun, .notbuilt])
+            #expect(sweep.checks.allSatisfy { $0.since == at })
             #expect(sweep.checks.first?.detail == "its tests pass")
             #expect(sweep.checks.allSatisfy { $0.kind == .linux && $0.at == at && $0.run == sweep.run })
             #expect(sweep.lint.map(\.repository) == ["rule-codes/alpha", "rule-codes/alpha", "rule-codes/alpha"])
             #expect(sweep.lint.map(\.tool) == [.swiftLinter, .swiftFormat, .swiftlint])
             #expect(sweep.lint.map(\.findings) == [5, 2, 0])
-            #expect(sweep.lint.first?.commit == Git.Object.ID(rawValue: "000000000000000000000000000000000000000a"))
+            #expect(sweep.lint.first?.head == Git.Object.ID(rawValue: "000000000000000000000000000000000000000a"))
         }
 
         @Test func `a record without lint has no lint counts`() throws {

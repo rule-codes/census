@@ -7,9 +7,10 @@
 
     extension Census.Pages {
         /// The census's pages answered over `database`, leaving out every package of the repositories `hidden` names: a
-        /// repository the fleet's rules read, but whose packages are not public, and every check and lint count of one. A
-        /// run or a repository that is not held, or is hidden, is not found; a repository with no check or count has
-        /// none.
+        /// repository the fleet's rules read, but whose packages are not public, and every check and lint count of one.
+        /// Checks and lint counts are answered only for the repositories the latest run holds, so a repository retired,
+        /// renamed or made private leaves them; with no run stored there are none. A run or a repository that is not
+        /// held, or is hidden, is not found; a repository with no check or count has none.
         public init<Database: ISO.`9075`.Database>(_ database: Database, hiding hidden: Swift.Set<Census.Repository.ID>) {
             self.init(
                 worklist: { input throws(Census.Absence) in
@@ -32,20 +33,22 @@
                 },
                 checks: { input throws(Census.Absence) in
                     if let repository = input.repository, Self.hides(hidden, repository) { throw .notFound }
+                    let shown = try await Self.shown(on: database, hiding: hidden)
                     do throws(ISO.`9075`.Error) {
                         return try await Census.Store(database)
                             .checks(repository: input.repository, kind: input.kind, state: input.state)
-                            .filter { !Self.hides(hidden, $0.repository) }
+                            .filter { shown.contains($0.repository.underlying.lowercased()) }
                     } catch {
                         throw .unreadable
                     }
                 },
                 lint: { input throws(Census.Absence) in
                     if let repository = input.repository, Self.hides(hidden, repository) { throw .notFound }
+                    let shown = try await Self.shown(on: database, hiding: hidden)
                     do throws(ISO.`9075`.Error) {
                         return try await Census.Store(database)
                             .lint(repository: input.repository, tool: input.tool)
-                            .filter { !Self.hides(hidden, $0.repository) }
+                            .filter { shown.contains($0.repository.underlying.lowercased()) }
                     } catch {
                         throw .unreadable
                     }
@@ -76,6 +79,21 @@
                 throw .unreadable
             }
             return found.filter { finding in !hidden.contains { Census.Package.lies(finding.package, in: $0) } }
+        }
+
+        /// The repositories, lowercased, that the latest run holds and `hidden` does not name: those whose checks and
+        /// lint counts are shown.
+        static func shown<Database: ISO.`9075`.Database>(
+            on database: Database,
+            hiding hidden: Swift.Set<Census.Repository.ID>
+        ) async throws(Census.Absence) -> Swift.Set<Swift.String> {
+            let repositories: [Census.Repository.ID]
+            do throws(ISO.`9075`.Error) {
+                repositories = try await Census.Store(database).repositories(in: nil)
+            } catch {
+                throw .unreadable
+            }
+            return Swift.Set(repositories.filter { !hides(hidden, $0) }.map { $0.underlying.lowercased() })
         }
 
         /// The runs stored, oldest first.

@@ -14,10 +14,10 @@
             public init(_ lint: [Census.Lint]) {
                 summary = Swift.String(lint.reduce(0) { $0 + Swift.Int(clamping: $1.findings) }) + " findings in " + Swift.String(lint.count) + " counts."
                 table = Table(
-                    heads: ["Repository", "Tool", "Findings", "Commit"],
+                    heads: ["Repository", "Tool", "Findings", "Head"],
                     rows: lint.map { count in
                         Row(
-                            cells: [count.repository.underlying, count.tool.rawValue, Swift.String(Swift.Int(clamping: count.findings)), count.commit.description],
+                            cells: [count.repository.underlying, count.tool.description, Swift.String(Swift.Int(clamping: count.findings)), count.head.description],
                             link: (0, Census.Pages.address(worklist: count.repository))
                         )
                     }

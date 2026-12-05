@@ -117,7 +117,9 @@ copy (the same path with `.json`): `/repositories`, `/repositories/<owner>/<name
 and `/repositories/checks?repository=<owner>/<name>&kind=macos&state=red` and
 `/repositories/lint?repository=<owner>/<name>&tool=swift-linter`, each query optional. A check page answers, for each
 repository and kind, the latest check, and then filters it: `state=red` is the repositories whose latest check is red.
-The page of one repository also shows its latest checks and lint counts. `Census MCP` serves the same answers as the
+Checks and lint counts are answered only for the repositories the latest run holds, so one retired, renamed or made
+private leaves the pages (with no run stored there are none). The page of one repository also shows its latest checks
+and lint counts. `Census MCP` serves the same answers as the
 tools `census_worklist`, `census_findings`, `census_runs`, `census_checks` and `census_lint`. A JSON copy is
 `{"items": [...]}` (with `"checks"` and `"lint"` for one repository), `{"findings": [...]}`, `{"runs": [...]}`,
 `{"checks": [...]}` or `{"lint": [...]}`, each row as the command prints it. A server composes them with the store it
@@ -126,10 +128,12 @@ opens.
 A sweep is one workflow run that builds and tests every repository of the fleet on one kind of build (`linux`,
 `macos`, `windows`, `embedded`, `linux-release`, `linux-default`), and on some Linux sweeps counts each repository's
 lint findings. `Census.Refresh.swept(_:)` takes its record (`Census.Sweep(parsing:organization:)` reads it, naming
-each repository under the control organization) and `Census.Store.record(_:)` keeps a check per repository, commit
-and kind, and a lint count per repository, commit and tool, green, red or excepted, measured, with a commit. A row is
-replaced by a sweep that finished at the same time or later, and kept against an earlier one, so records may arrive
-in any order and one sent twice changes nothing. A record that names a hidden repository is refused whole.
+each repository under the control organization) and `Census.Store.record(_:)` keeps a check per repository, head
+and kind (green, red, excepted, notbuilt or notrun), and a measured lint count per repository, head and tool, the
+repository lowercased. A row is replaced by a sweep that finished at the same time or later, and kept against an earlier
+one; a `notbuilt` or `notrun` check, which says nothing of the head, never replaces a green, red or excepted one, and is
+always replaced by one. So records may arrive in any order and one sent twice changes nothing. A check's `since` is when
+its present state began. A record that names a hidden repository is refused whole.
 
 `Census Refresh` keeps a server's census fresh, and reads no repository itself: reading needs git, a Swift
 toolchain and far more processor than serving does, so a reader on another machine does it. The server answers what
@@ -282,7 +286,7 @@ database the caller opened.
 
 ## What is stored
 
-Schema version 3 adds `checks` and `lint`, what the sweeps found, unique by repository, commit and kind (or tool), and
+Schema version 3 adds `checks` and `lint`, what the sweeps found, unique by repository, head and kind (or tool), and
 indexed on repository, kind (or tool) and `at` for the latest of each. They name no revision or run: pruning leaves
 them, and they are never pruned. Version 2: `repositoryRevisions`, `runs`, `runMembers`, and per revision `packages`, `packageDependencies`,
 `packageTraits`, `products`, `targets`, `targetDependencies`, `imports`, `declarations` (the tables' `types`, the

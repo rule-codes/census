@@ -9,6 +9,7 @@
     import SQL_Macros
     public import SQL_Migrations
     public import Tagged
+    import Time
 
     extension Census {
         /// The census over any ISO 9075 database: it installs the schema, ingests what a run read, and reads runs back.
@@ -331,9 +332,12 @@
     }
 
     extension Census.Store {
-        /// Writes what `sweep` found, in one write: a check, or a lint count, for the same repository, commit and kind,
+        /// Writes what `sweep` found, in one write: a check, or a lint count, for the same repository, head and kind,
         /// or tool, is replaced when the sweep finished at the same time or later than the one that wrote it, and kept
-        /// when it finished earlier. So sweeps may be recorded in any order, and one recorded twice changes nothing.
+        /// when it finished earlier. A check that says nothing of the head (``Census/Check/State/isVerdict`` is false)
+        /// never replaces one that does, and one that does always replaces one that does not. So sweeps may be recorded
+        /// in any order, and one recorded twice changes nothing. A check's `since` stays while its state stays, and is the
+        /// replacing sweep's `at` when its state changes.
         public func record(_ sweep: Census.Sweep) async throws(ISO.`9075`.Error) -> Census.Sweep.Recorded {
             try await database.write { connection throws(ISO.`9075`.Error) in try Self.record(sweep, on: connection) }
         }
@@ -347,13 +351,13 @@
             var checks: [Swift.String: Census.Check.Record] = [:]
             var order: [Swift.String] = []
             for check in sweep.checks.map(Census.Check.Record.init) {
-                let key = "\(check.repository)\u{0}\(check.commit)\u{0}\(check.kind)"
+                let key = "\(check.repository)\u{0}\(check.head)\u{0}\(check.kind)"
                 if checks.updateValue(check, forKey: key) == nil { order.append(key) }
             }
             var lint: [Swift.String: Census.Lint.Record] = [:]
             var counted: [Swift.String] = []
             for count in sweep.lint.map(Census.Lint.Record.init) {
-                let key = "\(count.repository)\u{0}\(count.commit)\u{0}\(count.tool)"
+                let key = "\(count.repository)\u{0}\(count.head)\u{0}\(count.tool)"
                 if lint.updateValue(count, forKey: key) == nil { counted.append(key) }
             }
             let checked = try upsert(order.compactMap { checks[$0] }, on: connection)
@@ -361,8 +365,8 @@
             return .init(checks: Cardinal(Swift.UInt(checked)), lint: Cardinal(Swift.UInt(linted)))
         }
 
-        /// Inserts `rows` in batches, a statement each, replacing a row of the same key that a sweep wrote at the same
-        /// time or earlier; how many rows were inserted or replaced.
+        /// Inserts `rows` in batches, a statement each, replacing a row of the same key as ``record(_:)`` says; how many
+        /// rows were inserted or replaced.
         static func upsert(
             _ rows: [Census.Check.Record],
             on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
@@ -373,21 +377,48 @@
                 let end = min(start + batch, rows.endIndex)
                 written += try Census.Check.Record.insert(
                     values: { Swift.Array(rows[start..<end]) },
-                    onConflict: { ($0.repository, $0.commit, $0.kind) },
+                    onConflict: { ($0.repository, $0.head, $0.kind) },
                     where: { _ in return [] },
                     doUpdate: { row, excluded in
+                        row.since = #sql(
+                            """
+                            CASE WHEN \(Census.Check.Record.self)."state" = "excluded"."state"
+                                THEN \(Census.Check.Record.self)."since" ELSE "excluded"."at" END
+                            """,
+                            as: Time.Instant.self
+                        )
                         row.state = excluded.state
                         row.detail = excluded.detail
                         row.run = excluded.run
                         row.at = excluded.at
                     },
-                    where: { row, excluded in row.at.lte(excluded.at) }
+                    where: { _, _ in Self.replaces }
                 )
                 .returning { $0.kind }
                 .fetch.all(connection).count
                 start = end
             }
             return written
+        }
+
+        /// When an incoming check replaces the stored one of its key: a verdict replaces a check that is none, or one
+        /// written by a sweep that finished at the same time or earlier; a check that is no verdict replaces only
+        /// another that is none, written at the same time or earlier.
+        static var replaces: SQL.Expression<Swift.Bool> {
+            let verdicts = Census.Check.State.allCases.filter(\.isVerdict)
+                .map { state -> ISO.`9075`.Fragment in "\(bind: state.description)" }
+                .joined(separator: ", ")
+            return #sql(
+                """
+                CASE WHEN "excluded"."state" IN (\(verdicts))
+                    THEN \(Census.Check.Record.self)."state" NOT IN (\(verdicts))
+                        OR \(Census.Check.Record.self)."at" <= "excluded"."at"
+                    ELSE \(Census.Check.Record.self)."state" NOT IN (\(verdicts))
+                        AND \(Census.Check.Record.self)."at" <= "excluded"."at"
+                END
+                """,
+                as: Swift.Bool.self
+            )
         }
 
         /// Inserts `rows` in batches, a statement each, replacing a row of the same key that a sweep wrote at the same
@@ -402,7 +433,7 @@
                 let end = min(start + batch, rows.endIndex)
                 written += try Census.Lint.Record.insert(
                     values: { Swift.Array(rows[start..<end]) },
-                    onConflict: { ($0.repository, $0.commit, $0.tool) },
+                    onConflict: { ($0.repository, $0.head, $0.tool) },
                     where: { _ in return [] },
                     doUpdate: { row, excluded in
                         row.findings = excluded.findings
@@ -442,7 +473,7 @@
             var latest: [Swift.String: Census.Check] = [:]
             for check in rows.compactMap(Census.Check.init) {
                 let key = "\(check.repository.underlying)\u{0}\(check.kind.rawValue)"
-                if let held = latest[key], held.commit.description >= check.commit.description { continue }
+                if let held = latest[key], held.head.description >= check.head.description { continue }
                 latest[key] = check
             }
             let kinds = Census.Check.Kind.allCases
@@ -474,7 +505,7 @@
             var latest: [Swift.String: Census.Lint] = [:]
             for count in rows.compactMap(Census.Lint.init) {
                 let key = "\(count.repository.underlying)\u{0}\(count.tool.rawValue)"
-                if let held = latest[key], held.commit.description >= count.commit.description { continue }
+                if let held = latest[key], held.head.description >= count.head.description { continue }
                 latest[key] = count
             }
             let tools = Census.Lint.Tool.allCases

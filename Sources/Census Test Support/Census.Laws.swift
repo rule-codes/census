@@ -6,6 +6,7 @@
     import Census_Store
     public import ISO_9075_Call_Level_Interface
     import Tagged
+    import Time
 
     extension Census {
         /// What a census store and its rules must do on any engine, checked over the invented fleets.
@@ -112,8 +113,9 @@
         }
 
         /// Every law of recording sweeps that `store` breaks: a sweep recorded twice is recorded once, a later sweep
-        /// replaces what an earlier one wrote of the same repository, commit and kind, an earlier one does not, and the
-        /// latest check is the one filtered by state.
+        /// replaces what an earlier one wrote of the same repository, head and kind, an earlier one does not, a check
+        /// that is no verdict never replaces one that is, a state keeps the time it began, and the latest check is the
+        /// one filtered by state.
         static func sweeps<Database: ISO.`9075`.Database>(
             of store: Census.Store<Database>
         ) async throws(ISO.`9075`.Error) -> [Violation] {
@@ -121,8 +123,10 @@
             func expect<Value: Equatable>(_ law: String, _ actual: Value, _ expected: Value) {
                 if actual != expected { violations.append(.init(law: law, expected: "\(expected)", actual: "\(actual)")) }
             }
+            func at(_ seconds: Int64) -> Time.Instant { .init(secondsSinceUnixEpoch: seconds) }
             let alpha: Census.Repository.ID = "rule-codes/alpha"
             let beta: Census.Repository.ID = "rule-codes/beta"
+            let gamma: Census.Repository.ID = "rule-codes/gamma"
             let first = Git.Object.ID.invented(101)
             let second = Git.Object.ID.invented(102)
             expect("an empty store has no checks", try await store.checks(), [])
@@ -141,11 +145,17 @@
             expect("a sweep recorded twice is recorded once", try await store.checks(), once)
             expect("a sweep's lint recorded twice is recorded once", try await store.lint(), counted)
 
+            let later = Census.Sweep.invented(at: 1_500, checks: [(alpha, first, .green)])
+            _ = try await store.record(later)
+            expect("a state that stays keeps the time it began", try await store.checks(repository: alpha).map(\.since), [at(1_000)])
+            expect("a state that stays takes the later sweep's time", try await store.checks(repository: alpha).map(\.at), [at(1_500)])
+
             let tuesday = Census.Sweep.invented(at: 2_000, checks: [(alpha, first, .red)], lint: [(alpha, first, .swiftLinter, 1)])
             _ = try await store.record(tuesday)
-            expect("a later sweep replaces a check of the same commit", try await store.checks(repository: alpha), tuesday.checks)
+            expect("a later sweep replaces a check of the same head", try await store.checks(repository: alpha), tuesday.checks)
+            expect("a state that changes begins at the sweep that found it", try await store.checks(repository: alpha).map(\.since), [at(2_000)])
             expect(
-                "a later sweep replaces a lint count of the same commit",
+                "a later sweep replaces a lint count of the same head",
                 try await store.lint(repository: alpha, tool: .swiftLinter),
                 tuesday.lint
             )
@@ -155,17 +165,34 @@
             expect("an earlier sweep keeps a later check", try await store.checks(repository: alpha), tuesday.checks)
             expect("an earlier sweep keeps a later lint count", try await store.lint(repository: alpha, tool: .swiftLinter), tuesday.lint)
 
+            let unrun = Census.Sweep.invented(at: 2_200, checks: [(alpha, first, .notrun), (beta, first, .notbuilt), (gamma, first, .notrun)])
+            expect("a check that is no verdict replaces none, and is kept where there is none", try await store.record(unrun), .init(checks: 1, lint: 0))
+            expect("a check that is no verdict keeps the verdict", try await store.checks(repository: alpha), tuesday.checks)
+            expect("a check that is no verdict is kept where there was none", try await store.checks(repository: gamma).map(\.state), [.notrun])
+            let ran = Census.Sweep.invented(at: 2_100, checks: [(gamma, first, .green)])
+            expect("a verdict replaces a check that is none, even an earlier sweep's", try await store.record(ran), .init(checks: 1, lint: 0))
+            expect("a verdict replaces a check that is none", try await store.checks(repository: gamma), ran.checks)
+            _ = try await store.record(.invented(at: 2_300, checks: [(gamma, first, .notbuilt)]))
+            expect("a verdict outlasts a later check that is none", try await store.checks(repository: gamma), ran.checks)
+
             expect("a state asks the latest check: alpha is red", try await store.checks(state: .red).map(\.repository), [alpha, beta])
             let wednesday = Census.Sweep.invented(at: 3_000, checks: [(alpha, second, .green)])
             _ = try await store.record(wednesday)
             expect("a state asks the latest check: alpha is green again", try await store.checks(state: .red).map(\.repository), [beta])
             expect("the latest check of a repository is of its latest sweep", try await store.checks(repository: "Rule-Codes/Alpha"), wednesday.checks)
+            let shouting = Census.Sweep.invented(at: 3_100, checks: [("Rule-Codes/ALPHA", second, .red)])
+            _ = try await store.record(shouting)
+            expect(
+                "a repository is one whatever its case",
+                try await store.checks(repository: alpha).map { "\($0.repository.underlying) \($0.state.description)" },
+                ["rule-codes/alpha red"]
+            )
             let macos = Census.Sweep.invented(.macos, at: 2_500, checks: [(alpha, first, .red)])
             _ = try await store.record(macos)
             expect(
                 "each kind has its latest check, ordered by repository and then by kind",
-                try await store.checks().map { "\($0.repository.underlying) \($0.kind.rawValue)" },
-                ["rule-codes/alpha linux", "rule-codes/alpha macos", "rule-codes/beta linux"]
+                try await store.checks().map { "\($0.repository.underlying) \($0.kind.description)" },
+                ["rule-codes/alpha linux", "rule-codes/alpha macos", "rule-codes/beta linux", "rule-codes/gamma linux"]
             )
             expect("a kind asks its own checks", try await store.checks(kind: .macos), macos.checks)
             return violations

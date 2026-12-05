@@ -1,8 +1,9 @@
 TABLE "checks"
   "repository" TEXT NOT NULL
-  "commit" TEXT NOT NULL
+  "head" TEXT NOT NULL
   "kind" TEXT NOT NULL
   "state" TEXT NOT NULL
+  "since" TIMESTAMP NOT NULL
   "detail" TEXT NOT NULL
   "run" TEXT NOT NULL
   "at" TIMESTAMP NOT NULL
@@ -38,7 +39,7 @@ TABLE "imports"
   "files" INT NOT NULL
 TABLE "lint"
   "repository" TEXT NOT NULL
-  "commit" TEXT NOT NULL
+  "head" TEXT NOT NULL
   "tool" TEXT NOT NULL
   "findings" INT NOT NULL
   "run" TEXT NOT NULL

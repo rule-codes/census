@@ -11,8 +11,9 @@
     extension Census.Sweep {
         /// The sweep the record in `bytes` holds: a JSON object with its `platform`, its `run`'s address, the RFC 3339
         /// time it `finished`, its `results` and, on some Linux sweeps, its `lint.results`. A result names a repository
-        /// of `organization` by its bare name. Kept are the results whose `state` is green, red or excepted and whose
-        /// `sha` is a commit, and the lint results that were `measured`; any other is left out. A platform this census
+        /// of `organization` by its bare name. Kept are the results whose `state` is one of ``Census/Check/State``
+        /// (green, red, excepted, notbuilt, notrun) and whose `sha` is a commit, and the lint results that were
+        /// `measured`; any other, an unknown state included, is left out. A platform this census
         /// does not know, a missing `run`, and a `finished` that is no RFC 3339 time are errors.
         public init(parsing bytes: [Swift.UInt8], organization: GitHub.Owner.Login) throws(Census.Inventory.Error) {
             let record: JSON
@@ -39,12 +40,12 @@
             let checks: [Census.Check] = (record["results"].array ?? []).compactMap { result in
                 guard
                     let repository = repository(result),
-                    let commit = Git.Object.ID(rawValue: Swift.String(result["sha"])),
+                    let head = Git.Object.ID(rawValue: Swift.String(result["sha"])),
                     let state = Census.Check.State(rawValue: Swift.String(result["state"]))
                 else { return nil }
                 return .init(
                     repository: repository,
-                    commit: commit,
+                    head: head,
                     kind: kind,
                     state: state,
                     detail: Swift.String(result["detail"]),
@@ -56,13 +57,13 @@
                 guard
                     Swift.Bool(result["measured"]) == true,
                     let repository = repository(result),
-                    let commit = Git.Object.ID(rawValue: Swift.String(result["sha"]))
+                    let head = Git.Object.ID(rawValue: Swift.String(result["sha"]))
                 else { return [] }
                 return Census.Lint.Tool.allCases.compactMap { tool in
                     guard let findings = Swift.Int(result["findings"][tool.rawValue]).flatMap(Swift.UInt.init(exactly:)) else {
                         return nil
                     }
-                    return .init(repository: repository, commit: commit, tool: tool, findings: Cardinal(findings), run: run, at: at)
+                    return .init(repository: repository, head: head, tool: tool, findings: Cardinal(findings), run: run, at: at)
                 }
             }
             self.init(kind: kind, run: run, at: at, checks: checks, lint: lint)
