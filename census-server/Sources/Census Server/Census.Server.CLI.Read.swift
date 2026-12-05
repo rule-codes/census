@@ -155,10 +155,10 @@ extension Census.Server.CLI.Read {
                 throw .reader(error)
             }
             let reading = try await Census.Server.Source.heads(Census.Reader.Cache(directory: clones, remote: remote), roster).reading(
-                name: "\(now.secondsSinceUnixEpoch)",
+                name: "\(now.seconds)",
                 at: now,
-                scratch: scratch.isEmpty ? Census.Server.CLI.scratch(at: now.secondsSinceUnixEpoch) : scratch,
-                fanout: .init(jobs: jobs),
+                scratch: scratch.isEmpty ? Census.Server.CLI.scratch(at: now.seconds) : scratch,
+                fanout: .init(jobs: Cardinal(UInt(clamping: jobs))),
                 progress: Census.Server.CLI.say
             )
             let dirty = reading.revisions.filter(\.revision.dirty).map(\.revision.repository.id)

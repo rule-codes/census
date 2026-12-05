@@ -204,10 +204,10 @@ extension Census.Server.CLI.Ingest {
             let ingestion: Census.Run.Ingestion
             do throws(Census.Server.Error) {
                 let reading = try await source.reading(
-                    name: name.isEmpty ? "\(now.secondsSinceUnixEpoch)" : name,
+                    name: name.isEmpty ? "\(now.seconds)" : name,
                     at: now,
-                    scratch: scratch.isEmpty ? Census.Server.CLI.scratch(at: now.secondsSinceUnixEpoch) : scratch,
-                    fanout: .init(jobs: jobs),
+                    scratch: scratch.isEmpty ? Census.Server.CLI.scratch(at: now.seconds) : scratch,
+                    fanout: .init(jobs: Cardinal(UInt(clamping: jobs))),
                     progress: Census.Server.CLI.say
                 )
                 Census.Server.CLI.say("read \(reading.revisions.count) repositories; ingesting")

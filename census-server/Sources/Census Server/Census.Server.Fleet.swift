@@ -1,6 +1,7 @@
 public import Async_Fanout
 public import Census
 public import Census_Reader
+import File_System
 public import GitHub
 import GitHub_HTTP_Client
 import HTTP_Client
@@ -46,7 +47,13 @@ extension Census.Server.Fleet {
             } catch {
                 throw .reader(error)
             }
-            let metadata = Census.Revision.Metadata(checkout: "\(cache.directory.string)/\(github)")
+            let checkout: File.Directory
+            do {
+                checkout = try File.Directory(validating: "\(cache.directory.string)/\(github)")
+            } catch {
+                throw .configuration("the cache holds no path for \(github): \(error)")
+            }
+            let metadata = Census.Revision.Metadata(checkout: checkout)
             if let unread = metadata.unread { throw .configuration("\(github) states no readable metadata: \(unread)") }
             governs = Self.governed(by: control, stating: metadata.governs)
         } else {

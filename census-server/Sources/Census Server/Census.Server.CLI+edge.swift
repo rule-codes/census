@@ -66,7 +66,7 @@ extension Census.Server.CLI {
             accounts: accounts.map { .init($0) },
             cache: cache,
             token: try Census.Server.Token.read(),
-            fanout: .init(jobs: jobs),
+            fanout: .init(jobs: Cardinal(UInt(clamping: jobs))),
             progress: say
         )
         return fleet + named

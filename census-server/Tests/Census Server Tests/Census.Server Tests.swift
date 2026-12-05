@@ -105,7 +105,7 @@ import Time
 
     @Test func `tables written earlier are read as a run, with the name and the instant the command gives`() async throws {
         try await File.Directory.temporary { scratch in
-            try Census.Inventory.Tables(.unsound).write(into: scratch.path.string)
+            try Census.Inventory.Tables(.unsound).write(into: scratch)
             let at = Time.Instant(secondsSinceUnixEpoch: 1_795_100_000)
             let reading = try await Census.Server.Source.tables(scratch.path)
                 .reading(name: "from tables", at: at, scratch: "\(scratch.path.string)/scratch", fanout: .init(jobs: 1))
@@ -119,7 +119,7 @@ import Time
         try await File.Directory.temporary { scratch in
             let tables = "\(scratch.path.string)/tables"
             try File.Directory(try File.Path(tables)).create.recursive()
-            try Census.Inventory.Tables(.unsound).write(into: tables)
+            try Census.Inventory.Tables(.unsound).write(into: try File.Directory(validating: tables))
             let file = "\(scratch.path.string)/census.sqlite"
             var command = try Command.parse(
                 Census.Server.CLI.self,

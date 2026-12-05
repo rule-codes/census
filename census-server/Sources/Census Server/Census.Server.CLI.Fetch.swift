@@ -125,7 +125,7 @@ extension Census.Server.CLI.Fetch {
             )
             let fetched: [Census.Fetched]
             do throws(Census.Reader.Error) {
-                fetched = try await cache.fetch(roster, fanout: .init(jobs: jobs), progress: Census.Server.CLI.say)
+                fetched = try await cache.fetch(roster, fanout: .init(jobs: Cardinal(UInt(clamping: jobs))), progress: Census.Server.CLI.say)
             } catch {
                 throw .reader(error)
             }
