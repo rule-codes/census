@@ -193,6 +193,7 @@ let package = Package(
             name: "Census Pages",
             dependencies: [
                 .target(name: "Census"),
+                .product(name: "Cardinal", package: "cardinal"),
                 .target(name: "Census Store"),
                 .target(name: "Census Rules"),
                 .product(name: "ISO 9075 Call-Level Interface", package: "iso-9075"),
@@ -211,6 +212,7 @@ let package = Package(
             name: "Census HTML",
             dependencies: [
                 .target(name: "Census"),
+                .product(name: "Cardinal", package: "cardinal"),
                 .target(name: "Census API"),
                 .product(name: "Git", package: "git"),
                 .product(name: "HTML", package: "html"),

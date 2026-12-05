@@ -188,6 +188,11 @@
                 #expect(checks?.status == .ok)
                 #expect(Self.text(checks).contains(Self.other.underlying))
                 #expect(await Self.get(Census.Pages.address(lint: nil), from: site)?.status == .ok)
+                #expect(await Self.get(Census.Pages.address(rules: nil), from: site)?.status == .ok)
+                #expect(await Self.get(Census.Pages.address(sweeps: nil, form: .json), from: site)?.status == .ok)
+                #expect(await Self.get(Census.Pages.address(sweeps: nil, sweep: 999), from: site)?.status == .notFound)
+                #expect(await Self.get(Census.Pages.address(results: Self.other), from: site)?.status == .ok)
+                #expect(await Self.get(Census.Pages.address(days: Self.other, form: .json), from: site)?.status == .ok)
             }
 
             @Test func `an address asks what it names, and a word outside a vocabulary asks nothing`() {
@@ -213,6 +218,33 @@
                 #expect(asked("/repositories/checks?kind=solaris") == nil)
                 #expect(asked("/repositories/checks?state=amber") == nil)
                 #expect(asked("/repositories/lint.json?tool=pylint") == nil)
+                guard case .rules(let rules) = asked(Census.Pages.address(rules: nil, tool: .swiftLinter, rule: "compound type name"))?.call else {
+                    Issue.record("the address of a rule asks no rules")
+                    return
+                }
+                #expect(rules.input == .init(repository: nil, tool: .swiftLinter, rule: "compound type name"))
+                guard case .rules(let plus) = asked("/repositories/rules?rule=compound+type+name")?.call else {
+                    Issue.record("a rule spelled with + asks no rules")
+                    return
+                }
+                #expect(plus.input.rule == "compound type name")
+                guard case .sweeps(let sweeps) = asked(Census.Pages.address(sweeps: .linux, sweep: 3, form: .json))?.call else {
+                    Issue.record("the address of a sweep asks no sweeps")
+                    return
+                }
+                #expect(sweeps.input == .init(kind: .linux, sweep: 3))
+                guard case .results(let results) = asked(Census.Pages.address(results: repository, kind: .macos))?.call else {
+                    Issue.record("the address of the results asks no results")
+                    return
+                }
+                #expect(results.input == .init(repository: repository, kind: .macos))
+                guard case .days(let days) = asked(Census.Pages.address(days: repository))?.call else {
+                    Issue.record("the address of the days asks no days")
+                    return
+                }
+                #expect(days.input == .init(repository: repository, kind: nil))
+                #expect(asked("/repositories/results") == nil)
+                #expect(asked("/repositories/sweeps?sweep=0") == nil)
             }
 
             static func get(_ address: String, from site: Census.Site) async -> Census.Site.Answer? {

@@ -240,7 +240,7 @@
             } catch {
                 throw .database("\(error)")
             }
-            say("census: the \(sweep.kind.rawValue) sweep \(sweep.run) wrote \(recorded.checks) checks and \(recorded.lint) lint counts")
+            say("census: the \(sweep.kind.rawValue) sweep \(sweep.run) wrote \(recorded.checks) checks, \(recorded.lint) lint counts and \(recorded.results) results")
             return recorded
         }
     }

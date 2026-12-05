@@ -177,7 +177,7 @@
             let database = try SQLite.Database()
             try await Census.Store(database).install()
             let refresh = Self.refresh(over: database)
-            #expect(try await refresh.swept(Self.record("alpha")) == .init(checks: 1, lint: 0))
+            #expect(try await refresh.swept(Self.record("alpha")) == .init(checks: 1, lint: 0, results: 1))
             let checks = try await Census.Store(database).checks()
             #expect(checks.map(\.repository) == ["rule-codes/alpha"])
             #expect(checks.map(\.kind) == [.macos])

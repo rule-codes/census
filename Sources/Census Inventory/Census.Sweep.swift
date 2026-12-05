@@ -10,11 +10,15 @@
 
     extension Census.Sweep {
         /// The sweep the record in `bytes` holds: a JSON object with its `platform`, its `run`'s address, the RFC 3339
-        /// time it `finished`, its `results` and, on some Linux sweeps, its `lint.results`. A result names a repository
-        /// of `organization` by its bare name. Kept are the results whose `state` is one of ``Census/Check/State``
-        /// (green, red, excepted, notbuilt, notrun) and whose `sha` is a commit, and the lint results that were
-        /// `measured`; any other, an unknown state included, is left out. A platform this census
-        /// does not know, a missing `run`, and a `finished` that is no RFC 3339 time are errors.
+        /// times it `started` and `finished`, whether it was `partial`, the commit of `rule`, its `swift` line and
+        /// `image`, its `jobs` and `parts`, its `results` and, on some Linux sweeps, its `lint.results`. A result names
+        /// a repository of `organization` by its bare name. Kept are the results whose `state` is one of
+        /// ``Census/Check/State`` (green, red, excepted, notbuilt, notrun) and whose `sha` is a commit, each with its
+        /// `reason`, or one read from its state and detail, its `tests`, `test_seconds` and `seconds`. A lint result
+        /// gives each tool a count when the tool measured it: a record that names `unmeasured_tools` measured each
+        /// tool it counts and does not name there; an older one measured every tool or none, as its `measured`
+        /// says. Its `rules` count each rule and severity of a measured tool. A platform this census does not know,
+        /// a missing `run`, and a `finished` that is no RFC 3339 time are errors.
         public init(parsing bytes: [Swift.UInt8], organization: GitHub.Owner.Login) throws(Census.Inventory.Error) {
             let record: JSON
             do throws(JSON.Error) {
@@ -37,7 +41,7 @@
                 let name = Swift.String(result["name"])
                 return name.isEmpty ? nil : .init("\(organization.underlying)/\(name)")
             }
-            let checks: [Census.Check] = (record["results"].array ?? []).compactMap { result in
+            let results: [Census.Result] = (record["results"].array ?? []).compactMap { result in
                 guard
                     let repository = repository(result),
                     let head = Git.Object.ID(rawValue: Swift.String(result["sha"])),
@@ -48,25 +52,140 @@
                     head: head,
                     kind: kind,
                     state: state,
+                    reason: Census.Result.Reason(rawValue: Swift.String(result["reason"])),
                     detail: Swift.String(result["detail"]),
+                    tests: Self.cardinal(result["tests"]),
+                    testSeconds: Self.cardinal(result["test_seconds"]),
+                    seconds: Self.cardinal(result["seconds"]),
                     run: run,
                     at: at
                 )
             }
-            let lint: [Census.Lint] = (record["lint"]["results"].array ?? []).flatMap { result -> [Census.Lint] in
+            var lint: [Census.Lint] = []
+            var rules: [Census.Lint.Count] = []
+            for result in record["lint"]["results"].array ?? [] {
                 guard
-                    Swift.Bool(result["measured"]) == true,
                     let repository = repository(result),
                     let head = Git.Object.ID(rawValue: Swift.String(result["sha"]))
-                else { return [] }
-                return Census.Lint.Tool.allCases.compactMap { tool in
-                    guard let findings = Swift.Int(result["findings"][tool.rawValue]).flatMap(Swift.UInt.init(exactly:)) else {
-                        return nil
-                    }
-                    return .init(repository: repository, head: head, tool: tool, findings: Cardinal(findings), run: run, at: at)
+                else { continue }
+                let named = result["unmeasured_tools"].array
+                let unmeasured = Swift.Set((named ?? []).map { Swift.String($0) })
+                var measured: Swift.Set<Census.Lint.Tool> = []
+                for tool in Census.Lint.Tool.allCases {
+                    let findings = Self.cardinal(result["findings"][tool.rawValue])
+                    let counted =
+                        named == nil
+                        ? Swift.Bool(result["measured"]) == true && findings != nil
+                        : findings != nil && !unmeasured.contains(tool.rawValue)
+                    if counted { measured.insert(tool) }
+                    lint.append(
+                        .init(
+                            repository: repository,
+                            head: head,
+                            tool: tool,
+                            measured: counted,
+                            findings: findings ?? 0,
+                            notes: Self.cardinal(result["notes"][tool.rawValue]) ?? 0,
+                            run: run,
+                            at: at
+                        )
+                    )
+                }
+                for count in result["rules"].array ?? [] {
+                    guard
+                        let tool = Census.Lint.Tool(rawValue: Swift.String(count["tool"])),
+                        measured.contains(tool),
+                        let severity = Census.Lint.Severity(rawValue: Swift.String(count["severity"])),
+                        let findings = Self.cardinal(count["findings"]),
+                        findings > 0
+                    else { continue }
+                    let rule = Swift.String(count["rule"])
+                    rules.append(
+                        .init(
+                            repository: repository,
+                            head: head,
+                            tool: tool,
+                            rule: rule.isEmpty ? "unknown" : rule,
+                            severity: severity,
+                            findings: findings,
+                            run: run,
+                            at: at
+                        )
+                    )
                 }
             }
-            self.init(kind: kind, run: run, at: at, checks: checks, lint: lint)
+            self.init(
+                kind: kind,
+                run: run,
+                started: Self.instant(record["started"]),
+                at: at,
+                partial: Swift.Bool(record["partial"]) == true,
+                rule: Swift.String(record["rule"]),
+                swift: Swift.String(record["swift"]),
+                image: Swift.String(record["image"]),
+                jobs: Self.jobs(record),
+                results: results,
+                lint: lint,
+                rules: rules
+            )
+        }
+
+        /// The jobs of a record: each of its `jobs`, a part's joined with its row of `parts`, and each part no job
+        /// names as a job of its own, as an older record holds them.
+        static func jobs(_ record: JSON) -> [Census.Sweep.Job] {
+            let parts = record["parts"].array ?? []
+            var named: Swift.Set<Swift.String> = []
+            func job(name: Swift.String, part: Swift.String?, from job: JSON?) -> Census.Sweep.Job {
+                let row = part.flatMap { id in parts.first { Swift.String($0["id"]) == id } }
+                return .init(
+                    name: name,
+                    part: part,
+                    tested: row.flatMap { cardinal($0["tested"]) },
+                    members: row.flatMap { cardinal($0["members"]) },
+                    files: row.flatMap { cardinal($0["files"]) },
+                    buildSeconds: row.flatMap { cardinal($0["build_seconds"]) },
+                    testSeconds: row.flatMap { cardinal($0["test_seconds"]) },
+                    rounds: row.flatMap { cardinal($0["rounds"]) },
+                    seconds: row.flatMap { cardinal($0["seconds"]) },
+                    queued: instant((job ?? row)?["queued"]),
+                    started: instant((job ?? row)?["started"]),
+                    completed: instant((job ?? row)?["completed"]),
+                    conclusion: (job ?? row).map { Swift.String($0["conclusion"]) } ?? ""
+                )
+            }
+            var jobs: [Census.Sweep.Job] = []
+            for each in record["jobs"].array ?? [] {
+                let name = Swift.String(each["name"])
+                guard !name.isEmpty else { continue }
+                let part = Swift.String(each["part"])
+                let isPart = !part.isEmpty && parts.contains { Swift.String($0["id"]) == part }
+                if isPart { named.insert(part) }
+                jobs.append(job(name: name, part: isPart ? part : nil, from: each))
+            }
+            for row in parts {
+                let id = Swift.String(row["id"])
+                guard !id.isEmpty, !named.contains(id) else { continue }
+                jobs.append(job(name: id, part: id, from: nil))
+            }
+            return jobs
+        }
+
+        /// A count the record gives as a whole number at or above 0; none otherwise.
+        static func cardinal(_ json: JSON) -> Cardinal? {
+            guard !json.isNull, let number = Swift.Int(json), let count = Swift.UInt(exactly: number) else { return nil }
+            return Cardinal(count)
+        }
+
+        /// A time the record gives in RFC 3339; none otherwise.
+        static func instant(_ json: JSON?) -> Time.Instant? {
+            guard let json, !json.isNull else { return nil }
+            let text = Swift.String(json)
+            guard !text.isEmpty else { return nil }
+            do throws(IETF.RFC.`3339`.DateTime.Error) {
+                return Time.Instant(try IETF.RFC.`3339`.DateTime(text))
+            } catch {
+                return nil
+            }
         }
     }
 #endif

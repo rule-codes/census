@@ -21,7 +21,7 @@
                 kind: kind,
                 run: run,
                 at: at,
-                checks: checks.map { repository, head, state in
+                results: checks.map { repository, head, state in
                     .init(repository: repository, head: head, kind: kind, state: state, detail: "invented \(state.description)", run: run, at: at)
                 },
                 lint: lint.map { repository, head, tool, findings in

@@ -12,12 +12,19 @@
             let table: Table
 
             public init(_ lint: [Census.Lint]) {
-                summary = Swift.String(lint.reduce(0) { $0 + Swift.Int(clamping: $1.findings) }) + " findings in " + Swift.String(lint.count) + " counts."
+                summary =
+                    Swift.String(lint.reduce(0) { $0 + Swift.Int(clamping: $1.findings) }) + " findings and "
+                    + Swift.String(lint.reduce(0) { $0 + Swift.Int(clamping: $1.notes) }) + " notes in "
+                    + Swift.String(lint.count { $0.measured }) + " counts; " + Swift.String(lint.count { !$0.measured }) + " not measured."
                 table = Table(
-                    heads: ["Repository", "Tool", "Findings", "Head"],
+                    heads: ["Repository", "Tool", "Findings", "Notes", "Head"],
                     rows: lint.map { count in
                         Row(
-                            cells: [count.repository.underlying, count.tool.description, Swift.String(Swift.Int(clamping: count.findings)), count.head.description],
+                            cells: [
+                                count.repository.underlying, count.tool.description,
+                                count.measured ? Swift.String(Swift.Int(clamping: count.findings)) : "not measured",
+                                Swift.String(Swift.Int(clamping: count.notes)), count.head.description,
+                            ],
                             link: (0, Census.Pages.address(worklist: count.repository))
                         )
                     }

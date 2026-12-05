@@ -87,6 +87,46 @@
                         copy: Census.Pages.address(lint: input.repository, tool: input.tool, form: .json),
                         content: Census.HTML.Lint(lint)
                     )
+                },
+                rules: { application in
+                    let rules = try await application.run(on: pages)
+                    let input = application.input
+                    if json { return Self.copy(JSON(rules: rules)) }
+                    return Self.page(
+                        title: input.rule.map { "Lint rule \($0)" } ?? input.repository.map { "Lint rules of \($0.underlying)" } ?? "Lint rules",
+                        copy: Census.Pages.address(rules: input.repository, tool: input.tool, rule: input.rule, form: .json),
+                        content: Census.HTML.Rules(rules)
+                    )
+                },
+                sweeps: { application in
+                    let sweeps = try await application.run(on: pages)
+                    let input = application.input
+                    if json { return Self.copy(JSON(sweeps: sweeps)) }
+                    return Self.page(
+                        title: input.sweep.map { "Sweep \($0.underlying)" } ?? "Sweeps",
+                        copy: Census.Pages.address(sweeps: input.kind, sweep: input.sweep, form: .json),
+                        content: Census.HTML.Sweeps(sweeps)
+                    )
+                },
+                results: { application in
+                    let results = try await application.run(on: pages)
+                    let input = application.input
+                    if json { return Self.copy(JSON(results: results)) }
+                    return Self.page(
+                        title: "Results of \(input.repository.underlying)",
+                        copy: Census.Pages.address(results: input.repository, kind: input.kind, form: .json),
+                        content: Census.HTML.Results(results)
+                    )
+                },
+                days: { application in
+                    let days = try await application.run(on: pages)
+                    let input = application.input
+                    if json { return Self.copy(JSON(days: days)) }
+                    return Self.page(
+                        title: "Days of \(input.repository.underlying)",
+                        copy: Census.Pages.address(days: input.repository, kind: input.kind, form: .json),
+                        content: Census.HTML.Days(days)
+                    )
                 }
             )
             do {

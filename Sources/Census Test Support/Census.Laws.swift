@@ -110,6 +110,7 @@
             expect("pruning keeps every check", try await store.checks(), checks)
             expect("pruning keeps every lint count", try await store.lint(), lint)
             violations += try await parts(of: store)
+            violations += try await history(of: store)
             return violations
         }
 
@@ -188,12 +189,12 @@
                 checks: [(alpha, first, .green), (beta, first, .red)],
                 lint: [(alpha, first, .swiftLinter, 3), (alpha, first, .swiftFormat, 0)]
             )
-            expect("a sweep writes each of its rows", try await store.record(monday), .init(checks: 2, lint: 2))
+            expect("a sweep writes each of its rows", try await store.record(monday), .init(checks: 2, lint: 2, results: 2))
             let once = try await store.checks()
             let counted = try await store.lint()
             expect("a sweep's checks are the latest", once, monday.checks)
             expect("a sweep's lint counts are the latest", counted, monday.lint)
-            _ = try await store.record(monday)
+            expect("a sweep recorded twice keeps no result again", try await store.record(monday).results, 0)
             expect("a sweep recorded twice is recorded once", try await store.checks(), once)
             expect("a sweep's lint recorded twice is recorded once", try await store.lint(), counted)
 
@@ -213,16 +214,16 @@
             )
 
             let sunday = Census.Sweep.invented(at: 500, checks: [(alpha, first, .green)], lint: [(alpha, first, .swiftLinter, 9)])
-            expect("an earlier sweep writes nothing", try await store.record(sunday), .init(checks: 0, lint: 0))
+            expect("an earlier sweep writes no check or count, and keeps its results", try await store.record(sunday), .init(checks: 0, lint: 0, results: 1))
             expect("an earlier sweep keeps a later check", try await store.checks(repository: alpha), tuesday.checks)
             expect("an earlier sweep keeps a later lint count", try await store.lint(repository: alpha, tool: .swiftLinter), tuesday.lint)
 
             let unrun = Census.Sweep.invented(at: 2_200, checks: [(alpha, first, .notrun), (beta, first, .notbuilt), (gamma, first, .notrun)])
-            expect("a check that is no verdict replaces none, and is kept where there is none", try await store.record(unrun), .init(checks: 1, lint: 0))
+            expect("a check that is no verdict replaces none, and is kept where there is none", try await store.record(unrun), .init(checks: 1, lint: 0, results: 3))
             expect("a check that is no verdict keeps the verdict", try await store.checks(repository: alpha), tuesday.checks)
             expect("a check that is no verdict is kept where there was none", try await store.checks(repository: gamma).map(\.state), [.notrun])
             let ran = Census.Sweep.invented(at: 2_100, checks: [(gamma, first, .green)])
-            expect("a verdict replaces a check that is none, even an earlier sweep's", try await store.record(ran), .init(checks: 1, lint: 0))
+            expect("a verdict replaces a check that is none, even an earlier sweep's", try await store.record(ran), .init(checks: 1, lint: 0, results: 1))
             expect("a verdict replaces a check that is none", try await store.checks(repository: gamma), ran.checks)
             _ = try await store.record(.invented(at: 2_300, checks: [(gamma, first, .notbuilt)]))
             expect("a verdict outlasts a later check that is none", try await store.checks(repository: gamma), ran.checks)

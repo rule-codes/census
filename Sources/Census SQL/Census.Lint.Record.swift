@@ -16,7 +16,9 @@
             public let repository: String
             public let head: String
             public let tool: String
+            public let measured: Bool
             public let findings: Int
+            public let notes: Int
             public let run: String
             public let at: Time.Instant
 
@@ -24,7 +26,9 @@
                 repository = lint.repository.underlying.lowercased()
                 head = lint.head.rawValue
                 tool = lint.tool.rawValue
+                measured = lint.measured
                 findings = Int(clamping: lint.findings)
+                notes = Int(clamping: lint.notes)
                 run = lint.run
                 at = lint.at
             }
@@ -38,13 +42,16 @@
             guard
                 let head = Git.Object.ID(rawValue: record.head),
                 let tool = Tool(rawValue: record.tool),
-                let findings = UInt(exactly: record.findings)
+                let findings = UInt(exactly: record.findings),
+                let notes = UInt(exactly: record.notes)
             else { return nil }
             self.init(
                 repository: .init(record.repository),
                 head: head,
                 tool: tool,
+                measured: record.measured,
                 findings: Cardinal(findings),
+                notes: Cardinal(notes),
                 run: record.run,
                 at: record.at
             )
@@ -63,7 +70,7 @@
             for each in filters { filter.append(" AND \(each)") }
             return #sql(
                 """
-                SELECT c."repository", c."head", c."tool", c."findings", c."run", c."at"
+                SELECT c."repository", c."head", c."tool", c."measured", c."findings", c."notes", c."run", c."at"
                 FROM \(Self.self) c
                 WHERE c."at" = (
                     SELECT MAX(l."at") FROM \(Self.self) l WHERE l."repository" = c."repository" AND l."tool" = c."tool"

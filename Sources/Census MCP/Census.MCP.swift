@@ -25,7 +25,13 @@
                     checks and lint counts; census_findings what each rule finds; census_runs the runs stored. Every \
                     answer of these is the latest run unless a run number is given. census_checks is the latest check \
                     of each repository on each kind of build (green, red or excepted), and census_lint the latest \
-                    count of each lint tool's findings in each repository, both as the sweeps recorded them.
+                    count of each lint tool's findings in each repository, both as the sweeps recorded them; a tool \
+                    that could not measure a repository is unmeasured and has no count. census_rules is the lint by \
+                    rule: the fleet's totals, a repository's counts, or the repositories that hold one rule. \
+                    census_sweeps is the sweeps kept, newest first, with their toolchain, runner time and the size \
+                    of the database; with a sweep number, its jobs and parts with their times and the lint totals \
+                    after it. census_results is every result of one repository in the last 14 days, with its reason, \
+                    tests and test seconds; census_days its daily summaries over 90 days.
                     """,
                 tools: tools(pages)
             )
@@ -56,6 +62,19 @@
                 .object([
                     ("type", "string"), ("enum", .array(Census.Lint.Tool.allCases.map { .string($0.description) })),
                     ("description", "One lint tool; every tool when not given."),
+                ])
+            )
+            let needed: (Swift.String, JSON) = (
+                "repository", .object([("type", "string"), ("description", "owner/name of the repository, such as rule-codes/buffer.")])
+            )
+            let sweep: (Swift.String, JSON) = (
+                "sweep", .object([("type", "integer"), ("description", "One sweep's number: that sweep with its jobs and lint totals.")])
+            )
+            let lintRule: (Swift.String, JSON) = (
+                "rule",
+                .object([
+                    ("type", "string"),
+                    ("description", "One lint rule as its tool names it, such as forwarder; with it, each repository that holds it."),
                 ])
             )
             let rule: (Swift.String, JSON) = (
@@ -97,6 +116,47 @@
                             tool: try Self.word(arguments, "tool", as: Census.Lint.Tool.self)
                         )
                     )
+                },
+                Self.tool(
+                    "census_rules",
+                    "The latest lint counts by rule: the fleet's totals of each tool, rule and severity, and the counts of one repository or of one rule.",
+                    [repository, tool, lintRule]
+                ) { arguments throws(Refusal) in
+                    .rules(
+                        .init(
+                            repository: Self.text(arguments["repository"]).map { Census.Repository.ID($0) },
+                            tool: try Self.word(arguments, "tool", as: Census.Lint.Tool.self),
+                            rule: Self.text(arguments["rule"])
+                        )
+                    )
+                },
+                Self.tool(
+                    "census_sweeps",
+                    "The sweeps kept, newest first, and the size of census's database; one sweep with its jobs, their times and its lint totals.",
+                    [kind, sweep]
+                ) { arguments throws(Refusal) in
+                    var number: Census.Sweep.ID?
+                    if !arguments["sweep"].isNull {
+                        guard let value = Swift.Int(arguments["sweep"]), value > 0 else { throw .unreadable("sweep is no sweep number") }
+                        number = Census.Sweep.ID(value)
+                    }
+                    return .sweeps(.init(kind: try Self.word(arguments, "kind", as: Census.Check.Kind.self), sweep: number))
+                },
+                Self.tool(
+                    "census_results",
+                    "Every result of one repository in the sweeps of the last 14 days, newest first: state, reason, tests and test seconds.",
+                    [needed, kind]
+                ) { arguments throws(Refusal) in
+                    guard let repository = Self.text(arguments["repository"]) else { throw .unreadable("repository is needed") }
+                    return .results(.init(repository: .init(repository), kind: try Self.word(arguments, "kind", as: Census.Check.Kind.self)))
+                },
+                Self.tool(
+                    "census_days",
+                    "The daily summaries of one repository over the last 90 days, newest first: sweeps, green, red, median and longest test seconds.",
+                    [needed, kind]
+                ) { arguments throws(Refusal) in
+                    guard let repository = Self.text(arguments["repository"]) else { throw .unreadable("repository is needed") }
+                    return .days(.init(repository: .init(repository), kind: try Self.word(arguments, "kind", as: Census.Check.Kind.self)))
                 },
             ].map { $0(pages) }
         }
@@ -170,6 +230,24 @@
 
             case .lint(let application):
                 JSON(lint: try await pages.lint(repository: application.input.repository, tool: application.input.tool))
+
+            case .rules(let application):
+                JSON(
+                    rules: try await pages.rules(
+                        repository: application.input.repository,
+                        tool: application.input.tool,
+                        rule: application.input.rule
+                    )
+                )
+
+            case .sweeps(let application):
+                JSON(sweeps: try await pages.sweeps(kind: application.input.kind, sweep: application.input.sweep))
+
+            case .results(let application):
+                JSON(results: try await pages.results(repository: application.input.repository, kind: application.input.kind))
+
+            case .days(let application):
+                JSON(days: try await pages.days(repository: application.input.repository, kind: application.input.kind))
             }
         }
 

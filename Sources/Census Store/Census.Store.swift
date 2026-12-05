@@ -511,39 +511,6 @@
     }
 
     extension Census.Store {
-        /// Writes what `sweep` found, in one write: a check, or a lint count, for the same repository, head and kind,
-        /// or tool, is replaced when the sweep finished at the same time or later than the one that wrote it, and kept
-        /// when it finished earlier. A check that says nothing of the head (``Census/Check/State/isVerdict`` is false)
-        /// never replaces one that does, and one that does always replaces one that does not. So sweeps may be recorded
-        /// in any order, and one recorded twice changes nothing. A check's `since` stays while its state stays, and is the
-        /// replacing sweep's `at` when its state changes.
-        public func record(_ sweep: Census.Sweep) async throws(ISO.`9075`.Error) -> Census.Sweep.Recorded {
-            try await database.write { connection throws(ISO.`9075`.Error) in try Self.record(sweep, on: connection) }
-        }
-
-        /// Writes on `connection` what ``record(_:)`` writes. Of two rows of the sweep with one key the last is kept,
-        /// because PostgreSQL refuses a statement that writes one row twice.
-        public static func record(
-            _ sweep: Census.Sweep,
-            on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
-        ) throws(ISO.`9075`.Error) -> Census.Sweep.Recorded {
-            var checks: [Swift.String: Census.Check.Record] = [:]
-            var order: [Swift.String] = []
-            for check in sweep.checks.map(Census.Check.Record.init) {
-                let key = "\(check.repository)\u{0}\(check.head)\u{0}\(check.kind)"
-                if checks.updateValue(check, forKey: key) == nil { order.append(key) }
-            }
-            var lint: [Swift.String: Census.Lint.Record] = [:]
-            var counted: [Swift.String] = []
-            for count in sweep.lint.map(Census.Lint.Record.init) {
-                let key = "\(count.repository)\u{0}\(count.head)\u{0}\(count.tool)"
-                if lint.updateValue(count, forKey: key) == nil { counted.append(key) }
-            }
-            let checked = try upsert(order.compactMap { checks[$0] }, on: connection)
-            let linted = try upsert(counted.compactMap { lint[$0] }, on: connection)
-            return .init(checks: Cardinal(Swift.UInt(checked)), lint: Cardinal(Swift.UInt(linted)))
-        }
-
         /// Inserts `rows` in batches, a statement each, replacing a row of the same key as ``record(_:)`` says; how many
         /// rows were inserted or replaced.
         static func upsert(
@@ -615,7 +582,9 @@
                     onConflict: { ($0.repository, $0.head, $0.tool) },
                     where: { _ in return [] },
                     doUpdate: { row, excluded in
+                        row.measured = excluded.measured
                         row.findings = excluded.findings
+                        row.notes = excluded.notes
                         row.run = excluded.run
                         row.at = excluded.at
                     },

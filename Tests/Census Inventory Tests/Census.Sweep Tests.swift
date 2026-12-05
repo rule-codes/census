@@ -54,10 +54,96 @@
             #expect(sweep.checks.allSatisfy { $0.since == at })
             #expect(sweep.checks.first?.detail == "its tests pass")
             #expect(sweep.checks.allSatisfy { $0.kind == .linux && $0.at == at && $0.run == sweep.run })
-            #expect(sweep.lint.map(\.repository) == ["rule-codes/alpha", "rule-codes/alpha", "rule-codes/alpha"])
-            #expect(sweep.lint.map(\.tool) == [.swiftLinter, .swiftFormat, .swiftlint])
-            #expect(sweep.lint.map(\.findings) == [5, 2, 0])
-            #expect(sweep.lint.first?.head == Git.Object.ID(rawValue: "000000000000000000000000000000000000000a"))
+            let measured = sweep.lint.filter(\.measured)
+            #expect(measured.map(\.repository) == ["rule-codes/alpha", "rule-codes/alpha", "rule-codes/alpha"])
+            #expect(measured.map(\.tool) == [.swiftLinter, .swiftFormat, .swiftlint])
+            #expect(measured.map(\.findings) == [5, 2, 0])
+            #expect(measured.first?.head == Git.Object.ID(rawValue: "000000000000000000000000000000000000000a"))
+            #expect(sweep.lint.filter { !$0.measured }.map(\.repository) == ["rule-codes/beta", "rule-codes/beta", "rule-codes/beta"])
+            #expect(sweep.results.map(\.reason) == [nil, .compile, nil, .time, .dependency])
+            #expect(sweep.jobs.isEmpty)
+        }
+
+        /// A record as the sweep scripts write it since census#9: the toolchain, the jobs with their times, the parts,
+        /// each result's reason and test seconds, and the lint by tool and rule with an unmeasured tool.
+        static let recordWithHistory = #"""
+            {
+              "platform": "macos",
+              "run": "https://invented.example/runs/10",
+              "started": "2026-01-02T03:00:00Z",
+              "finished": "2026-01-02T04:05:06Z",
+              "partial": true,
+              "rule": "abc",
+              "swift": "Apple Swift version 6.4",
+              "image": "Xcode 27.2",
+              "jobs": [
+                {"name": "sweep / rule", "part": null, "queued": "2026-01-02T03:00:00Z", "started": "2026-01-02T03:00:10Z",
+                 "completed": "2026-01-02T03:05:00Z", "conclusion": "success"},
+                {"name": "sweep / Part (macos-1)", "part": "macos-1", "queued": "2026-01-02T03:05:00Z",
+                 "started": "2026-01-02T03:35:00Z", "completed": "2026-01-02T04:00:00Z", "conclusion": "success"}
+              ],
+              "parts": [
+                {"id": "macos-1", "tested": 2, "members": 3, "files": 40, "build_seconds": 600, "rounds": 1, "test_seconds": 900},
+                {"id": "macos-2", "tested": 1, "members": 1, "files": 5}
+              ],
+              "results": [
+                {"name": "alpha", "sha": "000000000000000000000000000000000000000a", "state": "red",
+                 "detail": "a test fails: its tests did not end within 1800 s", "tests": 0, "test_seconds": 1800},
+                {"name": "beta", "sha": "000000000000000000000000000000000000000b", "state": "red", "reason": "crash",
+                 "detail": "something", "tests": 4, "test_seconds": 12},
+                {"name": "gamma", "sha": "000000000000000000000000000000000000000c", "state": "green", "detail": "its tests pass",
+                 "tests": 9, "test_seconds": null}
+              ],
+              "lint": {
+                "results": [
+                  {"name": "alpha", "sha": "000000000000000000000000000000000000000a", "measured": false,
+                   "findings": {"swift-format": 7, "swiftlint": 1}, "notes": {"swift-format": 0, "swiftlint": 2},
+                   "unmeasured_tools": ["swift-linter"],
+                   "rules": [{"tool": "swift-format", "rule": "format", "severity": "error", "findings": 7},
+                             {"tool": "swiftlint", "rule": "explicit_init", "severity": "warning", "findings": 1},
+                             {"tool": "swiftlint", "rule": "todo", "severity": "note", "findings": 2}]}
+                ]
+              }
+            }
+            """#
+
+        @Test func `a record holds its toolchain, jobs, reasons, test seconds and lint by rule`() throws {
+            let sweep = try Self.parsed(Self.recordWithHistory)
+            #expect(sweep.kind == .macos)
+            #expect(sweep.started == Time.Instant(secondsSinceUnixEpoch: 1_767_322_800))
+            #expect(sweep.partial)
+            #expect(sweep.rule == "abc" && sweep.swift == "Apple Swift version 6.4" && sweep.image == "Xcode 27.2")
+            #expect(sweep.jobs.map(\.name) == ["sweep / rule", "sweep / Part (macos-1)", "macos-2"])
+            #expect(sweep.jobs.map(\.part) == [nil, "macos-1", "macos-2"])
+            #expect(sweep.jobs[1].buildSeconds == 600 && sweep.jobs[1].testSeconds == 900 && sweep.jobs[1].waitSeconds == 1_800)
+            #expect(sweep.jobs[2].tested == 1 && sweep.jobs[2].queued == nil)
+            #expect(sweep.results.map(\.reason) == [.timeout, .crash, nil])
+            #expect(sweep.results.map(\.testSeconds) == [1_800, 12, nil])
+            #expect(sweep.results.map(\.tests) == [0, 4, 9])
+            #expect(sweep.lint.map { "\($0.tool) \($0.measured) \($0.findings) \($0.notes)" } == [
+                "swift-linter false 0 0", "swift-format true 7 0", "swiftlint true 1 2",
+            ])
+            #expect(sweep.rules.map { "\($0.tool) \($0.rule) \($0.severity) \($0.findings)" } == [
+                "swift-format format error 7", "swiftlint explicit_init warning 1", "swiftlint todo note 2",
+            ])
+        }
+
+        @Test func `a reason is read from a result's state and detail`() {
+            #expect(Census.Result.Reason(state: .green, detail: "its tests pass") == nil)
+            #expect(Census.Result.Reason(state: .red, detail: "a test fails: ✘ Test x failed") == .test)
+            #expect(Census.Result.Reason(state: .red, detail: "a test fails: Fatal error: index out of range") == .crash)
+            #expect(Census.Result.Reason(state: .red, detail: "its tests did not end within 1800 s") == .timeout)
+            #expect(Census.Result.Reason(state: .red, detail: "Sources/A/B.swift:3:1: error: cannot find 'x'") == .compile)
+            #expect(Census.Result.Reason(state: .notbuilt, detail: "it depends on beta: x") == .dependency)
+            #expect(Census.Result.Reason(state: .notrun, detail: "its checkout could not be fetched at the sweep's head") == .fetch)
+            #expect(Census.Result.Reason(state: .notrun, detail: "the part's time ran out before its tests ran alone") == .time)
+            #expect(Census.Result.Reason(state: .notrun, detail: "rule codes compose failed: cannot read the manifest") == .tool)
+        }
+
+        @Test func `a day is spelled as a date`() {
+            #expect(Census.Result.Day.date(0) == "1970-01-01")
+            #expect(Census.Result.Day.date(Census.Result.Day.day(1_767_326_706)) == "2026-01-02")
+            #expect(Census.Result.Day.day(-1) == -1)
         }
 
         @Test func `a record without lint has no lint counts`() throws {

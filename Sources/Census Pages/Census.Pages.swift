@@ -1,4 +1,5 @@
 #if ISO_9075
+    public import Cardinal
     public import Census
     import Census_Rules
     import Census_Store
@@ -11,7 +12,13 @@
         /// Checks and lint counts are answered only for the repositories the latest run holds, so a repository retired,
         /// renamed or made private leaves them; with no run stored there are none. A run or a repository that is not
         /// held, or is hidden, is not found; a repository with no check or count has none.
-        public init<Database: ISO.`9075`.Database>(_ database: Database, hiding hidden: Swift.Set<Census.Repository.ID>) {
+        ///
+        /// The sweeps are answered with the size of the database in bytes, as `measuring` gives it; none without it.
+        public init<Database: ISO.`9075`.Database>(
+            _ database: Database,
+            hiding hidden: Swift.Set<Census.Repository.ID>,
+            measuring size: (@Sendable () async -> Cardinal?)? = nil
+        ) {
             self.init(
                 worklist: { input throws(Census.Absence) in
                     if let repository = input.repository, Self.hides(hidden, repository) { throw .notFound }
@@ -49,6 +56,46 @@
                         return try await Census.Store(database)
                             .lint(repository: input.repository, tool: input.tool)
                             .filter { shown.contains($0.repository.underlying.lowercased()) }
+                    } catch {
+                        throw .unreadable
+                    }
+                },
+                rules: { input throws(Census.Absence) in
+                    if let repository = input.repository, Self.hides(hidden, repository) { throw .notFound }
+                    let shown = try await Self.shown(on: database, hiding: hidden)
+                    let counts: [Census.Lint.Count]
+                    do throws(ISO.`9075`.Error) {
+                        counts = try await Census.Store(database)
+                            .counts(repository: input.repository, tool: input.tool, rule: input.rule)
+                            .filter { shown.contains($0.repository.underlying.lowercased()) }
+                    } catch {
+                        throw .unreadable
+                    }
+                    let asked = input.repository != nil || input.rule != nil
+                    return Census.Lint.Rules(totals: Census.Lint.Total.of(counts), counts: asked ? counts : [])
+                },
+                sweeps: { input throws(Census.Absence) in
+                    let sweeps: [Census.Sweep.Held]
+                    do throws(ISO.`9075`.Error) {
+                        sweeps = try await Census.Store(database).sweeps(kind: input.kind, sweep: input.sweep)
+                    } catch {
+                        throw .unreadable
+                    }
+                    if input.sweep != nil, sweeps.isEmpty { throw .notFound }
+                    return Census.Sweeps(database: await size?(), sweeps: sweeps)
+                },
+                results: { input throws(Census.Absence) in
+                    if Self.hides(hidden, input.repository) { throw .notFound }
+                    do throws(ISO.`9075`.Error) {
+                        return try await Census.Store(database).results(repository: input.repository, kind: input.kind)
+                    } catch {
+                        throw .unreadable
+                    }
+                },
+                days: { input throws(Census.Absence) in
+                    if Self.hides(hidden, input.repository) { throw .notFound }
+                    do throws(ISO.`9075`.Error) {
+                        return try await Census.Store(database).days(repository: input.repository, kind: input.kind)
                     } catch {
                         throw .unreadable
                     }

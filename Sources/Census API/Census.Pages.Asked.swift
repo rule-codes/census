@@ -8,10 +8,13 @@
         ///
         /// The pages live under ``Census/Pages/root``. `GET /repositories` is the work list of every repository,
         /// `/repositories/<owner>/<name>` that of one repository, `/repositories/findings` the findings,
-        /// `/repositories/runs` the runs, `/repositories/checks` the latest checks and `/repositories/lint` the latest lint
-        /// counts. `?run=<number>` asks an earlier run, and `?rule=<rule>` on the findings one rule, spelled with hyphens
+        /// `/repositories/runs` the runs, `/repositories/checks` the latest checks, `/repositories/lint` the latest lint
+        /// counts, `/repositories/rules` the lint counts by rule, `/repositories/sweeps` the sweeps, and
+        /// `/repositories/results` and `/repositories/days` the results and days of one repository. `?run=<number>` asks an earlier run, and `?rule=<rule>` on the findings one rule, spelled with hyphens
         /// (`layer-direction`). The checks take `?repository=<owner>/<name>`, `?kind=<kind>` and `?state=<state>`, and the
-        /// lint counts `?repository=` and `?tool=<tool>`. The last segment with `.json` asks the JSON copy.
+        /// lint counts `?repository=` and `?tool=<tool>`; the rules also `?rule=<rule>`; the sweeps `?kind=` and
+        /// `?sweep=<number>`; the results and days `?repository=`, which they need, and `?kind=`. The last segment with
+        /// `.json` asks the JSON copy.
         public struct Asked: Swift.Sendable {
             public let call: Call
             public let form: Form
@@ -84,6 +87,42 @@
                 }
                 self.init(call: .lint(.init(repository: query["repository"].map { Census.Repository.ID($0) }, tool: tool)), form: form)
 
+            case 1 where segments[0] == "rules":
+                var tool: Census.Lint.Tool?
+                if let text = query["tool"] {
+                    guard let named = Census.Lint.Tool(rawValue: text) else { return nil }
+                    tool = named
+                }
+                let rule = query["rule"].flatMap { $0.isEmpty ? nil : $0 }
+                self.init(call: .rules(.init(repository: query["repository"].map { Census.Repository.ID($0) }, tool: tool, rule: rule)), form: form)
+
+            case 1 where segments[0] == "sweeps":
+                var kind: Census.Check.Kind?
+                if let text = query["kind"] {
+                    guard let named = Census.Check.Kind(rawValue: text) else { return nil }
+                    kind = named
+                }
+                var sweep: Census.Sweep.ID?
+                if let text = query["sweep"] {
+                    guard let number = Swift.Int(text), number > 0 else { return nil }
+                    sweep = Census.Sweep.ID(number)
+                }
+                self.init(call: .sweeps(.init(kind: kind, sweep: sweep)), form: form)
+
+            case 1 where segments[0] == "results" || segments[0] == "days":
+                guard let repository = query["repository"], !repository.isEmpty else { return nil }
+                var kind: Census.Check.Kind?
+                if let text = query["kind"] {
+                    guard let named = Census.Check.Kind(rawValue: text) else { return nil }
+                    kind = named
+                }
+                let id = Census.Repository.ID(repository)
+                if segments[0] == "results" {
+                    self.init(call: .results(.init(repository: id, kind: kind)), form: form)
+                } else {
+                    self.init(call: .days(.init(repository: id, kind: kind)), form: form)
+                }
+
             case 2:
                 self.init(call: .worklist(.init(run: run, repository: Census.Repository.ID("\(segments[0])/\(segments[1])"))), form: form)
 
@@ -92,22 +131,60 @@
             }
         }
 
-        /// The parameters of a query, by name; a name given twice keeps its last value. A value's `%2F` is a `/`, so
-        /// `repository=rule-codes%2Fbuffer` names `rule-codes/buffer` as `repository=rule-codes/buffer` does.
+        /// The parameters of a query, by name; a name given twice keeps its last value. A value is decoded: its `+` is
+        /// a space and its `%XX` the byte it encodes, so `repository=rule-codes%2Fbuffer` names `rule-codes/buffer` as
+        /// `repository=rule-codes/buffer` does, and `rule=compound+type+name` the rule `compound type name`.
         static func query(_ text: Swift.String) -> [Swift.String: Swift.String] {
             var parameters: [Swift.String: Swift.String] = [:]
             for pair in text.split(separator: "&") {
                 let parts = pair.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
-                parameters[Swift.String(parts[0])] = parts.count == 2 ? slashed(Swift.String(parts[1])) : ""
+                parameters[Swift.String(parts[0])] = parts.count == 2 ? decoded(Swift.String(parts[1])) : ""
             }
             return parameters
         }
 
-        /// `text` with each `%2F` or `%2f` written as the `/` it encodes.
-        static func slashed(_ text: Swift.String) -> Swift.String {
-            text.split(separator: "%2F", omittingEmptySubsequences: false)
-                .flatMap { $0.split(separator: "%2f", omittingEmptySubsequences: false) }
-                .joined(separator: "/")
+        /// `text` with each `+` written as a space and each `%XX` as the byte it encodes; a `%` that encodes no byte
+        /// stays as it is.
+        static func decoded(_ text: Swift.String) -> Swift.String {
+            var bytes: [Swift.UInt8] = []
+            let utf8 = Swift.Array(text.utf8)
+            var index = 0
+            func hex(_ byte: Swift.UInt8) -> Swift.UInt8? {
+                switch byte {
+                case 0x30...0x39: byte - 0x30
+                case 0x41...0x46: byte - 0x41 + 10
+                case 0x61...0x66: byte - 0x61 + 10
+                default: nil
+                }
+            }
+            while index < utf8.count {
+                let byte = utf8[index]
+                if byte == 0x2B {
+                    bytes.append(0x20)
+                } else if byte == 0x25, index + 2 < utf8.count, let high = hex(utf8[index + 1]), let low = hex(utf8[index + 2]) {
+                    bytes.append(high << 4 | low)
+                    index += 2
+                } else {
+                    bytes.append(byte)
+                }
+                index += 1
+            }
+            return Swift.String(decoding: bytes, as: Swift.UTF8.self)
+        }
+
+        /// `text` as a query's value spells it: each byte but a letter, a digit, `-`, `.`, `_`, `~` and `/` as `%XX`.
+        static func encoded(_ text: Swift.String) -> Swift.String {
+            var spelled = ""
+            for byte in text.utf8 {
+                switch byte {
+                case 0x30...0x39, 0x41...0x5A, 0x61...0x7A, 0x2D, 0x2E, 0x5F, 0x7E, 0x2F:
+                    spelled.unicodeScalars.append(Swift.Unicode.Scalar(byte))
+                default:
+                    let digits = Swift.Array("0123456789ABCDEF".utf8)
+                    spelled += "%" + Swift.String(decoding: [digits[Swift.Int(byte >> 4)], digits[Swift.Int(byte & 0xF)]], as: Swift.UTF8.self)
+                }
+            }
+            return spelled
         }
     }
 
@@ -157,6 +234,39 @@
             if let repository { parameters.append("repository=\(repository.underlying)") }
             if let tool { parameters.append("tool=\(tool.rawValue)") }
             return root + "/lint" + (form == .json ? ".json" : "") + (parameters.isEmpty ? "" : "?" + parameters.joined(separator: "&"))
+        }
+
+        /// The address of the lint counts by rule: of `repository`, or of the fleet, for `tool` and `rule`, or for
+        /// every tool and rule.
+        public static func address(
+            rules repository: Census.Repository.ID?,
+            tool: Census.Lint.Tool? = nil,
+            rule: Swift.String? = nil,
+            form: Form = .page
+        ) -> Swift.String {
+            var parameters: [Swift.String] = []
+            if let repository { parameters.append("repository=\(repository.underlying)") }
+            if let tool { parameters.append("tool=\(tool.rawValue)") }
+            if let rule { parameters.append("rule=\(Asked.encoded(rule))") }
+            return root + "/rules" + (form == .json ? ".json" : "") + (parameters.isEmpty ? "" : "?" + parameters.joined(separator: "&"))
+        }
+
+        /// The address of the sweeps of `kind`, or of every kind, or of the one sweep `sweep`.
+        public static func address(sweeps kind: Census.Check.Kind?, sweep: Census.Sweep.ID? = nil, form: Form = .page) -> Swift.String {
+            var parameters: [Swift.String] = []
+            if let kind { parameters.append("kind=\(kind.rawValue)") }
+            if let sweep { parameters.append("sweep=\(sweep.underlying)") }
+            return root + "/sweeps" + (form == .json ? ".json" : "") + (parameters.isEmpty ? "" : "?" + parameters.joined(separator: "&"))
+        }
+
+        /// The address of the results of `repository` in the last 14 days, of `kind` or of every kind.
+        public static func address(results repository: Census.Repository.ID, kind: Census.Check.Kind? = nil, form: Form = .page) -> Swift.String {
+            root + "/results" + (form == .json ? ".json" : "") + "?repository=\(repository.underlying)" + (kind.map { "&kind=\($0.rawValue)" } ?? "")
+        }
+
+        /// The address of the days of `repository` in the last 90 days, of `kind` or of every kind.
+        public static func address(days repository: Census.Repository.ID, kind: Census.Check.Kind? = nil, form: Form = .page) -> Swift.String {
+            root + "/days" + (form == .json ? ".json" : "") + "?repository=\(repository.underlying)" + (kind.map { "&kind=\($0.rawValue)" } ?? "")
         }
 
         static func address(_ tail: Swift.String, run: Census.Run.ID?, form: Form) -> Swift.String {

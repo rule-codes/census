@@ -33,6 +33,29 @@
             self = .object([("lint", .array(lint.map(JSON.init)))])
         }
 
+        /// The lint counts by rule: `{"totals": [...], "counts": [...]}`, the fleet's totals the most findings first.
+        public init(rules: Census.Lint.Rules) {
+            self = .object([("totals", .array(rules.totals.map(JSON.init))), ("counts", .array(rules.counts.map(JSON.init)))])
+        }
+
+        /// The sweeps kept, newest first: `{"database": <bytes or null>, "sweeps": [...]}`.
+        public init(sweeps: Census.Sweeps) {
+            self = .object([
+                ("database", sweeps.database.map { .number(Int(clamping: $0)) } ?? JSON.null),
+                ("sweeps", .array(sweeps.sweeps.map(JSON.init))),
+            ])
+        }
+
+        /// The results of one repository, newest first: `{"results": [...]}`.
+        public init(results: [Census.Result]) {
+            self = .object([("results", .array(results.map(JSON.init)))])
+        }
+
+        /// The days of one repository, newest first: `{"days": [...]}`.
+        public init(days: [Census.Result.Day]) {
+            self = .object([("days", .array(days.map(JSON.init)))])
+        }
+
         /// The page of one repository: its work list's `items`, and its latest `checks` and `lint` counts.
         public init(_ worklist: Census.Worklist, checks: [Census.Check], lint: [Census.Lint]) {
             self = .object([
@@ -100,15 +123,131 @@
             ])
         }
 
-        /// A lint count: `repository`, `head`, `tool`, `findings`, `run`, and `at` in seconds since the Unix epoch.
+        /// A lint count: `repository`, `head`, `tool`, whether it was `measured`, its `findings` (errors and
+        /// warnings; null when not measured) and `notes`, `run`, and `at` in seconds since the Unix epoch.
         public init(_ lint: Census.Lint) {
             self.init([
                 ("repository", .text(lint.repository.underlying)),
                 ("head", .text(lint.head.rawValue)),
                 ("tool", .init(word: lint.tool)),
-                ("findings", .number(Int(clamping: lint.findings))),
+                ("measured", .flag(lint.measured)),
+                ("findings", lint.measured ? .number(Int(clamping: lint.findings)) : .absent),
+                ("notes", .number(Int(clamping: lint.notes))),
                 ("run", .text(lint.run)),
                 ("at", .number(Int(clamping: lint.at.seconds))),
+            ])
+        }
+
+        /// A count by rule: `repository`, `head`, `tool`, `rule`, `severity`, `findings`, `run`, and `at`.
+        public init(_ count: Census.Lint.Count) {
+            self.init([
+                ("repository", .text(count.repository.underlying)),
+                ("head", .text(count.head.rawValue)),
+                ("tool", .init(word: count.tool)),
+                ("rule", .text(count.rule)),
+                ("severity", .init(word: count.severity)),
+                ("findings", .number(Int(clamping: count.findings))),
+                ("run", .text(count.run)),
+                ("at", .number(Int(clamping: count.at.seconds))),
+            ])
+        }
+
+        /// A fleet's total by rule: `tool`, `rule`, `severity`, `findings`, and how many `repositories` hold one.
+        public init(_ total: Census.Lint.Total) {
+            self.init([
+                ("tool", .init(word: total.tool)),
+                ("rule", .text(total.rule)),
+                ("severity", .init(word: total.severity)),
+                ("findings", .number(Int(clamping: total.findings))),
+                ("repositories", .number(Int(clamping: total.repositories))),
+            ])
+        }
+
+        /// A sweep kept: `sweep` (its number), `kind`, `run`, `started` and `at` in seconds since the Unix epoch,
+        /// `partial`, `rule`, `swift`, `image`, how many `results`, `green` and `red`, the seconds its jobs held
+        /// runners (`runnerSeconds`) and waited for them (`waitSeconds`), and, when one sweep is asked, its `jobs` and
+        /// the lint `totals` after it.
+        public init(_ sweep: Census.Sweep.Held) {
+            let fields: [(Swift.String, Census.Inventory.Field)] = [
+                ("sweep", .number(sweep.id.underlying)),
+                ("kind", .init(word: sweep.kind)),
+                ("run", .text(sweep.run)),
+                ("started", sweep.started.map { .number(Int(clamping: $0.seconds)) } ?? .absent),
+                ("at", .number(Int(clamping: sweep.at.seconds))),
+                ("partial", .flag(sweep.partial)),
+                ("rule", .text(sweep.rule)),
+                ("swift", .text(sweep.swift)),
+                ("image", .text(sweep.image)),
+                ("results", .number(Int(clamping: sweep.results))),
+                ("green", .number(Int(clamping: sweep.green))),
+                ("red", .number(Int(clamping: sweep.red))),
+                ("runnerSeconds", sweep.runnerSeconds.map { .number(Int(clamping: $0)) } ?? .absent),
+                ("waitSeconds", sweep.waitSeconds.map { .number(Int(clamping: $0)) } ?? .absent),
+            ]
+            var object = fields.map { column, field in (column, field.json) }
+            if !sweep.jobs.isEmpty || !sweep.totals.isEmpty {
+                object.append(("jobs", .array(sweep.jobs.map(JSON.init))))
+                object.append(("totals", .array(sweep.totals.map(JSON.init))))
+            }
+            self = .object(object)
+        }
+
+        /// A job of a sweep: `name`, `part`, what it `tested` and built (`members`, `files`), its `buildSeconds`,
+        /// `testSeconds`, `rounds` and `seconds`, when it was `queued`, `started` and `completed` in seconds since the
+        /// Unix epoch, its `waitSeconds` and `conclusion`; null where it has none.
+        public init(_ job: Census.Sweep.Job) {
+            func number(_ value: Cardinal?) -> Census.Inventory.Field { value.map { .number(Int(clamping: $0)) } ?? .absent }
+            func time(_ value: Time.Instant?) -> Census.Inventory.Field { value.map { .number(Int(clamping: $0.seconds)) } ?? .absent }
+            self.init([
+                ("name", .text(job.name)),
+                ("part", job.part.map { .text($0) } ?? .absent),
+                ("tested", number(job.tested)),
+                ("members", number(job.members)),
+                ("files", number(job.files)),
+                ("buildSeconds", number(job.buildSeconds)),
+                ("testSeconds", number(job.testSeconds)),
+                ("rounds", number(job.rounds)),
+                ("seconds", number(job.seconds)),
+                ("queued", time(job.queued)),
+                ("started", time(job.started)),
+                ("completed", time(job.completed)),
+                ("waitSeconds", job.waitSeconds.map { .number(Int(clamping: $0)) } ?? .absent),
+                ("conclusion", .text(job.conclusion)),
+            ])
+        }
+
+        /// A result: `repository`, `head`, `kind`, `state`, `reason` (null when green or excepted), `detail`, `tests`,
+        /// `testSeconds`, `seconds`, `run`, and `at` in seconds since the Unix epoch.
+        public init(_ result: Census.Result) {
+            func number(_ value: Cardinal?) -> Census.Inventory.Field { value.map { .number(Int(clamping: $0)) } ?? .absent }
+            self.init([
+                ("repository", .text(result.repository.underlying)),
+                ("head", .text(result.head.rawValue)),
+                ("kind", .init(word: result.kind)),
+                ("state", .init(word: result.state)),
+                ("reason", result.reason.map { .init(word: $0) } ?? .absent),
+                ("detail", .text(result.detail)),
+                ("tests", number(result.tests)),
+                ("testSeconds", number(result.testSeconds)),
+                ("seconds", number(result.seconds)),
+                ("run", .text(result.run)),
+                ("at", .number(Int(clamping: result.at.seconds))),
+            ])
+        }
+
+        /// A day: `repository`, `kind`, `day` as `YYYY-MM-DD`, how many `sweeps`, `green` and `red`, and the
+        /// `medianTestSeconds` and `longestTestSeconds`.
+        public init(_ day: Census.Result.Day) {
+            func number(_ value: Cardinal?) -> Census.Inventory.Field { value.map { .number(Int(clamping: $0)) } ?? .absent }
+            self.init([
+                ("repository", .text(day.repository.underlying)),
+                ("kind", .init(word: day.kind)),
+                ("day", .text(Census.Result.Day.date(day.day))),
+                ("sweeps", .number(Int(clamping: day.sweeps))),
+                ("green", .number(Int(clamping: day.green))),
+                ("red", .number(Int(clamping: day.red))),
+                ("medianTestSeconds", number(day.medianTestSeconds)),
+                ("longestTestSeconds", number(day.longestTestSeconds)),
             ])
         }
 

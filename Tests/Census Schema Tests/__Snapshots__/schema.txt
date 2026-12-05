@@ -41,9 +41,27 @@ TABLE "lint"
   "repository" TEXT NOT NULL
   "head" TEXT NOT NULL
   "tool" TEXT NOT NULL
+  "measured" BOOL NOT NULL
+  "findings" INT NOT NULL
+  "notes" INT NOT NULL
+  "run" TEXT NOT NULL
+  "at" TIMESTAMP NOT NULL
+TABLE "lintRules"
+  "repository" TEXT NOT NULL
+  "head" TEXT NOT NULL
+  "tool" TEXT NOT NULL
+  "rule" TEXT NOT NULL
+  "severity" TEXT NOT NULL
   "findings" INT NOT NULL
   "run" TEXT NOT NULL
   "at" TIMESTAMP NOT NULL
+TABLE "lintTotals"
+  "sweep" INT NOT NULL
+  "tool" TEXT NOT NULL
+  "rule" TEXT NOT NULL
+  "severity" TEXT NOT NULL
+  "findings" INT NOT NULL
+  "repositories" INT NOT NULL
 TABLE "packageDependencies"
   "revision" INT NOT NULL
   "package" TEXT NOT NULL
@@ -83,6 +101,25 @@ TABLE "repositoryRevisions"
   "head" TEXT NOT NULL
   "reader" INT NOT NULL
   "dirty" BOOL NOT NULL
+TABLE "resultDays"
+  "repository" TEXT NOT NULL
+  "kind" TEXT NOT NULL
+  "day" INT NOT NULL
+  "sweeps" INT NOT NULL
+  "green" INT NOT NULL
+  "red" INT NOT NULL
+  "medianTestSeconds" INT
+  "longestTestSeconds" INT
+TABLE "results"
+  "sweep" INT NOT NULL
+  "repository" TEXT NOT NULL
+  "head" TEXT NOT NULL
+  "state" TEXT NOT NULL
+  "reason" TEXT NOT NULL
+  "detail" TEXT NOT NULL
+  "tests" INT
+  "testSeconds" INT
+  "seconds" INT
 TABLE "runMembers"
   "run" INT NOT NULL
   "revision" INT NOT NULL
@@ -92,6 +129,34 @@ TABLE "runs"
   "id" INT NOT NULL
   "name" TEXT NOT NULL
   "at" TIMESTAMP NOT NULL
+TABLE "sweepJobs"
+  "sweep" INT NOT NULL
+  "name" TEXT NOT NULL
+  "part" TEXT
+  "tested" INT
+  "members" INT
+  "files" INT
+  "buildSeconds" INT
+  "testSeconds" INT
+  "rounds" INT
+  "seconds" INT
+  "queued" TIMESTAMP
+  "started" TIMESTAMP
+  "completed" TIMESTAMP
+  "conclusion" TEXT NOT NULL
+TABLE "sweeps"
+  "id" INT NOT NULL
+  "kind" TEXT NOT NULL
+  "run" TEXT NOT NULL
+  "started" TIMESTAMP
+  "at" TIMESTAMP NOT NULL
+  "partial" BOOL NOT NULL
+  "rule" TEXT NOT NULL
+  "swift" TEXT NOT NULL
+  "image" TEXT NOT NULL
+  "results" INT NOT NULL
+  "green" INT NOT NULL
+  "red" INT NOT NULL
 TABLE "targetDependencies"
   "revision" INT NOT NULL
   "package" TEXT NOT NULL

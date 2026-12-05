@@ -1,9 +1,10 @@
 public import Interface
 
 extension Census {
-    /// What a client may ask of the census: the work list, the findings, the runs, and the latest checks and lint
-    /// counts of the sweeps. Each question is a public
-    /// reading page, served as a page, as its JSON copy and as an MCP tool, all from this one declaration.
+    /// What a client may ask of the census: the work list, the findings, the runs, the latest checks and lint
+    /// counts of the sweeps, the lint by rule, the sweeps themselves, and each repository's results and days. Each
+    /// question is a public reading page, served as a page, as its JSON copy and as an MCP tool, all from this one
+    /// declaration.
     @Interface(inputConformances: ["Swift.Equatable", "Swift.Sendable"])
     public struct Pages: Pages.Interface, Sendable {
         public protocol Interface {
@@ -27,6 +28,21 @@ extension Census {
             /// The latest lint count of each repository for each tool, of every repository or of `repository` alone,
             /// of every tool or of `tool`.
             func lint(repository: Census.Repository.ID?, tool: Census.Lint.Tool?) async throws(Census.Absence) -> [Census.Lint]
+            /// The latest lint counts by rule: the fleet's totals of each tool, rule and severity, of every tool or of
+            /// `tool`; with `repository` that repository's counts, and with `rule` the count of each repository that
+            /// holds that rule.
+            func rules(
+                repository: Census.Repository.ID?,
+                tool: Census.Lint.Tool?,
+                rule: Swift.String?
+            ) async throws(Census.Absence) -> Census.Lint.Rules
+            /// The sweeps kept, newest first, of every kind or of `kind`, with the size of the census's database; with
+            /// `sweep` that sweep alone, with its jobs and the fleet's lint totals after it.
+            func sweeps(kind: Census.Check.Kind?, sweep: Census.Sweep.ID?) async throws(Census.Absence) -> Census.Sweeps
+            /// Every result of `repository` in the sweeps of the last 14 days, newest first, of every kind or of `kind`.
+            func results(repository: Census.Repository.ID, kind: Census.Check.Kind?) async throws(Census.Absence) -> [Census.Result]
+            /// The daily summaries of `repository` over the last 90 days, newest first, of every kind or of `kind`.
+            func days(repository: Census.Repository.ID, kind: Census.Check.Kind?) async throws(Census.Absence) -> [Census.Result.Day]
         }
     }
 }
