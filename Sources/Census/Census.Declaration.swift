@@ -8,7 +8,7 @@ extension Census {
     /// A type a target declares, read by syntax alone.
     public struct Declaration: Hashable, Sendable {
         public let package: Census.Package.ID
-        public let target: Package::Target.Name
+        public let target: Package::Package.Target.Name
         /// Where it is declared; its last component is its name.
         public let path: Path
         public let kind: Kind
@@ -39,7 +39,7 @@ extension Census {
 
         public init(
             package: Census.Package.ID,
-            target: Package::Target.Name,
+            target: Package::Package.Target.Name,
             path: Path,
             kind: Kind = .struct,
             access: Census.Access = .public,

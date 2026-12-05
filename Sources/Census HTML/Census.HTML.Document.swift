@@ -22,24 +22,24 @@
     extension Census.HTML.Document: HTML.View {
         public var body: some HTML.View {
             HTML.Doctype()
-            html {
-                head {
-                    meta(charset: "utf-8")
-                    meta(name: .viewport, content: "width=device-width, initial-scale=1")
+            HTML.html {
+                HTML.head {
+                    HTML.meta(charset: "utf-8")
+                    HTML.meta(name: .viewport, content: "width=device-width, initial-scale=1")
                     HTML.Title.Element { "\(title) · census · rule.codes" }
                     HTML.Tag.Element(for: HTML.Style.Element.self) { Self.sheet.description }
                 }
                 HTML.Tag.Element(for: HTML.Body.Element.self) {
-                    nav {
-                        a(href: .init(value: Census.Pages.address(worklist: nil))) { "Work list" }
+                    HTML.nav {
+                        HTML.a(href: .init(value: Census.Pages.address(worklist: nil))) { "Work list" }
                         " · "
-                        a(href: .init(value: Census.Pages.address(findings: nil))) { "Findings" }
+                        HTML.a(href: .init(value: Census.Pages.address(findings: nil))) { "Findings" }
                         " · "
-                        a(href: .init(value: Census.Pages.address(runs: .page))) { "Runs" }
+                        HTML.a(href: .init(value: Census.Pages.address(runs: .page))) { "Runs" }
                         " · "
-                        a(href: .init(value: copy)) { "JSON" }
+                        HTML.a(href: .init(value: copy)) { "JSON" }
                     }
-                    h1 { title }
+                    HTML.h1 { title }
                     content
                 }
             }

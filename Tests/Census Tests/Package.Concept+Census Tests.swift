@@ -6,7 +6,7 @@ import Testing
 @Suite struct `Package.Concept+Census Tests` {
     @Test func `a repository and the product named for it claim one concept`() {
         let repository = Package.Concept("swift-molecules/swift-alpha-beta" as Census.Repository.ID)
-        #expect(repository == Package.Concept("Alpha Beta" as Product.Name))
+        #expect(repository == Package.Concept("Alpha Beta" as Package::Package.Product.Name))
         #expect(repository.text == "alphabeta")
     }
 

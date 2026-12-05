@@ -78,8 +78,8 @@
             _ words: String,
             commit: Git.Object.ID = .invented(1),
             dependencies: [GitHub.Repository.Slug] = [],
-            products: [Package::Product.Name],
-            targets: [Package::Target.Name],
+            products: [Package::Package.Product.Name],
+            targets: [Package::Package.Target.Name],
             types: [Census.Declaration.Path]
         ) -> Census.Revision.Facts {
             .invented(

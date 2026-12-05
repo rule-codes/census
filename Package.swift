@@ -184,7 +184,7 @@ let package = Package(
                 .product(name: "SwiftSyntax", package: "swift-syntax"),
                 .product(name: "Time", package: "time"),
                 .product(name: "YAML", package: "yaml"),
-                .product(name: "YAML Org YAML", package: "yaml-org-yaml"),
+                .product(name: "YAML YAML", package: "yaml-org-yaml"),
             ]
         ),
         .target(
@@ -201,7 +201,7 @@ let package = Package(
             name: "Census API",
             dependencies: [
                 .target(name: "Census"),
-                .product(name: "RFC 9110", package: "ietf-rfc-9110"),
+                .product(name: "IETF RFC 9110", package: "ietf-rfc-9110"),
                 .product(name: "Tagged", package: "tagged"),
             ]
         ),
@@ -227,7 +227,7 @@ let package = Package(
                 .product(name: "Byte", package: "byte"),
                 .product(name: "HTML", package: "html"),
                 .product(name: "JSON", package: "json"),
-                .product(name: "RFC 9110", package: "ietf-rfc-9110"),
+                .product(name: "IETF RFC 9110", package: "ietf-rfc-9110"),
                 .product(name: "Tagged", package: "tagged"),
             ]
         ),
@@ -239,7 +239,7 @@ let package = Package(
                 .target(name: "Census API"),
                 .target(name: "Census Inventory"),
                 .product(name: "JSON", package: "json"),
-                .product(name: "MCP Server", package: "mcp"),
+                .product(name: "MCP", package: "mcp"),
                 .product(name: "Tagged", package: "tagged"),
             ]
         ),
@@ -257,9 +257,9 @@ let package = Package(
                 .product(name: "HTTP", package: "http-router"),
                 .product(name: "ISO 9075 Call-Level Interface", package: "iso-9075"),
                 .product(name: "JSON", package: "json"),
-                .product(name: "RFC 2104", package: "ietf-rfc-2104"),
-                .product(name: "RFC 3986", package: "ietf-rfc-3986"),
-                .product(name: "RFC 9110", package: "ietf-rfc-9110"),
+                .product(name: "IETF RFC 2104", package: "ietf-rfc-2104"),
+                .product(name: "IETF RFC 3986", package: "ietf-rfc-3986"),
+                .product(name: "IETF RFC 9110", package: "ietf-rfc-9110"),
                 .product(name: "Tagged", package: "tagged"),
                 .product(name: "Time", package: "time"),
             ]
@@ -272,7 +272,7 @@ let package = Package(
                 .target(name: "Census Rules"),
                 .product(name: "Cardinal", package: "cardinal"),
                 .product(name: "Tagged Test Support", package: "tagged"),
-                .product(name: "Package Test Support", package: "package"),
+                .product(name: "Package", package: "package"),
                 .product(name: "Text", package: "text"),
                 .product(name: "Time", package: "time"),
             ]
@@ -383,7 +383,7 @@ let package = Package(
                 .target(name: "Census Test Support"),
                 .product(name: "Byte", package: "byte"),
                 .product(name: "JSON", package: "json"),
-                .product(name: "RFC 9110", package: "ietf-rfc-9110"),
+                .product(name: "IETF RFC 9110", package: "ietf-rfc-9110"),
                 .product(name: "SQLite", package: "sqlite"),
                 .product(name: "Tagged", package: "tagged"),
             ]
@@ -400,7 +400,7 @@ let package = Package(
                 .product(name: "Git", package: "git"),
                 .product(name: "HTTP Client", package: "http-client"),
                 .product(name: "JSON", package: "json"),
-                .product(name: "RFC 9110", package: "ietf-rfc-9110"),
+                .product(name: "IETF RFC 9110", package: "ietf-rfc-9110"),
                 .product(name: "Time", package: "time"),
                 .product(name: "SQLite", package: "sqlite"),
                 .product(name: "Cardinal", package: "cardinal"),

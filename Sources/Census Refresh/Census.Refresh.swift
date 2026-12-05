@@ -9,8 +9,8 @@
     import HTTP
     import HTTP_Client
     public import ISO_9075_Call_Level_Interface
-    import RFC_3986
-    import RFC_9110
+    import IETF_RFC_3986
+    import IETF_RFC_9110
     import Tagged
     public import Time
 

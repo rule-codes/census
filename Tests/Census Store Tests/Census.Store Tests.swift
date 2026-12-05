@@ -96,7 +96,7 @@
                         .fetch.all(connection).map(\.members)
                 )
             }
-            let mine = { (package: Census.Package.ID, name: Package::Target.Name) in package == target.package && name == target.name }
+            let mine = { (package: Census.Package.ID, name: Package.Target.Name) in package == target.package && name == target.name }
             let declared = facts.declarations.filter { mine($0.package, $0.target) && $0.access == .public }
             #expect(paths.sorted() == declared.map(\.path.description).sorted())
             #expect(!paths.contains("Hidden"))

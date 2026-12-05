@@ -497,7 +497,7 @@
                 _ path: Census.Declaration.Path,
                 kind: Census.Declaration.Kind = .struct,
                 requirements: String = "",
-                target: Package::Target.Name? = nil
+                target: Package::Package.Target.Name? = nil
             ) -> Census.Revision.Facts {
                 var facts = facts
                 let package = facts.packages[0].id
@@ -736,10 +736,10 @@
 
         /// What keeps a composition a composition, and what does not.
         static func heights(in form: Census.Laws.Form) -> [Self] {
-            func composition(_ name: String, takes: [GitHub.Repository.Slug] = [], targets: [Package::Target.Name]? = nil) -> Census.Revision.Facts {
+            func composition(_ name: String, takes: [GitHub.Repository.Slug] = [], targets: [Package::Package.Target.Name]? = nil) -> Census.Revision.Facts {
                 invented(form, .compositions, name, takes: [form.slug(.atoms, "nu")] + takes, targets: targets)
             }
-            func importing(_ module: String, in target: Package::Target.Name, _ facts: Census.Revision.Facts) -> Census.Revision.Facts {
+            func importing(_ module: String, in target: Package::Package.Target.Name, _ facts: Census.Revision.Facts) -> Census.Revision.Facts {
                 var facts = facts
                 facts.imports.append(.init(package: facts.packages[0].id, target: target, module: module))
                 return facts
@@ -860,11 +860,11 @@
             _ layer: Census.Layer,
             _ words: String,
             takes: [GitHub.Repository.Slug] = [],
-            targets: [Package::Target.Name]? = nil,
+            targets: [Package::Package.Target.Name]? = nil,
             types: [Census.Declaration.Path]? = nil
         ) -> Census.Revision.Facts {
             let capitalized = words.split(separator: "-").map { $0.prefix(1).uppercased() + $0.dropFirst() }
-            let primary = Package::Target.Name(capitalized.joined(separator: " "))
+            let primary = Package::Package.Target.Name(capitalized.joined(separator: " "))
             return form.library(
                 layer,
                 words,

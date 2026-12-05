@@ -316,7 +316,7 @@
 
         /// The kind a `products` row states: a library with how it is linked, or an executable or a plugin with nothing
         /// in `library_type`.
-        static func kind(of row: Census.Inventory.Row) throws(Census.Inventory.Error) -> Package::Product.Kind {
+        static func kind(of row: Census.Inventory.Row) throws(Census.Inventory.Error) -> Package::Package.Manifest.Product.Kind {
             let (kind, library) = (try row.string("kind"), try row.string("library_type"))
             switch kind {
             case "library": return .library(try row.word("library_type"))

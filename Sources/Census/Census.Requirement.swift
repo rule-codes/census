@@ -5,7 +5,7 @@ extension Census {
     /// A dependency a target declares: on a target of its package, or on a product.
     public struct Requirement: Hashable, Sendable {
         public let package: Census.Package.ID
-        public let target: Package::Target.Name
+        public let target: Package::Package.Target.Name
         public let kind: Kind
         public let name: String
         /// The package a product comes from, as the manifest names it; none for a target or a name alone.
@@ -17,7 +17,7 @@ extension Census {
 
         public init(
             package: Census.Package.ID,
-            target: Package::Target.Name,
+            target: Package::Package.Target.Name,
             kind: Kind = .product,
             name: String,
             provider: Package::Package.Name? = nil,

@@ -7,7 +7,7 @@
     import HTML
     import JSON
     import Operation
-    public import RFC_9110
+    public import IETF_RFC_9110
     import Tagged
 
     extension Census {

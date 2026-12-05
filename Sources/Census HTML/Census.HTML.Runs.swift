@@ -28,7 +28,7 @@
 
     extension Census.HTML.Runs: HTML.View {
         public var body: some HTML.View {
-            p { summary }
+            HTML.p { summary }
             table
         }
     }

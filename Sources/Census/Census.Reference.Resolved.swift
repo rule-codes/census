@@ -8,7 +8,7 @@ extension Census.Reference {
     /// and is no fact of a revision.
     public struct Resolved: Hashable, Sendable {
         public let package: Census.Package.ID
-        public let target: Package::Target.Name
+        public let target: Package::Package.Target.Name
         public let from: Census.Declaration.Path
         public let position: Census.Reference.Position
         /// The declared type it resolves to.
@@ -21,7 +21,7 @@ extension Census.Reference {
 
         public init(
             package: Census.Package.ID,
-            target: Package::Target.Name,
+            target: Package::Package.Target.Name,
             from: Census.Declaration.Path = [],
             position: Census.Reference.Position = .body,
             type: Census.Declaration.Path,

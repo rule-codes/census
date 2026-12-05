@@ -39,7 +39,7 @@
             let directory = try Self.path("\(root.path.string)/\(slug)\(suffix)")
             try File.Directory(directory).create.recursive()
             let git = Git.Client()
-            try git.initialize(at: directory, bare: false)
+            try git.initialize(at: directory, worktree: false ? .omitted : .created)
             try File(try Self.path("\(directory.string)/.git/config")).write.atomic(
                 """
                 [core]
@@ -288,7 +288,7 @@
                 let root = File.Directory(try Self.path("\(scratch.path.string)/fleet"))
                 let unborn = try Self.path("\(root.path.string)/swift-atoms/swift-alpha")
                 try File.Directory(unborn).create.recursive()
-                try Git.Client().initialize(at: unborn, bare: false)
+                try Git.Client().initialize(at: unborn, worktree: false ? .omitted : .created)
                 await #expect(throws: Census.Reader.Error.unborn("swift-atoms/swift-alpha")) {
                     try await Census.Reader.reading(
                         .init(root: root.path.string, output: "\(scratch.path.string)/output", fanout: .init(jobs: 2)),

@@ -1,5 +1,6 @@
 #if Reader
     public import Async_Fanout
+    internal import Cardinal
     public import Census
     public import File_System
     internal import Git
@@ -68,7 +69,7 @@
             let text = cache.clone(of: repository)
             guard let directory = Census.Reader.Discovery.path(text) else { throw .object(text) }
             guard Census.Reader.Discovery.isDirectory(text + "/.git") else {
-                try git.clone("\(cache.remote)\(repository).git", depth: 1, to: directory)
+                try git.clone("\(cache.remote)\(repository).git", depth: 1 as Cardinal, to: directory)
                 return .init(repository: repository, head: try git.head(at: directory), change: .cloned)
             }
             let before = try git.head(at: directory)

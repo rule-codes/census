@@ -26,8 +26,8 @@
 
     extension Census.HTML.Findings: HTML.View {
         public var body: some HTML.View {
-            ul {
-                rules.map { rule in li { a(href: .init(value: rule.address)) { rule.label } } }
+            HTML.ul {
+                rules.map { rule in HTML.li { HTML.a(href: .init(value: rule.address)) { rule.label } } }
             }
             table
         }

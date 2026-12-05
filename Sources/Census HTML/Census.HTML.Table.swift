@@ -31,9 +31,9 @@
 
     extension Census.HTML.Table: HTML.View {
         public var body: some HTML.View {
-            p { heads.joined(separator: " — ") }
-            ul {
-                items.map { item in li { a(href: .init(value: item.address)) { item.label } } }
+            HTML.p { heads.joined(separator: " — ") }
+            HTML.ul {
+                items.map { item in HTML.li { HTML.a(href: .init(value: item.address)) { item.label } } }
             }
         }
     }

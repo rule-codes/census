@@ -33,7 +33,7 @@
         /// once it is locked, and every migration the migrator runs is locked, in its order.
         @Test func `the lock names every migration in the order it runs, and none has changed since`() async throws {
             let locked = try #require(Self.text(at: File.Path("\(Self.root)/Sources/Census Schema/Migrations.lock")))
-            let migrator = Census_Schema::Census_Schema.migrator(for: TestDatabase.self)
+            let migrator = Census_Schema::Census_Schema.migrator(for: SQL.Recording.self)
             let violations = try await SQL_Test_Support::Laws.violations(of: migrator, locked: locked)
             let lock = try await SQL_Test_Support::Laws.lock(of: migrator)
             #expect(violations.isEmpty, "Migrations.lock should read:\n\(lock)")

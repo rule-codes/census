@@ -6,7 +6,7 @@ extension Census {
     /// A type name as a target writes it, by where it is written.
     public struct Reference: Hashable, Sendable {
         public let package: Census.Package.ID
-        public let target: Package::Target.Name
+        public let target: Package::Package.Target.Name
         /// The type it is written in; empty at file scope.
         public let from: Census.Declaration.Path
         /// The member whose head writes it, spelled as a reference (`parse(_:from:)`); empty when no member's head
@@ -21,7 +21,7 @@ extension Census {
 
         public init(
             package: Census.Package.ID,
-            target: Package::Target.Name,
+            target: Package::Package.Target.Name,
             from: Census.Declaration.Path = [],
             member: String = "",
             written: Name,

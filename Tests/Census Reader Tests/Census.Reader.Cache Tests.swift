@@ -52,7 +52,7 @@
                 let fanout = Async.Fanout(jobs: 2)
                 #expect(try await cache.fetch(roster, fanout: fanout) == [.init(repository: slug, head: first, change: .cloned)])
                 let clone = try Fleet.path("\(cache.directory.string)/\(slug)")
-                #expect(try git.count("HEAD", at: clone) == 1)
+                #expect(try git.count(of: "HEAD", at: clone) == 1)
                 #expect(try git.status(at: clone).isEmpty)
                 #expect(GitHub.Repository.Slug(origin: try git.remote("origin", at: clone)) == slug)
                 #expect(try await cache.fetch(roster, fanout: fanout) == [.init(repository: slug, head: first, change: .unchanged)])

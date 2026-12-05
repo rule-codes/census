@@ -8,7 +8,7 @@ extension Census {
     /// An extension a target declares.
     public struct Extension: Hashable, Sendable {
         public let package: Census.Package.ID
-        public let target: Package::Target.Name
+        public let target: Package::Package.Target.Name
         /// The type it extends, as written.
         public let extended: Census.Declaration.Path
         /// The module a `Module::` selector on the extended type names, or empty.
@@ -26,7 +26,7 @@ extension Census {
 
         public init(
             package: Census.Package.ID,
-            target: Package::Target.Name,
+            target: Package::Package.Target.Name,
             extended: Census.Declaration.Path,
             module: String = "",
             conformances: [String] = [],

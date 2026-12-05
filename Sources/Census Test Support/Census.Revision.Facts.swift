@@ -35,8 +35,8 @@
             layer: Census.Layer? = nil,
             class: Census.Repository.Class? = nil,
             dependencies: [GitHub.Repository.Slug] = [],
-            products: [Package::Product.Name],
-            targets: [Package::Target.Name],
+            products: [Package::Package.Product.Name],
+            targets: [Package::Package.Target.Name],
             types: [Census.Declaration.Path]
         ) -> Self {
             let slug = GitHub.Repository.Slug(owner: organization, name: name)
@@ -63,8 +63,8 @@
         public mutating func hold(
             _ held: Census.Package,
             dependencies: [GitHub.Repository.Slug] = [],
-            products: [Package::Product.Name],
-            targets: [Package::Target.Name],
+            products: [Package::Package.Product.Name],
+            targets: [Package::Package.Target.Name],
             types: [Census.Declaration.Path]
         ) {
             let package = held.id

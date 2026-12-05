@@ -7,7 +7,7 @@ extension Census {
     /// A function, initializer, property, subscript or enum case that is not local to a body.
     public struct Member: Hashable, Sendable {
         public let package: Census.Package.ID
-        public let target: Package::Target.Name
+        public let target: Package::Package.Target.Name
         /// The type it belongs to; empty at file scope.
         public let owner: Census.Declaration.Path
         /// Whether an extension declares it directly.
@@ -40,7 +40,7 @@ extension Census {
 
         public init(
             package: Census.Package.ID,
-            target: Package::Target.Name,
+            target: Package::Package.Target.Name,
             owner: Census.Declaration.Path,
             isInExtension: Bool = false,
             kind: Kind = .func,

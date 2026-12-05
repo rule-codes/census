@@ -2,7 +2,7 @@
     public import Census
     public import GitHub
     import JSON
-    import RFC_2104
+    import IETF_RFC_2104
 
     extension Census.Refresh {
         /// A push GitHub tells of with an organization webhook: the event is signed with the webhook's secret in

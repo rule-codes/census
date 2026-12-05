@@ -118,7 +118,7 @@
             for (rank, package) in revisions.flatMap(\.packages).map(\.id).sorted(by: { $0.underlying < $1.underlying }).enumerated() {
                 packageRank[package] = rank
             }
-            var targetRank: [Census.Package.ID: [Package::Target.Name: Int]] = [:]
+            var targetRank: [Census.Package.ID: [Package::Package.Target.Name: Int]] = [:]
             for target in revisions.flatMap(\.targets) where targetRank[target.package]?[target.name] == nil {
                 let rank = targetRank[target.package]?.count ?? 0
                 targetRank[target.package, default: [:]][target.name] = rank
@@ -128,7 +128,7 @@
                     .sorted { (packageRank[package($0.element)] ?? .max, $0.offset) < (packageRank[package($1.element)] ?? .max, $1.offset) }
                     .map(\.element)
             }
-            func byTarget<Fact>(_ facts: [Fact], _ place: (Fact) -> (Census.Package.ID, Package::Target.Name)) -> [Fact] {
+            func byTarget<Fact>(_ facts: [Fact], _ place: (Fact) -> (Census.Package.ID, Package::Package.Target.Name)) -> [Fact] {
                 func rank(_ fact: Fact) -> (Int, Int) {
                     let (package, target) = place(fact)
                     return (packageRank[package] ?? .max, targetRank[package]?[target] ?? .max)
@@ -140,7 +140,7 @@
                     }
                     .map(\.element)
             }
-            func byFile<Fact>(_ facts: [Fact], _ place: (Fact) -> (Census.Package.ID, Package::Target.Name, Path::Path)) -> [Fact] {
+            func byFile<Fact>(_ facts: [Fact], _ place: (Fact) -> (Census.Package.ID, Package::Package.Target.Name, Path::Path)) -> [Fact] {
                 facts.enumerated()
                     .sorted {
                         let (left, right) = (place($0.element), place($1.element))

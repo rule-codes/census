@@ -3,7 +3,7 @@
     import Census_API
     import Census_Inventory
     public import JSON
-    public import MCP_Server
+    public import MCP
     import Operation
     import Tagged
 
@@ -15,8 +15,8 @@
 
     extension Census.MCP {
         /// The MCP server over `pages`.
-        public static func server(_ pages: Census.Pages, version: Swift.String) -> MCP_Server::MCP.Server {
-            MCP_Server::MCP.Server(
+        public static func server(_ pages: Census.Pages, version: Swift.String) -> LinuxFoundation.ModelContextProtocol.Server {
+            LinuxFoundation.ModelContextProtocol.Server(
                 name: "census",
                 version: version,
                 instructions: """
@@ -29,7 +29,7 @@
         }
 
         /// One tool per question, each building the call the page builds and answering its JSON copy.
-        static func tools(_ pages: Census.Pages) -> [MCP_Server::MCP.Server.Tool] {
+        static func tools(_ pages: Census.Pages) -> [LinuxFoundation.ModelContextProtocol.Server.Tool] {
             let run: (Swift.String, JSON) = ("run", .object([("type", "integer"), ("description", "The run asked; the latest when not given.")]))
             let repository: (Swift.String, JSON) = (
                 "repository", .object([("type", "string"), ("description", "owner/name of one repository, such as rule-codes/buffer; every repository when not given.")])
@@ -63,14 +63,9 @@
             _ description: Swift.String,
             _ properties: [(Swift.String, JSON)],
             calling: @escaping @Sendable (JSON) throws(Refusal) -> Census.Pages.Call
-        ) -> @Sendable (Census.Pages) -> MCP_Server::MCP.Server.Tool {
+        ) -> @Sendable (Census.Pages) -> LinuxFoundation.ModelContextProtocol.Server.Tool {
             { pages in
-                MCP_Server::MCP.Server.Tool(
-                    name: name,
-                    description: description,
-                    input: .object([("type", "object"), ("properties", .object(properties))]),
-                    isReadOnly: true
-                ) { arguments in
+                LinuxFoundation.ModelContextProtocol.Server.Tool.init(name: name, description: description, input: .object([("type", "object"), ("properties", .object(properties))]), environment: true ? .unmodified : .modified, call: { arguments in
                     let call: Census.Pages.Call
                     do throws(Refusal) {
                         call = try calling(arguments)
@@ -80,13 +75,13 @@
                         }
                     }
                     do {
-                        return MCP_Server::MCP.Tool.Call.Result(value: try await Self.answer(call, from: pages), layout: .pretty)
+                        return LinuxFoundation.ModelContextProtocol.Tool.Call.Result(value: try await Self.answer(call, from: pages), layout: .pretty)
                     } catch Census.Absence.notFound {
                         return failure("not held by the census")
                     } catch {
                         return failure("the census could not be read just now; try again")
                     }
-                }
+                })
             }
         }
 
@@ -103,8 +98,8 @@
             }
         }
 
-        static func failure(_ text: Swift.String) -> MCP_Server::MCP.Tool.Call.Result {
-            MCP_Server::MCP.Tool.Call.Result(value: .object([("error", .string(text))]), isError: true, layout: .pretty)
+        static func failure(_ text: Swift.String) -> LinuxFoundation.ModelContextProtocol.Tool.Call.Result {
+            LinuxFoundation.ModelContextProtocol.Tool.Call.Result(value: .object([("error", .string(text))]), outcome: .failed, layout: .pretty)
         }
 
         /// The run `arguments` name, when they name one.

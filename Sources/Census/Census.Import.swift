@@ -6,7 +6,7 @@ extension Census {
     /// A module a target imports, once per spelling of the import.
     public struct Import: Hashable, Sendable {
         public let package: Census.Package.ID
-        public let target: Package::Target.Name
+        public let target: Package::Package.Target.Name
         public let module: String
         /// The access level the import writes; none when it writes none.
         public let access: Census.Access?
@@ -18,7 +18,7 @@ extension Census {
 
         public init(
             package: Census.Package.ID,
-            target: Package::Target.Name,
+            target: Package::Package.Target.Name,
             module: String,
             access: Census.Access? = nil,
             isExported: Bool = false,
