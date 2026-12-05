@@ -17,7 +17,7 @@
                     heads: ["Run", "Name", "Read at (seconds since 1970)"],
                     rows: runs.reversed().map { run in
                         Row(
-                            cells: [Swift.String(run.id.underlying), run.name, Swift.String(run.at.secondsSinceUnixEpoch)],
+                            cells: [Swift.String(run.id.underlying), run.name, Swift.String(run.at.seconds)],
                             link: (0, Census.Pages.address(worklist: nil, run: run.id))
                         )
                     }

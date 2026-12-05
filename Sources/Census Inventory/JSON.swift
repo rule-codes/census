@@ -61,7 +61,7 @@
             self.init([
                 ("run", .number(run.id.underlying)),
                 ("name", .text(run.name)),
-                ("at", .number(Int(clamping: run.at.secondsSinceUnixEpoch))),
+                ("at", .number(Int(clamping: run.at.seconds))),
             ])
         }
 

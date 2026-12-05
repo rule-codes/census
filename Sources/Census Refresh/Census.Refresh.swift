@@ -64,7 +64,7 @@
 
         /// Runs until cancelled: it starts the reader after each push, and every `interval`, starting now, after it
         /// listed the fleet. Pushes that arrive while the reader is being started start it once more, together.
-        public func run(every interval: Duration, clock: some Clock<Duration> = ContinuousClock()) async {
+        public func run(every interval: Swift.Duration, clock: some Clock<Swift.Duration> = ContinuousClock()) async {
             await withTaskGroup(of: Void.self) { group in
                 group.addTask { [signals] in
                     for await _ in signals { await self.start() }
@@ -104,7 +104,7 @@
             }
             let reading: Census.Run.Reading
             do throws(Census.Inventory.Error) {
-                reading = try Census.Run.Reading(document.tables, name: "\(at.secondsSinceUnixEpoch)", at: at)
+                reading = try Census.Run.Reading(document.tables, name: "\(at.seconds)", at: at)
             } catch {
                 throw .document("\(error)")
             }

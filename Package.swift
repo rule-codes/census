@@ -270,11 +270,11 @@ let package = Package(
                 .target(name: "Census"),
                 .target(name: "Census Store"),
                 .target(name: "Census Rules"),
-                .product(name: "Cardinal Test Support", package: "cardinal"),
+                .product(name: "Cardinal", package: "cardinal"),
                 .product(name: "Tagged Test Support", package: "tagged"),
                 .product(name: "Package Test Support", package: "package"),
-                .product(name: "Text Test Support", package: "text"),
-                .product(name: "Time Test Support", package: "time"),
+                .product(name: "Text", package: "text"),
+                .product(name: "Time", package: "time"),
             ]
         ),
         .testTarget(
