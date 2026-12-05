@@ -407,6 +407,7 @@ let package = Package(
                 .product(name: "HTTP Client", package: "http-client"),
                 .product(name: "JSON", package: "json"),
                 .product(name: "IETF RFC 9110", package: "ietf-rfc-9110"),
+                .product(name: "ISO 9075 Call-Level Interface", package: "iso-9075"),
                 .product(name: "Time", package: "time"),
                 .product(name: "SQLite", package: "sqlite"),
                 .product(name: "Cardinal", package: "cardinal"),

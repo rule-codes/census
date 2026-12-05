@@ -109,6 +109,58 @@
             expect("pruning removes every revision no kept run holds, with its facts", try await store.tally(), Census.Tally(dirty))
             expect("pruning keeps every check", try await store.checks(), checks)
             expect("pruning keeps every lint count", try await store.lint(), lint)
+            violations += try await parts(of: store)
+            return violations
+        }
+
+        /// Every law of a reading sent in parts that `store` breaks: the parts are one run, which holds what the whole
+        /// reading holds and carries the rest of the run before it; parts sent again store nothing and add no run; a
+        /// run made from one repository carries every other, but one the fleet no longer holds; and pruning after it
+        /// keeps what the kept run holds.
+        static func parts<Database: ISO.`9075`.Database>(
+            of store: Census.Store<Database>
+        ) async throws(ISO.`9075`.Error) -> [Violation] {
+            var violations: [Violation] = []
+            func expect<Value: Equatable>(_ law: String, _ actual: Value, _ expected: Value) {
+                if actual != expected { violations.append(.init(law: law, expected: "\(expected)", actual: "\(actual)")) }
+            }
+            func names(_ repositories: [Census.Repository.ID]) -> Set<String> { Set(repositories.map { $0.underlying.lowercased() }) }
+            let before = try await store.runs()
+            let earlier = names(try await store.repositories())
+            let unsound = Census.Run.Reading.unsound
+            let read = names(unsound.revisions.map(\.revision.repository.id))
+            let parts = stride(from: 0, to: unsound.revisions.count, by: 2).map {
+                Census.Run.Reading(name: unsound.name, at: unsound.at, revisions: Array(unsound.revisions[$0..<min($0 + 2, unsound.revisions.count)]))
+            }
+            var stored = 0
+            for part in parts { stored += Int(clamping: try await store.ingest(part, joining: true).stored) }
+            let runs = try await store.runs()
+            expect("the parts of one reading are one run", runs.count, before.count + 1)
+            expect("the parts store each revision of the reading once", stored, unsound.revisions.count)
+            let held = names(try await store.repositories())
+            expect("the run of the parts holds the reading and carries the rest", held, read.union(earlier))
+            let tally = try await store.tally()
+            stored = 0
+            for part in parts { stored += Int(clamping: try await store.ingest(part, joining: true).stored) }
+            expect("parts sent again store nothing", stored, 0)
+            expect("parts sent again add no run", try await store.runs(), runs)
+            expect("parts sent again write no fact", try await store.tally(), tally)
+            expect("parts sent again leave the run as it was", names(try await store.repositories()), held)
+
+            guard let first = unsound.revisions.first else { return violations }
+            let one = Census.Run.Reading(name: "one", at: unsound.at, revisions: [first])
+            let carried = try await store.ingest(one, joining: true)
+            expect("a reading of another name is a run of its own", try await store.runs().count, runs.count + 1)
+            expect("a run of one repository stores nothing known", carried.stored, 0)
+            expect("a run of one repository carries every other", names(try await store.repositories(in: carried.run)), held)
+            let gone = held.subtracting([first.revision.repository.id.underlying.lowercased()]).sorted().first ?? ""
+            let fleet = Set(held.subtracting([gone]).map { Census.Repository.ID($0) })
+            let within = try await store.ingest(one, carrying: nil, within: fleet)
+            expect("a run carries no repository the fleet no longer holds", names(try await store.repositories(in: within.run)), held.subtracting([gone]))
+            expect("a run counts what it carries as known", within.known, Cardinal(UInt(held.count - 1)))
+            try await store.prune(keeping: 1, holding: 0)
+            expect("pruning keeps only the latest run", try await store.runs().map(\.id), [within.run])
+            expect("pruning keeps what the latest run holds", names(try await store.repositories()), held.subtracting([gone]))
             return violations
         }
 

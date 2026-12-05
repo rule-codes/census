@@ -7,6 +7,7 @@
     import Git
     import GitHub
     import HTTP_Client
+    import ISO_9075_Call_Level_Interface
     import JSON
     import IETF_RFC_9110
     import SQLite
@@ -67,6 +68,8 @@
             }
             let held = try await refresh.held()
             #expect(Census.Refresh.Held.moved(among: pushed, beyond: held) == [])
+            // The parts name their reading, so they are one run.
+            #expect(try await Census.Store(database).runs().map(\.name) == [reading.name])
             #expect(Census.Refresh.Held(parsing: Array(JSON(held).serialize().utf8)) == held)
             #expect(Set(try await Census.Store(database).repositories()) == Set(pushed.keys))
             // A document holds only what a store keeps, so the parts store what the whole reading stores.
@@ -74,6 +77,70 @@
             try await Census.Store(whole).install()
             _ = try await Census.Store(whole).ingest(reading)
             #expect(try await Census.Store(database).tally() == Census.Store(whole).tally())
+        }
+
+        /// A reader that names no reading sends each document as a reading of its own.
+        @Test func `documents that name no reading are a run each, each carrying the others`() async throws {
+            let database = try SQLite.Database()
+            try await Census.Store(database).install()
+            let refresh = Self.refresh(over: database)
+            let reading = Self.fleet
+            let parts = Census.Run.Reading.parts(of: reading, holding: 2)
+            for part in parts {
+                let document = Census.Inventory.Document(reader: Census.Revision.Facts.version, tables: .init(part))
+                _ = try await refresh.received(Census.Inventory.Document.bytes(of: document))
+            }
+            #expect(try await Census.Store(database).runs().count == parts.count)
+            #expect(Set(try await Census.Store(database).repositories()) == Set(Self.pushed(reading).keys))
+        }
+
+        /// The documents of a reading sent again, as a reader that retries sends them, change nothing.
+        @Test func `a document sent twice is stored once`() async throws {
+            let database = try SQLite.Database()
+            try await Census.Store(database).install()
+            let refresh = Self.refresh(over: database)
+            let reading = Self.fleet
+            let parts = Census.Run.Reading.parts(of: reading, holding: 2)
+            for part in parts + parts {
+                _ = try await refresh.received(Census.Inventory.Document.bytes(of: .init(part)))
+            }
+            let whole = try SQLite.Database()
+            try await Census.Store(whole).install()
+            _ = try await Census.Store(whole).ingest(reading)
+            #expect(try await Census.Store(database).runs().count == 1)
+            #expect(try await Census.Store(database).tally() == Census.Store(whole).tally())
+            #expect(Set(try await Census.Store(database).repositories()) == Set(Self.pushed(reading).keys))
+        }
+
+        /// The work of a document ends with its deadline: what it wrote is rolled back, and the failure says so.
+        @Test func `a document not stored within the deadline stores nothing`() async throws {
+            let database = try SQLite.Database()
+            try await Census.Store(database).install()
+            let refresh = Census.Refresh(
+                database: database,
+                source: Self.source(),
+                deadline: .zero,
+                now: { .init(secondsSinceUnixEpoch: 1_800_000_000) },
+                say: { _ in }
+            )
+            await #expect(throws: Census.Refresh.Failure.self) {
+                try await refresh.received(Census.Inventory.Document.bytes(of: .init(Self.fleet)))
+            }
+            #expect(try await Census.Store(database).runs().isEmpty)
+            #expect(try await Census.Store(database).tally() == Census.Tally())
+        }
+
+        /// A write whose task is cancelled ends at its next statement and is rolled back.
+        @Test func `a cancelled store is rolled back`() async throws {
+            let database = try SQLite.Database()
+            try await Census.Store(database).install()
+            let task = Task {
+                while !Task.isCancelled { await Task.yield() }
+                return try await Census.Refresh.store(Self.fleet, joining: true, within: nil, keeping: 100, holding: 2_000, on: database)
+            }
+            task.cancel()
+            await #expect(throws: ISO.`9075`.Error.self) { try await task.value }
+            #expect(try await Census.Store(database).runs().isEmpty)
         }
 
         @Test func `a repository pushed since is the only one that moved`() async throws {

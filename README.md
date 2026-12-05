@@ -49,7 +49,8 @@ Read a fleet and store it as one run, from exactly one of three places:
 Or read for a census elsewhere, without a database: `census read --cache <directory> --pushed pushed.json --held
 held.json --out <directory>` reads the repositories whose pushed head (`{"owner/name": "<commit>"}`) the census does
 not hold (what it answers: `{"reader": 3, "heads": {…}}`) and writes them as `reading-0001.json` and so on, at most
-`--documents` repositories each (10), for that census to store.
+`--documents` repositories each (10), for that census to store. Each document names its reading (`"reading"`), so
+the census stores the documents of one reading as one run.
 
 - `--cache` reads what is pushed. With `--control`, the fleet is that organization's repositories and what it
   governs: when it has a `.github` repository, that is fetched first and its metadata's `governs:` list is read, and
@@ -138,8 +139,13 @@ its present state began. A record that names a hidden repository is refused whol
 `Census Refresh` keeps a server's census fresh, and reads no repository itself: reading needs git, a Swift
 toolchain and far more processor than serving does, so a reader on another machine does it. The server answers what
 it holds (`Census.Refresh.held()`: its reader's version and the head of each repository in its latest run), and
-stores each document a reader sends (`received(_:)`) as a run that carries every other repository of the latest run
-over (`Census.Store.ingest(_:carrying:)`), so nothing is read twice. After a push its organization webhook names
+stores the documents a reader sends (`received(_:)`) as a run that carries every other repository of the latest run
+over (`Census.Store.ingest(_:carrying:)`), so nothing is read twice. The documents of one reading are one run: a
+document that names the reading of the latest run joins it (`Census.Store.ingest(_:joining:)`), and a document sent
+again changes nothing. The server stores one document at a time. A document not stored within 25 seconds
+(`deadline:`) of its arrival is answered with a failure, and its store is cancelled: it ends after the statement that
+runs, rolled back, before the next document is stored. So a reader that sends it again does not add to a slow store.
+The database copies the carried members and counts what each run holds; only a few rows a document come back. After a push its organization webhook names
 (`Census.Refresh.Hook`, signed with HMAC-SHA-256), and on a timer after it listed the organization's public
 repositories, it only starts the reader: a workflow of the organization's `.github` repository. The reader is
 `census read`: it compares the fleet's pushed heads with what the server holds, reads what differs, and writes

@@ -56,17 +56,45 @@
             _ reading: Census.Run.Reading,
             on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
         ) throws(ISO.`9075`.Error) -> Census.Run.Ingestion {
-            let lastRun = try Census.Run.Record.select { $0.id.max() }.fetch.one(connection).flatMap { $0 }
-            let run = Census.Run(id: .init((lastRun ?? 0) + 1), name: reading.name, at: reading.at)
+            try ingest(reading, into: nil, on: connection)
+        }
+
+        /// Stores `reading` as a new run, or, when `existing` is given, adds it to that run: a revision it reads takes
+        /// the place of the one the run held of its repository. Only the clean revisions of the repositories read are
+        /// looked up, so the work grows with the reading and not with the store.
+        static func ingest(
+            _ reading: Census.Run.Reading,
+            into existing: Census.Run.ID?,
+            on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
+        ) throws(ISO.`9075`.Error) -> Census.Run.Ingestion {
+            try proceed()
+            let run: Census.Run
+            if let existing {
+                run = Census.Run(id: existing, name: reading.name, at: reading.at)
+            } else {
+                let lastRun = try Census.Run.Record.select { $0.id.max() }.fetch.one(connection).flatMap { $0 }
+                run = Census.Run(id: .init((lastRun ?? 0) + 1), name: reading.name, at: reading.at)
+            }
             let lastRevision = try Census.Revision.Record.select { $0.id.max() }.fetch.one(connection).flatMap { $0 }
             var next = (lastRevision ?? 0) + 1
-            let clean = try Census.Revision.Record
-                .where { !$0.dirty }
-                .select { ($0.repository, $0.head, $0.reader, $0.id) }
-                .fetch.all(connection)
+            let names = Swift.Array(Swift.Set(reading.revisions.filter { !$0.revision.dirty }.map { $0.revision.repository.id.underlying }))
             var known: [Key: Int] = [:]
-            for (repository, head, reader, id) in clean {
-                known[Key(repository: repository, head: head, reader: reader)] = id
+            var start = names.startIndex
+            while start < names.endIndex {
+                let end = min(start + batch, names.endIndex)
+                let listed = names[start..<end].map { name -> ISO.`9075`.Fragment in "\(bind: name)" }.joined(separator: ", ")
+                let clean = try #sql(
+                    """
+                    SELECT "id", "repository", "head", "reader" FROM \(Census.Revision.Record.self)
+                    WHERE NOT "dirty" AND "repository" IN (\(listed))
+                    """,
+                    as: Clean.self
+                )
+                .fetch.all(connection)
+                for row in clean {
+                    known[Key(repository: row.repository, head: row.head, reader: row.reader)] = row.id
+                }
+                start = end
             }
 
             var joined: [Census.Run.Member] = []
@@ -119,7 +147,12 @@
                 failures += facts.failures.map { .init($0, revision: revision, repository: facts.revision.repository.id) }
             }
 
-            try Census.Run.Record.insert { Census.Run.Record(run) }.execute(connection)
+            try proceed()
+            if existing == nil {
+                try Census.Run.Record.insert { Census.Run.Record(run) }.execute(connection)
+            } else {
+                try leave(run.id, repositories: reading.revisions.map { $0.revision.repository.id.underlying }, on: connection)
+            }
             try insert(revisions, on: connection)
             try insert(joined, on: connection)
             try insert(packages, on: connection)
@@ -142,10 +175,67 @@
         ) throws(ISO.`9075`.Error) where Row.QueryOutput == Row {
             var start = rows.startIndex
             while start < rows.endIndex {
+                try proceed()
                 let end = min(start + batch, rows.endIndex)
                 try Row.insert { Array(rows[start..<end]) }.execute(connection)
                 start = end
             }
+        }
+
+        /// Throws when the task that stores was cancelled: the work of a request ends with the request, and what it
+        /// wrote is rolled back. It is asked before each statement of a write, so a cancelled write ends after the
+        /// statement that runs.
+        public static func proceed() throws(ISO.`9075`.Error) {
+            if Task.isCancelled { throw .transaction("cancelled: the write was given up and is rolled back") }
+        }
+
+        /// Removes from `run` the revisions it holds of `repositories`, compared as GitHub compares names.
+        static func leave(
+            _ run: Census.Run.ID,
+            repositories: [Swift.String],
+            on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
+        ) throws(ISO.`9075`.Error) {
+            let names = Swift.Array(Swift.Set(repositories.map { $0.lowercased() }))
+            var start = names.startIndex
+            while start < names.endIndex {
+                try proceed()
+                let end = min(start + batch, names.endIndex)
+                let listed = names[start..<end].map { name -> ISO.`9075`.Fragment in "\(bind: name)" }.joined(separator: ", ")
+                try #sql(
+                    """
+                    DELETE FROM \(Census.Run.Member.self)
+                    WHERE "run" = \(bind: run.underlying) AND "revision" IN (
+                        SELECT "id" FROM \(Census.Revision.Record.self) WHERE LOWER("repository") IN (\(listed))
+                    )
+                    """,
+                    as: Void.self
+                )
+                .execute(connection)
+                start = end
+            }
+        }
+
+        /// A clean revision of a repository read, as ``ingest(_:into:on:)`` looks it up.
+        @Selection
+        struct Clean {
+            let id: Int
+            let repository: Swift.String
+            let head: Swift.String
+            let reader: Int
+        }
+
+        /// How many revisions have `run` as the latest run that holds them.
+        @Selection
+        struct Latest {
+            let run: Int
+            let revisions: Int
+        }
+
+        /// A revision of a run, with its repository.
+        @Selection
+        struct Owned {
+            let revision: Int
+            let repository: Swift.String
         }
 
         public static func runs(on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable) throws(ISO.`9075`.Error) -> [Census.Run] {
@@ -179,73 +269,99 @@
             }
         }
 
-        /// Removes on `connection` what ``prune(keeping:holding:)`` removes. Each table is cleared in its own statement,
-        /// because SQLite cascades a delete only where foreign keys were switched on.
+        /// Removes on `connection` what ``prune(keeping:holding:)`` removes. The database counts what each run holds:
+        /// the revisions the kept runs hold together are those whose latest run is kept, so a count per latest run is
+        /// all that is read, one row a run. The revisions no run holds are found once, and each table of facts is
+        /// cleared of them by its index on the revision, in its own statement, because SQLite cascades a delete only
+        /// where foreign keys were switched on.
         public static func prune(
             keeping count: Cardinal,
             holding revisions: Cardinal,
             on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
         ) throws(ISO.`9075`.Error) {
-            var held: [Int: Set<Int>] = [:]
-            for (run, revision) in try Census.Run.Member.select({ ($0.run, $0.revision) }).fetch.all(connection) {
-                held[run, default: []].insert(revision)
-            }
+            try proceed()
+            let latest = try #sql(
+                """
+                SELECT "latest" AS "run", COUNT(*) AS "revisions"
+                FROM (SELECT MAX("run") AS "latest" FROM \(Census.Run.Member.self) GROUP BY "revision") AS "held"
+                GROUP BY "latest"
+                """,
+                as: Latest.self
+            )
+            .fetch.all(connection)
+            var held: [Int: Int] = [:]
+            for row in latest { held[row.run] = row.revisions }
             let runs = try Census.Run.Record.select { $0.id }.fetch.all(connection).sorted(by: >)
             var kept = 0
-            var holding: Set<Int> = []
+            var holding = 0
             for run in runs {
-                let joined = holding.union(held[run] ?? [])
-                if kept > 0, kept >= Int(clamping: count) || joined.count > Int(clamping: revisions) { break }
+                let joined = holding + (held[run] ?? 0)
+                if kept > 0, kept >= Int(clamping: count) || joined > Int(clamping: revisions) { break }
                 holding = joined
                 kept += 1
             }
-            guard kept < runs.count else { return }
-            let oldest = runs[kept - 1]
-            try #sql(
+            if kept < runs.count {
+                let oldest = runs[kept - 1]
+                try proceed()
+                try #sql(
+                    """
+                    DELETE FROM \(Census.Run.Member.self) WHERE "run" < \(bind: oldest)
+                    """,
+                    as: Void.self
+                )
+                .execute(connection)
+                try proceed()
+                try #sql(
+                    """
+                    DELETE FROM \(Census.Run.Record.self) WHERE "id" < \(bind: oldest)
+                    """,
+                    as: Void.self
+                )
+                .execute(connection)
+            }
+            try proceed()
+            let orphans = try #sql(
                 """
-                DELETE FROM \(Census.Run.Member.self) WHERE "run" < \(bind: oldest)
-                """,
-                as: Void.self
-            )
-            .execute(connection)
-            try #sql(
-                """
-                DELETE FROM \(Census.Run.Record.self) WHERE "id" < \(bind: oldest)
-                """,
-                as: Void.self
-            )
-            .execute(connection)
-            try orphaned(Census.Package.Record.self).execute(connection)
-            try orphaned(Census.Dependency.Record.self).execute(connection)
-            try orphaned(Census.Trait.Record.self).execute(connection)
-            try orphaned(Census.Product.Record.self).execute(connection)
-            try orphaned(Census.Target.Record.self).execute(connection)
-            try orphaned(Census.Requirement.Record.self).execute(connection)
-            try orphaned(Census.Declaration.Record.self).execute(connection)
-            try orphaned(Census.Import.Record.self).execute(connection)
-            try orphaned(Census.Failure.Record.self).execute(connection)
-            try orphaned(Census.Revision.Governed.self).execute(connection)
-            try #sql(
-                """
-                DELETE FROM \(Census.Revision.Record.self)
+                SELECT "id" FROM \(Census.Revision.Record.self)
                 WHERE NOT EXISTS (
                     SELECT 1 FROM \(Census.Run.Member.self) WHERE \(Census.Run.Member.self)."revision" = \(Census.Revision.Record.self)."id"
                 )
                 """,
-                as: Void.self
+                as: Int.self
             )
-            .execute(connection)
+            .fetch.all(connection)
+            var start = orphans.startIndex
+            while start < orphans.endIndex {
+                let end = min(start + batch, orphans.endIndex)
+                let listed = orphans[start..<end].map { id -> ISO.`9075`.Fragment in "\(bind: id)" }.joined(separator: ", ")
+                try orphaned(Census.Package.Record.self, listed).execute(connection)
+                try orphaned(Census.Dependency.Record.self, listed).execute(connection)
+                try orphaned(Census.Trait.Record.self, listed).execute(connection)
+                try orphaned(Census.Product.Record.self, listed).execute(connection)
+                try orphaned(Census.Target.Record.self, listed).execute(connection)
+                try orphaned(Census.Requirement.Record.self, listed).execute(connection)
+                try orphaned(Census.Declaration.Record.self, listed).execute(connection)
+                try orphaned(Census.Import.Record.self, listed).execute(connection)
+                try orphaned(Census.Failure.Record.self, listed).execute(connection)
+                try orphaned(Census.Revision.Governed.self, listed).execute(connection)
+                try proceed()
+                try #sql(
+                    """
+                    DELETE FROM \(Census.Revision.Record.self) WHERE "id" IN (\(listed))
+                    """,
+                    as: Void.self
+                )
+                .execute(connection)
+                start = end
+            }
         }
 
-        /// The statement that removes the rows of `table` whose revision no run holds. It is an anti-join: PostgreSQL
-        /// runs `NOT IN` over a subquery row by row once the subquery outgrows its working memory.
-        static func orphaned<Row: SQL::SQL.Table>(_ table: Row.Type) -> SQL.Expression<Void> {
-            #sql(
+        /// The statement that removes the rows of `table` of the revisions `listed`, which no run holds.
+        static func orphaned<Row: SQL::SQL.Table>(_ table: Row.Type, _ listed: ISO.`9075`.Fragment) throws(ISO.`9075`.Error) -> SQL.Expression<Void> {
+            try proceed()
+            return #sql(
                 """
-                DELETE FROM \(table)
-                WHERE NOT EXISTS (
-                    SELECT 1 FROM \(Census.Run.Member.self) WHERE \(Census.Run.Member.self)."revision" = \(table)."revision"
-                )
+                DELETE FROM \(table) WHERE "revision" IN (\(listed))
                 """,
                 as: Void.self
             )
@@ -264,27 +380,90 @@
             within fleet: Swift.Set<Census.Repository.ID>? = nil
         ) async throws(ISO.`9075`.Error) -> Census.Run.Ingestion {
             try await database.write { connection throws(ISO.`9075`.Error) in
-                let latest = try Census.Run.Record.select { $0.id.max() }.fetch.one(connection).flatMap { $0 }
-                let carried = run?.underlying ?? latest
-                let ingestion = try Self.ingest(reading, on: connection)
-                guard let carried else { return ingestion }
-                let read = Swift.Set(reading.revisions.map { $0.revision.repository.id.underlying.lowercased() })
-                let kept = fleet.map { Swift.Set($0.map { $0.underlying.lowercased() }) }
-                let repositories = Swift.Dictionary(
-                    try Census.Revision.Record.select { ($0.id, $0.repository) }.fetch.all(connection),
-                    uniquingKeysWith: { first, _ in first }
-                )
-                let members = try Census.Run.Member.where { $0.run.eq(carried) }.fetch.all(connection)
-                let joining =
-                    members
-                    .filter { member in
-                        let repository = (repositories[member.revision] ?? "").lowercased()
-                        return !read.contains(repository) && kept.map { $0.contains(repository) } ?? true
-                    }
-                    .map { Census.Run.Member(run: ingestion.run, carrying: $0) }
-                try Self.insert(joining, on: connection)
-                return .init(run: ingestion.run, stored: ingestion.stored, known: ingestion.known + Cardinal(Swift.UInt(joining.count)))
+                try Self.ingest(reading, carrying: run, within: fleet, on: connection)
             }
+        }
+
+        /// Stores on `connection` what ``ingest(_:carrying:within:)`` stores. The database copies the carried members:
+        /// only the repositories of the new run are read back, one row a repository, to leave out those the fleet no
+        /// longer holds.
+        public static func ingest(
+            _ reading: Census.Run.Reading,
+            carrying run: Census.Run.ID?,
+            within fleet: Swift.Set<Census.Repository.ID>? = nil,
+            on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
+        ) throws(ISO.`9075`.Error) -> Census.Run.Ingestion {
+            let latest = try Census.Run.Record.select { $0.id.max() }.fetch.one(connection).flatMap { $0 }
+            let carried = run?.underlying ?? latest
+            let ingestion = try Self.ingest(reading, on: connection)
+            guard let carried else { return ingestion }
+            try proceed()
+            try #sql(
+                """
+                INSERT INTO \(Census.Run.Member.self) ("run", "revision", "origin", "organization")
+                SELECT \(bind: ingestion.run.underlying), m."revision", m."origin", m."organization"
+                FROM \(Census.Run.Member.self) m
+                JOIN \(Census.Revision.Record.self) r ON r."id" = m."revision"
+                WHERE m."run" = \(bind: carried) AND NOT EXISTS (
+                    SELECT 1 FROM \(Census.Run.Member.self) n
+                    JOIN \(Census.Revision.Record.self) s ON s."id" = n."revision"
+                    WHERE n."run" = \(bind: ingestion.run.underlying) AND LOWER(s."repository") = LOWER(r."repository")
+                )
+                """,
+                as: Void.self
+            )
+            .execute(connection)
+            if let fleet {
+                let kept = Swift.Set(fleet.map { $0.underlying.lowercased() })
+                let read = Swift.Set(reading.revisions.map { $0.revision.repository.id.underlying.lowercased() })
+                try proceed()
+                let members = try #sql(
+                    """
+                    SELECT m."revision" AS "revision", r."repository" AS "repository"
+                    FROM \(Census.Run.Member.self) m JOIN \(Census.Revision.Record.self) r ON r."id" = m."revision"
+                    WHERE m."run" = \(bind: ingestion.run.underlying)
+                    """,
+                    as: Owned.self
+                )
+                .fetch.all(connection)
+                let leaving = members.filter {
+                    let repository = $0.repository.lowercased()
+                    return !read.contains(repository) && !kept.contains(repository)
+                }
+                try leave(ingestion.run, repositories: leaving.map(\.repository), on: connection)
+            }
+            let held = try Census.Run.Member.where { $0.run.eq(ingestion.run.underlying) }.fetch.count(connection)
+            let known = Swift.max(0, Swift.Int(clamping: held) - Swift.Int(clamping: ingestion.stored))
+            return .init(run: ingestion.run, stored: ingestion.stored, known: Cardinal(Swift.UInt(known)))
+        }
+
+        /// Adds `reading` to the latest run when that run is named `reading.name` and none is stored after it: one
+        /// reading sent in parts is one run. Otherwise it is stored as a new run that carries the latest, as
+        /// ``ingest(_:carrying:within:)`` stores it.
+        public func ingest(
+            _ reading: Census.Run.Reading,
+            joining: Swift.Bool,
+            within fleet: Swift.Set<Census.Repository.ID>? = nil
+        ) async throws(ISO.`9075`.Error) -> Census.Run.Ingestion {
+            try await database.write { connection throws(ISO.`9075`.Error) in
+                try Self.ingest(reading, joining: joining, within: fleet, on: connection)
+            }
+        }
+
+        /// Stores on `connection` what ``ingest(_:joining:within:)`` stores.
+        public static func ingest(
+            _ reading: Census.Run.Reading,
+            joining: Swift.Bool,
+            within fleet: Swift.Set<Census.Repository.ID>? = nil,
+            on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
+        ) throws(ISO.`9075`.Error) -> Census.Run.Ingestion {
+            if joining, let last = try Census.Run.Record.select({ $0.id.max() }).fetch.one(connection).flatMap({ $0 }),
+                let latest = try Census.Run.Record.where({ $0.id.eq(last) }).fetch.one(connection),
+                latest.name == reading.name
+            {
+                return try Self.ingest(reading, into: .init(latest.id), on: connection)
+            }
+            return try Self.ingest(reading, carrying: nil, within: fleet, on: connection)
         }
     }
 

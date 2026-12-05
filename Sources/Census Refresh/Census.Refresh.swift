@@ -11,6 +11,7 @@
     public import ISO_9075_Call_Level_Interface
     import IETF_RFC_3986
     import IETF_RFC_9110
+    import Synchronization
     import Tagged
     public import Time
 
@@ -22,24 +23,31 @@
         /// holds nothing yet are all mended by the next start. Only repositories of the control organization are taken,
         /// and never one that `hidden` names. After each run it stores, it keeps the latest runs, at most `kept` of them
         /// and no more than together hold `revisions` revisions, and removes the rest with every revision no kept run
-        /// holds (``Census/Store/prune(keeping:holding:)``).
+        /// holds (``Census/Store/prune(keeping:holding:)``). The documents of one reading are one run. One document is
+        /// stored at a time, and a document not stored within `deadline` of its arrival is given up and rolled back,
+        /// so that a reader that sends it again does not add to a store that is slow.
         public actor Refresh {
             let database: any ISO.`9075`.Database
             let source: Source
             let kept: Cardinal
             let revisions: Cardinal
+            let deadline: Swift.Duration
             let now: @Sendable () -> Time.Instant
             let say: @Sendable (Swift.String) -> Void
             /// The fleet as last listed; empty until the first listing.
             var fleet: Swift.Set<Census.Repository.ID> = []
             nonisolated let signals: AsyncStream<Void>
             let signal: AsyncStream<Void>.Continuation
+            /// Whether a document is being stored, and the documents that wait for it, in the order they came.
+            var storing = false
+            var waiting: [CheckedContinuation<Void, Never>] = []
 
             public init<Database: ISO.`9075`.Database>(
                 database: Database,
                 source: Source,
                 keeping kept: Cardinal = 100,
                 holding revisions: Cardinal = 2_000,
+                deadline: Swift.Duration = .seconds(25),
                 now: @escaping @Sendable () -> Time.Instant,
                 say: @escaping @Sendable (Swift.String) -> Void
             ) {
@@ -47,6 +55,7 @@
                 self.source = source
                 self.kept = kept
                 self.revisions = revisions
+                self.deadline = deadline
                 self.now = now
                 self.say = say
                 (signals, signal) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
@@ -94,9 +103,14 @@
         }
 
         /// Stores the document in `bytes` as a run that carries every other repository of the latest run the fleet still
-        /// holds. A document of another reader's version, one that names a repository outside the control organization
-        /// or a hidden one, and one read with uncommitted changes are refused whole, and nothing is stored.
+        /// holds. A document that names its reading joins the latest run when that run is of the same reading, so one
+        /// reading is one run. A document of another reader's version, one that names a repository outside the control
+        /// organization or a hidden one, and one read with uncommitted changes are refused whole, and nothing is stored.
+        /// Documents are stored one at a time. When the document is not stored within the refresh's deadline, counted
+        /// from now and the wait for an earlier document included, the store is given up after the statement that
+        /// runs, nothing is stored, and the failure says so.
         public func received(_ bytes: [Swift.UInt8]) async throws(Census.Refresh.Failure) -> Census.Run.Ingestion {
+            let started = ContinuousClock.now
             let at = now()
             let document: Census.Inventory.Document
             do throws(Census.Inventory.Error) {
@@ -109,7 +123,7 @@
             }
             let reading: Census.Run.Reading
             do throws(Census.Inventory.Error) {
-                reading = try Census.Run.Reading(document.tables, name: "\(at.seconds)", at: at)
+                reading = try Census.Run.Reading(document.tables, name: document.reading ?? "\(at.seconds)", at: at)
             } catch {
                 throw .document("\(error)")
             }
@@ -121,14 +135,87 @@
                 }
                 guard !facts.revision.dirty else { throw .refused("\(repository) was read with uncommitted changes") }
             }
-            let ingestion: Census.Run.Ingestion
-            do throws(ISO.`9075`.Error) {
-                ingestion = try await Self.store(reading, carrying: true, within: fleet.isEmpty ? nil : fleet, keeping: kept, holding: revisions, on: database)
-            } catch {
-                throw .database("\(error)")
+            let joining = document.reading != nil
+            let (fleet, kept, revisions, database) = (fleet.isEmpty ? nil : fleet, kept, revisions, database)
+            // The store runs in a task of its own, which waits for the documents before it and lets the next one go
+            // when it ends. The answer does not wait for it past the deadline: the store is then cancelled, and ends
+            // after the statement that runs, rolled back, before the next document is stored.
+            guard ContinuousClock.now < started + deadline else {
+                throw .database("the document was not stored within \(deadline): its store was cancelled and is rolled back")
             }
-            say("census: run \(ingestion.run.underlying) holds \(reading.revisions.map(\.revision.repository.id.underlying).joined(separator: ", "))")
+            let work = Task.detached { () async -> Swift.Result<Census.Run.Ingestion, ISO.`9075`.Error> in
+                await self.enter()
+                let result: Swift.Result<Census.Run.Ingestion, ISO.`9075`.Error>
+                do throws(ISO.`9075`.Error) {
+                    if Task.isCancelled { throw .transaction("cancelled before it began") }
+                    result = .success(try await Self.store(reading, joining: joining, within: fleet, keeping: kept, holding: revisions, on: database))
+                } catch {
+                    result = .failure(error)
+                }
+                await self.leave()
+                return result
+            }
+            let ingestion: Census.Run.Ingestion
+            switch await Self.within(started + deadline, work) {
+            case .none:
+                say("census: a document of \(reading.revisions.count) repositories was given up after \(deadline)")
+                throw .database("the document was not stored within \(deadline): its store was cancelled and is rolled back")
+            case .some(.failure(let error)):
+                throw .database("\(error)")
+            case .some(.success(let stored)):
+                ingestion = stored
+            }
+            let took = ContinuousClock.now - started
+            say("census: run \(ingestion.run.underlying) holds \(reading.revisions.map(\.revision.repository.id.underlying).joined(separator: ", ")) in \(took)")
             return ingestion
+        }
+
+        /// Waits until no other document is being stored, then marks one as being stored.
+        func enter() async {
+            guard storing else {
+                storing = true
+                return
+            }
+            await withCheckedContinuation { waiting.append($0) }
+        }
+
+        /// Lets the next document that waits be stored.
+        func leave() {
+            if waiting.isEmpty {
+                storing = false
+            } else {
+                waiting.removeFirst().resume()
+            }
+        }
+
+        /// What `work` gives, or nil when it did not give it before `deadline`: it is then cancelled, and runs on only
+        /// until it sees that. A store that commits at the deadline itself can be answered as given up; the reader
+        /// sends the document again, and a document sent again changes nothing.
+        static func within<Value: Swift.Sendable>(
+            _ deadline: ContinuousClock.Instant,
+            _ work: Task<Swift.Result<Value, ISO.`9075`.Error>, Never>
+        ) async -> Swift.Result<Value, ISO.`9075`.Error>? {
+            let claimed = Mutex(false)
+            let claim: @Sendable () -> Swift.Bool = {
+                claimed.withLock { taken in
+                    defer { taken = true }
+                    return !taken
+                }
+            }
+            return await withCheckedContinuation { (answer: CheckedContinuation<Swift.Result<Value, ISO.`9075`.Error>?, Never>) in
+                let timer = Task.detached {
+                    do { try await Task.sleep(until: deadline, clock: .continuous) } catch { return }
+                    work.cancel()
+                    if claim() { answer.resume(returning: nil) }
+                }
+                Task.detached {
+                    let result = await work.value
+                    timer.cancel()
+                    if claim() {
+                        answer.resume(returning: result)
+                    }
+                }
+            }
         }
     }
 
@@ -209,6 +296,23 @@
                 carrying ? try await store.ingest(reading, carrying: nil, within: fleet) : try await store.ingest(reading)
             try await store.prune(keeping: kept, holding: revisions)
             return ingestion
+        }
+
+        /// Stores `reading` as ``received(_:)`` does, joining the latest run when `joining` and it is of the same
+        /// reading, and prunes. Both are one write: a store given up leaves the database as it was.
+        static func store<Database: ISO.`9075`.Database>(
+            _ reading: Census.Run.Reading,
+            joining: Swift.Bool,
+            within fleet: Swift.Set<Census.Repository.ID>?,
+            keeping kept: Cardinal,
+            holding revisions: Cardinal,
+            on database: Database
+        ) async throws(ISO.`9075`.Error) -> Census.Run.Ingestion {
+            try await database.write { connection throws(ISO.`9075`.Error) in
+                let ingestion = try Census.Store<Database>.ingest(reading, joining: joining, within: fleet, on: connection)
+                try Census.Store<Database>.prune(keeping: kept, holding: revisions, on: connection)
+                return ingestion
+            }
         }
 
         /// The public repositories of the control organization that are neither archived nor disabled.
