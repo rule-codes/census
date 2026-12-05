@@ -227,18 +227,24 @@
             try #sql(
                 """
                 DELETE FROM \(Census.Revision.Record.self)
-                WHERE "id" NOT IN (SELECT "revision" FROM \(Census.Run.Member.self))
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM \(Census.Run.Member.self) WHERE \(Census.Run.Member.self)."revision" = \(Census.Revision.Record.self)."id"
+                )
                 """,
                 as: Void.self
             )
             .execute(connection)
         }
 
-        /// The statement that removes the rows of `table` whose revision no run holds.
+        /// The statement that removes the rows of `table` whose revision no run holds. It is an anti-join: PostgreSQL
+        /// runs `NOT IN` over a subquery row by row once the subquery outgrows its working memory.
         static func orphaned<Row: SQL::SQL.Table>(_ table: Row.Type) -> SQL.Expression<Void> {
             #sql(
                 """
-                DELETE FROM \(table) WHERE "revision" NOT IN (SELECT "revision" FROM \(Census.Run.Member.self))
+                DELETE FROM \(table)
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM \(Census.Run.Member.self) WHERE \(Census.Run.Member.self)."revision" = \(table)."revision"
+                )
                 """,
                 as: Void.self
             )
