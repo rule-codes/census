@@ -15,8 +15,8 @@
 
     extension Census.MCP {
         /// The MCP server over `pages`.
-        public static func server(_ pages: Census.Pages, version: Swift.String) -> LinuxFoundation.ModelContextProtocol.Server {
-            LinuxFoundation.ModelContextProtocol.Server(
+        public static func server(_ pages: Census.Pages, version: Swift.String) -> MCP.Server {
+            MCP.Server(
                 name: "census",
                 version: version,
                 instructions: """
@@ -38,7 +38,7 @@
         }
 
         /// One tool per question, each building the call the page builds and answering its JSON copy.
-        static func tools(_ pages: Census.Pages) -> [LinuxFoundation.ModelContextProtocol.Server.Tool] {
+        static func tools(_ pages: Census.Pages) -> [MCP.Server.Tool] {
             let run: (Swift.String, JSON) = ("run", .object([("type", "integer"), ("description", "The run asked; the latest when not given.")]))
             let repository: (Swift.String, JSON) = (
                 "repository", .object([("type", "string"), ("description", "owner/name of one repository, such as rule-codes/buffer; every repository when not given.")])
@@ -169,9 +169,9 @@
             _ description: Swift.String,
             _ properties: [(Swift.String, JSON)],
             calling: @escaping @Sendable (JSON) throws(Refusal) -> Census.Pages.Call
-        ) -> @Sendable (Census.Pages) -> LinuxFoundation.ModelContextProtocol.Server.Tool {
+        ) -> @Sendable (Census.Pages) -> MCP.Server.Tool {
             { pages in
-                LinuxFoundation.ModelContextProtocol.Server.Tool.init(
+                MCP.Server.Tool.init(
                     name: name,
                     description: description,
                     input: .object([("type", "object"), ("properties", .object(properties))]),
