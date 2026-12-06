@@ -77,6 +77,7 @@
                 try insert(totals.map { Census.Lint.Total.Record($0, sweep: id) }, on: connection)
             }
             try prune(before: newest, on: connection)
+            if kept > 0 { try signal(sweep.kind, on: connection) }
             return recorded(kept)
         }
 
@@ -149,6 +150,33 @@
             )
             .execute(connection)
             try insert(results.values.compactMap { Census.Result.Day($0, day: day) }.map(Census.Result.Day.Record.init), on: connection)
+        }
+
+        /// Derives again the signals of every repository on `kind` from the results kept of that kind, and puts them in
+        /// the place of the signals of that kind held.
+        static func signal(
+            _ kind: Census.Check.Kind,
+            on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
+        ) throws(ISO.`9075`.Error) {
+            let sweeps = try Census.Sweep.Record
+                .where { $0.kind.eq(kind.rawValue) }
+                .fetch.all(connection)
+                .compactMap(Census.Sweep.Held.init)
+            var results: [Swift.String: [Census.Result]] = [:]
+            for held in sweeps {
+                let rows = try Census.Result.Record.where { $0.sweep.eq(held.id.underlying) }.fetch.all(connection)
+                for result in rows.compactMap({ Census.Result($0, of: held) }) {
+                    results[result.repository.underlying, default: []].append(result)
+                }
+            }
+            try #sql(
+                """
+                DELETE FROM \(Census.Signal.Record.self) WHERE "kind" = \(bind: kind.rawValue)
+                """,
+                as: Void.self
+            )
+            .execute(connection)
+            try insert(results.values.flatMap(Census.Signal.found(in:)).map(Census.Signal.Record.init), on: connection)
         }
 
         /// Removes the results of the sweeps that finished more than 14 days before `newest`, and the jobs and days
@@ -235,6 +263,24 @@
                     .compactMap { row in sweeps[row.sweep].flatMap { Census.Result(row, of: $0) } }
                     .filter { kind == nil || $0.kind == kind }
                     .sorted { $0.at.seconds != $1.at.seconds ? $0.at.seconds > $1.at.seconds : $0.kind.rawValue < $1.kind.rawValue }
+            }
+        }
+
+        /// The signals held, of every repository or of `repository`, by repository, kind and signal.
+        public func signals(repository: Census.Repository.ID? = nil) async throws(ISO.`9075`.Error) -> [Census.Signal.Found] {
+            try await database.read { connection throws(ISO.`9075`.Error) in
+                let rows: [Census.Signal.Record]
+                if let repository {
+                    rows = try Census.Signal.Record.where { $0.repository.eq(repository.underlying.lowercased()) }.fetch.all(connection)
+                } else {
+                    rows = try Census.Signal.Record.fetch.all(connection)
+                }
+                let place = Swift.Dictionary(uniqueKeysWithValues: Census.Signal.allCases.enumerated().map { ($1, $0) })
+                return rows.compactMap(Census.Signal.Found.init).sorted { first, second in
+                    if first.repository != second.repository { return first.repository.underlying < second.repository.underlying }
+                    if first.kind != second.kind { return first.kind.rawValue < second.kind.rawValue }
+                    return (place[first.signal] ?? 0) < (place[second.signal] ?? 0)
+                }
             }
         }
 

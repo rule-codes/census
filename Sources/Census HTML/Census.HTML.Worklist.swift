@@ -5,7 +5,7 @@
     import Tagged
 
     extension Census.HTML {
-        /// A work list: one row per item, by package, then by rule, with what is done about it.
+        /// A work list: one row per item, lowest package first, then by rule or signal, with what is done about it.
         public struct Worklist: Sendable {
             let summary: Swift.String
             let table: Table
@@ -13,9 +13,9 @@
             public init(_ worklist: Census.Worklist) {
                 summary = Swift.String(worklist.items.count) + " items in " + Swift.String(Swift.Set(worklist.items.map(\.package)).count) + " packages."
                 table = Table(
-                    heads: ["Package", "Rule", "Action", "Detail"],
+                    heads: ["Package", "Rule or signal", "Action", "Detail"],
                     rows: worklist.items.map { item in
-                        Row(cells: [item.package.underlying, item.rule.rawValue, item.action.rawValue, item.detail], link: (0, Self.address(of: item.package)))
+                        Row(cells: [item.package.underlying, item.source.description, item.action, item.detail], link: (0, Self.address(of: item.package)))
                     }
                 )
             }

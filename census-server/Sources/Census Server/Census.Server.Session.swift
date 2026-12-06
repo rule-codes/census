@@ -94,7 +94,7 @@ extension Census.Server.Session {
     /// one transaction.
     public func worklist(
         in run: Census.Run.ID? = nil
-    ) async throws(Census.Server.Error) -> (findings: [Census.Finding], kinds: [Census.Kind]) {
+    ) async throws(Census.Server.Error) -> (findings: [Census.Finding], kinds: [Census.Kind], worklist: Census.Worklist) {
         try await Self.worklist(in: run, on: database)
     }
 
@@ -147,9 +147,12 @@ extension Census.Server.Session {
     static func worklist<Database: ISO.`9075`.Database>(
         in run: Census.Run.ID?,
         on database: Database
-    ) async throws(Census.Server.Error) -> (findings: [Census.Finding], kinds: [Census.Kind]) {
+    ) async throws(Census.Server.Error) -> (findings: [Census.Finding], kinds: [Census.Kind], worklist: Census.Worklist) {
         do throws(ISO.`9075`.Error) {
-            return try await Census.Rules(database).worklist(in: run)
+            let (findings, kinds, heights) = try await Census.Rules(database).worklist(in: run)
+            // WHY: signals are of the latest sweeps, so a work list of an earlier run has none.
+            let signals = run == nil ? try await Census.Store(database).signals() : []
+            return (findings, kinds, Census.Worklist(findings, signals: signals, heights: heights))
         } catch {
             throw .database("\(error)")
         }

@@ -287,6 +287,7 @@ let package = Package(
             dependencies: [
                 .target(name: "Census"),
                 .product(name: "Cardinal", package: "cardinal"),
+                .product(name: "Time", package: "time"),
                 .product(name: "Git", package: "git"),
                 .product(name: "GitHub", package: "github"),
                 .product(name: "Tagged", package: "tagged"),

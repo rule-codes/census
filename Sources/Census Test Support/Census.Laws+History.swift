@@ -9,9 +9,10 @@
 
     extension Census.Laws {
         /// Every law of a sweep's history that `store` breaks: each result is kept 14 days and each day 90, counted from
-        /// the latest sweep; a day sums every result kept of it; a sweep is kept once; the counts by rule of a
-        /// repository and tool are the latest lint's, as a whole; and a sweep that linted keeps the fleet's totals.
-        /// The sweeps fall on days 1,000 and later, after every sweep the other laws record.
+        /// the latest sweep; a day sums every result kept of it; a sweep is kept once; its kind's signals are derived
+        /// again from the results kept; the counts by rule of a repository and tool are the latest lint's, as a whole;
+        /// and a sweep that linted keeps the fleet's totals. The sweeps fall on days 1,000 and later, after every sweep
+        /// the other laws record.
         static func history<Database: ISO.`9075`.Database>(
             of store: Census.Store<Database>
         ) async throws(ISO.`9075`.Error) -> [Violation] {
@@ -78,6 +79,11 @@
                 ["red test", "green none"]
             )
             expect(
+                "a sweep's record derives the signals of its kind again from the results kept",
+                [try await store.signals(repository: iota).map(\.signal.rawValue), try await store.signals(repository: kappa).map(\.signal.rawValue)],
+                [["red", "now and then"], []]
+            )
+            expect(
                 "a day sums every result kept of it",
                 try await store.days(repository: kappa),
                 [
@@ -136,6 +142,7 @@
                 [try await store.results(repository: iota).map(\.run), try await store.days(repository: iota).map { "\($0.day)" }],
                 [[later.run], ["1015", "1000"]]
             )
+            expect("signals are of the results kept", try await store.signals(repository: iota).map(\.signal.rawValue), [])
             expect("a sweep recorded again keeps nothing new", try await store.record(first).results, 0)
             let old = sweep(at: start - 30 * day, [(iota, .red, 1)])
             expect("a sweep older than the results kept keeps no result", try await store.record(old).results, 0)

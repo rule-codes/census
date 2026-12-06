@@ -42,7 +42,7 @@
             let answer = await Self.get("/repositories.json", from: site)
             #expect(answer?.status == .ok)
             let worklist = try await pages.worklist(run: nil, repository: nil)
-            #expect(worklist == Census.Worklist(Census.Run.Reading.Unsound.findings))
+            #expect(Set(worklist.items) == Set(Census.Run.Reading.Unsound.findings.map(Census.Worklist.Item.init)))
             #expect(Self.text(answer) == JSON(worklist).serialize())
         }
 

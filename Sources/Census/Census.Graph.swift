@@ -1,5 +1,5 @@
 import Cardinal
-import Tagged
+public import Tagged
 
 extension Census {
     /// The libraries of one run as a graph, from which two rules are answered by pure functions rather than by a
@@ -158,5 +158,72 @@ extension Census.Graph {
             if folded[candidate.kind] != nil, rounds[candidate] == nil { return nil }
             return .init(package: kind, parent: parent, standing: standing, round: rounds[candidate])
         }
+    }
+}
+
+extension Census.Graph {
+    /// How high each node's package stands: 0 for one that takes no other node, and otherwise one more than the
+    /// highest it takes. Packages on one cycle stand as high as each other, at one more than the highest they take
+    /// outside it.
+    public var heights: [Census.Package.ID: Int] {
+        var package: [Census.Revision.ID: Census.Package.ID] = [:]
+        for node in nodes { package[node.revision] = package[node.revision] ?? node.package }
+        var out: [Census.Revision.ID: Set<Census.Revision.ID>] = [:]
+        for edge in edges where edge.source != edge.target && package[edge.source] != nil && package[edge.target] != nil {
+            out[edge.source, default: []].insert(edge.target)
+        }
+        // Tarjan's components, each found after every component it reaches, so a component's height is known from
+        // the heights before it.
+        var index: [Census.Revision.ID: Int] = [:]
+        var low: [Census.Revision.ID: Int] = [:]
+        var stack: [Census.Revision.ID] = []
+        var onStack: Set<Census.Revision.ID> = []
+        var height: [Census.Revision.ID: Int] = [:]
+        var next = 0
+        func visit(_ start: Census.Revision.ID) {
+            var frames: [(node: Census.Revision.ID, successors: [Census.Revision.ID], position: Int)] = []
+            func open(_ node: Census.Revision.ID) {
+                index[node] = next
+                low[node] = next
+                next += 1
+                stack.append(node)
+                onStack.insert(node)
+                frames.append((node, (out[node] ?? []).sorted { $0.underlying < $1.underlying }, 0))
+            }
+            open(start)
+            while let frame = frames.last {
+                if frame.position < frame.successors.count {
+                    frames[frames.count - 1].position += 1
+                    let successor = frame.successors[frame.position]
+                    if index[successor] == nil {
+                        open(successor)
+                    } else if onStack.contains(successor) {
+                        low[frame.node] = min(low[frame.node]!, index[successor]!)
+                    }
+                    continue
+                }
+                frames.removeLast()
+                if let parent = frames.last { low[parent.node] = min(low[parent.node]!, low[frame.node]!) }
+                guard low[frame.node] == index[frame.node] else { continue }
+                var component: [Census.Revision.ID] = []
+                while let member = stack.popLast() {
+                    onStack.remove(member)
+                    component.append(member)
+                    if member == frame.node { break }
+                }
+                let members = Set(component)
+                let below = component.flatMap { out[$0] ?? [] }.filter { !members.contains($0) }.compactMap { height[$0] }
+                let stands = below.isEmpty ? 0 : below.max()! + 1
+                for member in component { height[member] = stands }
+            }
+        }
+        for revision in package.keys.sorted(by: { $0.underlying < $1.underlying }) where index[revision] == nil {
+            visit(revision)
+        }
+        var heights: [Census.Package.ID: Int] = [:]
+        for (revision, stands) in height {
+            if let id = package[revision] { heights[id] = max(heights[id] ?? 0, stands) }
+        }
+        return heights
     }
 }

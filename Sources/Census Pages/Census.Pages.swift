@@ -22,15 +22,19 @@
             self.init(
                 worklist: { input throws(Census.Absence) in
                     if let repository = input.repository, Self.hides(hidden, repository) { throw .notFound }
-                    let findings = try await Self.findings(on: database, of: Census.Rule.allCases, in: input.run, hiding: hidden)
+                    let (findings, heights) = try await Self.worklist(on: database, in: input.run, hiding: hidden)
                     let shown =
                         input.repository.map { repository in
                             findings.filter { Census.Package.lies($0.package, in: repository) }
                         } ?? findings
-                    if let repository = input.repository, shown.isEmpty, try await !Self.holds(repository, on: database, in: input.run) {
+                    // WHY: signals are of the latest sweeps, so a work list of an earlier run has none.
+                    let signals = input.run == nil ? try await Self.signals(on: database, of: input.repository, hiding: hidden) : []
+                    if let repository = input.repository, shown.isEmpty, signals.isEmpty,
+                        try await !Self.holds(repository, on: database, in: input.run)
+                    {
                         throw .notFound
                     }
-                    return Census.Worklist(shown)
+                    return Census.Worklist(shown, signals: signals, heights: heights)
                 },
                 findings: { input throws(Census.Absence) in
                     try await Self.findings(on: database, of: input.rule.map { [$0] } ?? Census.Rule.allCases, in: input.run, hiding: hidden)
@@ -147,6 +151,39 @@
                 throw .unreadable
             }
             return found.filter { finding in !hidden.contains { Census.Package.lies(finding.package, in: $0) } }
+        }
+
+        /// What every rule finds in `run`, or in the latest run, outside the repositories `hidden` names, and how high
+        /// each package of its graph stands.
+        static func worklist<Database: ISO.`9075`.Database>(
+            on database: Database,
+            in run: Census.Run.ID?,
+            hiding hidden: Swift.Set<Census.Repository.ID>
+        ) async throws(Census.Absence) -> (findings: [Census.Finding], heights: [Census.Package.ID: Swift.Int]) {
+            if let run, try await !runs(on: database).contains(where: { $0.id == run }) { throw .notFound }
+            let found: (findings: [Census.Finding], kinds: [Census.Kind], heights: [Census.Package.ID: Swift.Int])
+            do throws(ISO.`9075`.Error) {
+                found = try await Census.Rules(database).worklist(in: run)
+            } catch {
+                throw .unreadable
+            }
+            return (found.findings.filter { finding in !hidden.contains { Census.Package.lies(finding.package, in: $0) } }, found.heights)
+        }
+
+        /// The signals held, of every repository or of `repository`, outside the repositories `hidden` names and those
+        /// the latest run does not hold.
+        static func signals<Database: ISO.`9075`.Database>(
+            on database: Database,
+            of repository: Census.Repository.ID?,
+            hiding hidden: Swift.Set<Census.Repository.ID>
+        ) async throws(Census.Absence) -> [Census.Signal.Found] {
+            let shown = try await shown(on: database, hiding: hidden)
+            do throws(ISO.`9075`.Error) {
+                return try await Census.Store(database).signals(repository: repository)
+                    .filter { shown.contains($0.repository.underlying.lowercased()) }
+            } catch {
+                throw .unreadable
+            }
         }
 
         /// The repositories, lowercased, that the latest run holds and `hidden` does not name: those whose checks and

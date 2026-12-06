@@ -140,6 +140,11 @@ TABLE "runs"
   "id" INT NOT NULL
   "name" TEXT NOT NULL
   "at" TIMESTAMP NOT NULL
+TABLE "signals"
+  "repository" TEXT NOT NULL
+  "kind" TEXT NOT NULL
+  "signal" TEXT NOT NULL
+  "detail" TEXT NOT NULL
 TABLE "sweepJobs"
   "sweep" INT NOT NULL
   "name" TEXT NOT NULL

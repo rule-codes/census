@@ -117,12 +117,18 @@
             ])
         }
 
-        /// An item of the work list: `rule`, `package`, `action`, `detail`.
+        /// An item of the work list: `rule` for a finding or `signal` for a signal of the sweeps, then `package`,
+        /// `action`, `detail`.
         public init(_ item: Census.Worklist.Item) {
+            let source: (Swift.String, Census.Inventory.Field) =
+                switch item.source {
+                case .rule(let rule): ("rule", .init(word: rule))
+                case .signal(let signal): ("signal", .init(word: signal))
+                }
             self.init([
-                ("rule", .init(word: item.rule)),
+                source,
                 ("package", .text(item.package.underlying)),
-                ("action", .init(word: item.action)),
+                ("action", .text(item.action)),
                 ("detail", .text(item.detail)),
             ])
         }

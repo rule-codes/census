@@ -57,25 +57,24 @@ import Time
         }
     }
 
-    @Test func `the work list is a run's findings by package, each with its action, and the kinds are listed where they stand`() async throws {
+    @Test func `the work list is a run's findings, lowest package first, each with its action, and the kinds are listed where they stand`() async throws {
         try await File.Directory.temporary { scratch in
             let session = try await Census.Server.Session(try Census.Server.Database("\(scratch.path.string)/census.sqlite", password: nil))
             _ = try await session.ingest(.unsound)
-            let (findings, kinds) = try await session.worklist()
+            let (findings, kinds, worklist) = try await session.worklist()
             #expect(findings == (try await session.findings()))
             #expect(kinds == (try await session.kinds()))
             await session.close()
 
-            let worklist = Census.Worklist(findings)
             #expect(kinds == Census.Run.Reading.Unsound.kinds)
             #expect(Set(worklist.items) == Set(findings.map(Census.Worklist.Item.init)))
             #expect(worklist.items.count == findings.count)
             #expect(
                 worklist.items.prefix(4).map { JSON($0).serialize() } == [
                     #"{"rule":"package cycle","package":"swift-atoms/swift-alpha","action":"break the cycle: a package cycle is allowed only for glue behind a trait","detail":"swift-molecules/swift-alpha-beta"}"#,
-                    #"{"rule":"glue package","package":"swift-compositions/swift-alpha-gamma","action":"fold the glue into one of the packages it joins, behind a trait named for the other","detail":"alphagamma"}"#,
                     #"{"rule":"package cycle","package":"swift-compositions/swift-gamma","action":"break the cycle: a package cycle is allowed only for glue behind a trait","detail":"swift-atoms/swift-alpha"}"#,
                     #"{"rule":"duplicate path","package":"swift-compositions/swift-gamma","action":"nest the type under a path the package owns, or use the owner's","detail":"Alpha.Beta"}"#,
+                    #"{"rule":"layer placement","package":"swift-compositions/swift-gamma","action":"move the package down to the layer it can sit in: it needs nothing above that layer","detail":"atoms"}"#,
                 ]
             )
             #expect(kinds.map { JSON($0).serialize() }.last == #"{"package":"swift-molecules/swift-alpha-delta","parent":"swift-atoms/swift-alpha","standing":"fold","round":1}"#)
