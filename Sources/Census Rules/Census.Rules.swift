@@ -102,6 +102,18 @@
     }
 
     extension Census.Rules {
+        /// What each manifest of `run`, or of the latest run, asks of each dependency the run holds, and what it has
+        /// to; nothing when no run is stored.
+        public func traits(in run: Census.Run.ID? = nil) async throws(ISO.`9075`.Error) -> [Census.Traits.Derived] {
+            try await database.read { connection throws(ISO.`9075`.Error) in
+                let asked = if let run { run } else { try Self.latest(on: connection) }
+                guard let asked else { return [] }
+                return try Self.traits(of: asked, on: connection).derived
+            }
+        }
+    }
+
+    extension Census.Rules {
         /// Every kind package of `run`, or of the latest run when none is named, and where it stands; nothing when no
         /// run is stored.
         public func kinds(in run: Census.Run.ID? = nil) async throws(ISO.`9075`.Error) -> [Census.Kind] {

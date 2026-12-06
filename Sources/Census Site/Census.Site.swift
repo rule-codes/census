@@ -118,6 +118,16 @@
                         content: Census.HTML.Harness(harness)
                     )
                 },
+                traits: { application in
+                    let traits = try await application.run(on: pages)
+                    let input = application.input
+                    if json { return Self.copy(JSON(traits: traits)) }
+                    return Self.page(
+                        title: "Traits of \(input.repository.underlying)",
+                        copy: Census.Pages.address(traits: input.repository, run: input.run, form: .json),
+                        content: Census.HTML.Traits(traits)
+                    )
+                },
                 results: { application in
                     let results = try await application.run(on: pages)
                     let input = application.input

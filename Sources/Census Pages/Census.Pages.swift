@@ -94,6 +94,17 @@
                         throw .unreadable
                     }
                 },
+                traits: { input throws(Census.Absence) in
+                    if Self.hides(hidden, input.repository) { throw .notFound }
+                    if let run = input.run, try await !Self.runs(on: database).contains(where: { $0.id == run }) { throw .notFound }
+                    guard try await Self.holds(input.repository, on: database, in: input.run) else { throw .notFound }
+                    do throws(ISO.`9075`.Error) {
+                        return try await Census.Rules(database).traits(in: input.run)
+                            .filter { Census.Package.lies($0.package, in: input.repository) }
+                    } catch {
+                        throw .unreadable
+                    }
+                },
                 results: { input throws(Census.Absence) in
                     if Self.hides(hidden, input.repository) { throw .notFound }
                     do throws(ISO.`9075`.Error) {

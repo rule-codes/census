@@ -32,7 +32,9 @@
                     of the database; with a sweep number, its jobs and parts with their times and the lint totals \
                     after it. census_harness is the latest result of the harness (fix, rename, retire) in each \
                     repository: whether the tool's change was kept, why, and the findings before and after; a kept \
-                    change is in the repository only once it was applied there. census_results is every result of \
+                    change is in the repository only once it was applied there. census_traits is what each manifest of one repository asks of \
+                    each dependency and what it has to: the traits behind each product it takes, and the traits it \
+                    names without need. census_results is every result of \
                     one repository in the last 14 days, with its reason, tests and test seconds; census_days its \
                     daily summaries over 90 days.
                     """,
@@ -168,6 +170,14 @@
                     .harness(.init(repository: Self.text(arguments["repository"]).map { Census.Repository.ID($0) }, tool: Self.text(arguments["tool"])))
                 },
                 Self.tool(
+                    "census_traits",
+                    "What each manifest of one repository asks of each dependency, and what it has to: the traits it names, the traits behind each product it takes, and the traits it names without need.",
+                    [run, needed]
+                ) { arguments throws(Refusal) in
+                    guard let repository = Self.text(arguments["repository"]) else { throw .unreadable("repository is needed") }
+                    return .traits(.init(run: try Self.run(arguments), repository: .init(repository)))
+                },
+                Self.tool(
                     "census_days",
                     "The daily summaries of one repository over the last 90 days, newest first: sweeps, green, red, median and longest test seconds.",
                     [needed, kind]
@@ -262,6 +272,9 @@
 
             case .harness(let application):
                 JSON(harness: try await pages.harness(repository: application.input.repository, tool: application.input.tool))
+
+            case .traits(let application):
+                JSON(traits: try await pages.traits(run: application.input.run, repository: application.input.repository))
 
             case .results(let application):
                 JSON(results: try await pages.results(repository: application.input.repository, kind: application.input.kind))

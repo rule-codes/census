@@ -51,6 +51,41 @@
             self = .object([("harness", .array(harness.map(JSON.init)))])
         }
 
+        /// The trait sets of one repository's manifests: `{"traits": [...]}`, one object per manifest and
+        /// dependency with the traits it `named`, the products it takes that are `required` to have one of their
+        /// traits named, and the traits it names but does not `need`.
+        public init(traits: [Census.Traits.Derived]) {
+            self = .object([
+                (
+                    "traits",
+                    .array(
+                        traits.map { derived in
+                            .object([
+                                ("package", .string(derived.package.underlying)),
+                                ("dependency", .string(derived.dependency.identity.underlying)),
+                                ("from", .string(derived.from.underlying)),
+                                ("named", .array(derived.named.map(JSON.string))),
+                                (
+                                    "required",
+                                    .array(
+                                        derived.required.map { requirement in
+                                            .object([
+                                                ("product", .string(requirement.product)),
+                                                ("target", .string(requirement.target.underlying)),
+                                                ("traits", .array(requirement.traits.map(JSON.string))),
+                                                ("named", .bool(requirement.isNamed)),
+                                            ])
+                                        }
+                                    )
+                                ),
+                                ("unneeded", .array(derived.unneeded.map(JSON.string))),
+                            ])
+                        }
+                    )
+                )
+            ])
+        }
+
         /// The results of one repository, newest first: `{"results": [...]}`.
         public init(results: [Census.Result]) {
             self = .object([("results", .array(results.map(JSON.init)))])

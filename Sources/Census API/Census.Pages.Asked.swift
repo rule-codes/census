@@ -115,6 +115,10 @@
                 let tool = query["tool"].flatMap { $0.isEmpty ? nil : $0 }
                 self.init(call: .harness(.init(repository: query["repository"].map { Census.Repository.ID($0) }, tool: tool)), form: form)
 
+            case 1 where segments[0] == "traits":
+                guard let repository = query["repository"], !repository.isEmpty else { return nil }
+                self.init(call: .traits(.init(run: run, repository: Census.Repository.ID(repository))), form: form)
+
             case 1 where segments[0] == "results" || segments[0] == "days":
                 guard let repository = query["repository"], !repository.isEmpty else { return nil }
                 var kind: Census.Check.Kind?
@@ -240,6 +244,13 @@
             if let repository { parameters.append("repository=\(repository.underlying)") }
             if let tool { parameters.append("tool=\(tool)") }
             return root + "/harness" + (form == .json ? ".json" : "") + (parameters.isEmpty ? "" : "?" + parameters.joined(separator: "&"))
+        }
+
+        /// The address of the trait sets of `repository`'s manifests in `run`, or in the latest run.
+        public static func address(traits repository: Census.Repository.ID, run: Census.Run.ID? = nil, form: Form = .page) -> Swift.String {
+            var parameters = ["repository=\(repository.underlying)"]
+            if let run { parameters.append("run=\(run.underlying)") }
+            return root + "/traits" + (form == .json ? ".json" : "") + "?" + parameters.joined(separator: "&")
         }
 
         /// The address of the latest lint counts of `repository`, or of every repository, for `tool`, or for every
