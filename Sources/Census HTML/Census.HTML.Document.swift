@@ -3,6 +3,16 @@
     import Census_API
     public import HTML
     import W3C_CSS
+    import W3C_CSS_Alignment
+    import W3C_CSS_Backgrounds
+    import W3C_CSS_Box_Model
+    import W3C_CSS_Color
+    import W3C_CSS_Fonts
+    import W3C_CSS_Media_Queries
+    import W3C_CSS_Selectors
+    import W3C_CSS_Syntax
+    import W3C_CSS_Text
+    import W3C_CSS_Values
 
     extension Census.HTML {
         /// A whole page: its title, the links between the census's pages, the link to its JSON copy, and its content.

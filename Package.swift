@@ -219,6 +219,16 @@ let package = Package(
                 .product(name: "W3C CSS", package: "w3c-css"),
                 .product(name: "Tagged", package: "tagged"),
                 .product(name: "Time", package: "time"),
+                .product(name: "W3C CSS Alignment", package: "w3c-css"),
+                .product(name: "W3C CSS Backgrounds", package: "w3c-css"),
+                .product(name: "W3C CSS Box Model", package: "w3c-css"),
+                .product(name: "W3C CSS Color", package: "w3c-css"),
+                .product(name: "W3C CSS Fonts", package: "w3c-css"),
+                .product(name: "W3C CSS Media Queries", package: "w3c-css"),
+                .product(name: "W3C CSS Selectors", package: "w3c-css"),
+                .product(name: "W3C CSS Syntax", package: "w3c-css"),
+                .product(name: "W3C CSS Text", package: "w3c-css"),
+                .product(name: "W3C CSS Values", package: "w3c-css"),
             ]
         ),
         .target(
