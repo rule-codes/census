@@ -46,7 +46,7 @@ let postgreSQL = Environment.read("POSTGRES_HOST") != nil
 )
 struct `Census.Laws on PostgreSQL: the store` {
     @Test func `the store and its rules keep their laws`() async throws {
-        #expect(try await Census.Laws.violations(of: PostgreSQL.TestDatabase.database) == [])
+        #expect(try await Census.Laws.violations(of: PostgreSQL.Test.Database.database) == [])
     }
 }
 
@@ -59,7 +59,7 @@ struct `Census.Laws on PostgreSQL: the store` {
 struct `Census.Laws on PostgreSQL: the rules` {
     @Test(arguments: Census.Laws.Case.all)
     func `the rules keep each law`(_ law: Census.Laws.Case) async throws {
-        let database = PostgreSQL.TestDatabase.database
+        let database = PostgreSQL.Test.Database.database
         try await Census.Store(database).install()
         #expect(try await Census.Laws.violations(of: law, on: database) == [])
         #expect(try await Census.Store(database).tally() == Census.Tally())
