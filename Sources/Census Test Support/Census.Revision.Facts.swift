@@ -8,6 +8,7 @@
     public import Tagged
     import Text
     import Version
+    import Time
 
     extension Census.Revision.Facts {
         /// An invented organization's own `.github` repository at `commit`: it states `layer` for the organization's
@@ -109,6 +110,58 @@
                     traits: [provider.underlying]
                 )
             }
+        }
+    }
+
+    extension Census.Revision.Facts {
+        /// An invented library `rule-codes/<name>` with `targets`, a library for each of `products` (by default one for
+        /// each target), and each target in `gated` wholly behind the traits it names, which the package declares.
+        static func library(
+            _ name: GitHub.Repository.Name,
+            targets: [Package::Package.Target.Name],
+            products: [Package::Package.Product.Name]? = nil,
+            gated: [Package::Package.Target.Name: [String]]
+        ) -> Self {
+            var facts = Self.invented(
+                organization: "rule-codes",
+                name: name,
+                products: products ?? targets.map { .init($0.underlying) },
+                targets: targets,
+                types: []
+            )
+            let package = facts.packages[0].id
+            facts.targets = facts.targets.map { target in
+                guard let traits = gated[target.name] else { return target }
+                return .init(package: target.package, name: target.name, kind: target.kind, path: target.path, gates: traits, reads: traits)
+            }
+            facts.traits += Set(gated.values.flatMap { $0 }).sorted().map { .init(package: package, name: $0) }
+            return facts
+        }
+
+        /// An invented package `rule-codes/<name>` whose first target takes `product` of `provider`, asking it for
+        /// `traits`, and that depends on each repository of `above` in rule-codes as well.
+        static func consumer(
+            _ name: GitHub.Repository.Name,
+            takes product: String,
+            of provider: Self,
+            asking traits: [String],
+            above: [GitHub.Repository.Name] = []
+        ) -> Self {
+            var facts = Self.invented(
+                organization: "rule-codes",
+                name: name,
+                dependencies: above.map { .init(owner: "rule-codes", name: $0) },
+                products: [.init(name.underlying)],
+                targets: [.init(name.underlying)],
+                types: []
+            )
+            let package = facts.packages[0].id
+            let identity = provider.packages[0].name.underlying
+            facts.dependencies.append(
+                .init(package: package, identity: .init(identity), location: "https://github.com/rule-codes/\(identity).git", traits: traits)
+            )
+            facts.requirements.append(.init(package: package, target: .init(name.underlying), name: product, provider: .init(identity)))
+            return facts
         }
     }
 #endif

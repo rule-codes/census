@@ -85,11 +85,6 @@
             self.init(at: "\(directory)")
         }
 
-        @available(*, deprecated, message: "rewrite: Census.Revision.Metadata(checkout: try File.Directory(validating: $0))")
-        public init(checkout directory: Swift.String) {
-            self.init(at: directory)
-        }
-
         init(at directory: Swift.String) {
             guard let text = Census.Reader.Discovery.text(at: directory + "/.github/metadata.yaml") else {
                 self.init()

@@ -47,7 +47,7 @@ extension Census.Worklist {
         let sorted = items.sorted { first, second in
             if first.package != second.package {
                 switch (height(first.package), height(second.package)) {
-                case let (one?, other?) where one != other: return one < other
+                case (let one?, let other?) where one != other: return one < other
                 case (.some, nil): return true
                 case (nil, .some): return false
                 default: return precedes(first.package.underlying, second.package.underlying)
@@ -88,7 +88,7 @@ extension Census.Worklist {
             groups[key, default: []].append(found)
         }
         for key in order {
-            let group = groups[key]!.sorted { first, second in
+            let group = groups[key, default: []].sorted { first, second in
                 let one = height(.init(first.repository.underlying)) ?? .max
                 let other = height(.init(second.repository.underlying)) ?? .max
                 if one != other { return one < other }

@@ -115,17 +115,21 @@
             #expect(sweep.rule == "abc" && sweep.swift == "Apple Swift version 6.4" && sweep.image == "Xcode 27.2")
             #expect(sweep.jobs.map(\.name) == ["sweep / rule", "sweep / Part (macos-1)", "macos-2"])
             #expect(sweep.jobs.map(\.part) == [nil, "macos-1", "macos-2"])
-            #expect(sweep.jobs[1].buildSeconds == 600 && sweep.jobs[1].testSeconds == 900 && sweep.jobs[1].waitSeconds == 1_800)
+            #expect(sweep.jobs[1].build == 600 && sweep.jobs[1].test == 900 && sweep.jobs[1].waited == 1_800)
             #expect(sweep.jobs[2].tested == 1 && sweep.jobs[2].queued == nil)
             #expect(sweep.results.map(\.reason) == [.timeout, .crash, nil])
             #expect(sweep.results.map(\.testSeconds) == [1_800, 12, nil])
             #expect(sweep.results.map(\.tests) == [0, 4, 9])
-            #expect(sweep.lint.map { "\($0.tool) \($0.measured) \($0.findings) \($0.notes)" } == [
-                "swift-linter false 0 0", "swift-format true 7 0", "swiftlint true 1 2",
-            ])
-            #expect(sweep.rules.map { "\($0.tool) \($0.rule) \($0.severity) \($0.findings)" } == [
-                "swift-format format error 7", "swiftlint explicit_init warning 1", "swiftlint todo note 2",
-            ])
+            #expect(
+                sweep.lint.map { "\($0.tool) \($0.measured) \($0.findings) \($0.notes)" } == [
+                    "swift-linter false 0 0", "swift-format true 7 0", "swiftlint true 1 2",
+                ]
+            )
+            #expect(
+                sweep.rules.map { "\($0.tool) \($0.rule) \($0.severity) \($0.findings)" } == [
+                    "swift-format format error 7", "swiftlint explicit_init warning 1", "swiftlint todo note 2",
+                ]
+            )
         }
 
         @Test func `a reason is read from a result's state and detail`() {

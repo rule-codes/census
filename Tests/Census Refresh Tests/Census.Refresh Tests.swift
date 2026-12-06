@@ -29,7 +29,7 @@
         }
 
         static func refresh(over database: SQLite.Database) -> Census.Refresh {
-            Census.Refresh(database: database, source: source(), now: { .init(secondsSinceUnixEpoch: 1_800_000_000) }, say: { _ in })
+            Census.Refresh(database: database, source: source(), clock: ContinuousClock(), now: { .init(secondsSinceUnixEpoch: 1_800_000_000) }, say: { _ in })
         }
 
         /// The invented fleet's repositories of the one organization.
@@ -120,6 +120,7 @@
                 database: database,
                 source: Self.source(),
                 deadline: .zero,
+                clock: ContinuousClock(),
                 now: { .init(secondsSinceUnixEpoch: 1_800_000_000) },
                 say: { _ in }
             )
@@ -134,12 +135,15 @@
         @Test func `a cancelled store is rolled back`() async throws {
             let database = try SQLite.Database()
             try await Census.Store(database).install()
-            let task = Task {
-                while !Task.isCancelled { await Task.yield() }
-                return try await Census.Refresh.store(Self.fleet, joining: true, within: nil, keeping: 100, holding: 2_000, on: database)
+            await #expect(throws: ISO.`9075`.Error.self) {
+                try await withThrowingTaskGroup(of: Census.Run.Ingestion.self) { group in
+                    group.cancelAll()
+                    group.addTask {
+                        try await Census.Refresh.store(Self.fleet, joining: .latest, within: nil, keeping: 100, holding: 2_000, on: database)
+                    }
+                    return try await group.next()
+                }
             }
-            task.cancel()
-            await #expect(throws: ISO.`9075`.Error.self) { try await task.value }
             #expect(try await Census.Store(database).runs().isEmpty)
         }
 

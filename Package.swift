@@ -35,10 +35,10 @@ let package = Package(
         .trait(name: "Inventory", description: "Census Inventory: a census read from and written to tables"),
         .trait(name: "Reader", description: "Census Reader: a census read from the fleet's checkouts", enabledTraits: ["Inventory"]),
         .trait(name: "ISO_9075", description: "Census Pages: the census's pages answered over a store", enabledTraits: ["Store", "Rules"]),
-        .trait(name: "RFC_9110", description: "Census API: the census's pages as HTTP endpoints"),
-        .trait(name: "HTML", description: "Census HTML: the census's pages as HTML", enabledTraits: ["RFC_9110"]),
-        .trait(name: "Site", description: "Census Site: the census's site", enabledTraits: ["RFC_9110", "HTML", "Inventory"]),
-        .trait(name: "MCP", description: "Census MCP: the census as an MCP server", enabledTraits: ["RFC_9110", "Inventory"]),
+        .trait(name: "IETF_RFC_9110", description: "Census API: the census's pages as HTTP endpoints"),
+        .trait(name: "HTML", description: "Census HTML: the census's pages as HTML", enabledTraits: ["IETF_RFC_9110"]),
+        .trait(name: "Site", description: "Census Site: the census's site", enabledTraits: ["IETF_RFC_9110", "HTML", "Inventory"]),
+        .trait(name: "MCP", description: "Census MCP: the census as an MCP server", enabledTraits: ["IETF_RFC_9110", "Inventory"]),
         .trait(name: "Refresh", description: "Census Refresh: a census kept current from GitHub", enabledTraits: ["Inventory", "Store"]),
     ],
     dependencies: [
@@ -275,11 +275,7 @@ let package = Package(
                 .target(name: "Census"),
                 .target(name: "Census Store"),
                 .target(name: "Census Rules"),
-                .product(name: "Cardinal", package: "cardinal"),
                 .product(name: "Tagged Test Support", package: "tagged"),
-                .product(name: "Package", package: "package"),
-                .product(name: "Text", package: "text"),
-                .product(name: "Time", package: "time"),
             ]
         ),
         .testTarget(

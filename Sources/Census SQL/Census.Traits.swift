@@ -7,67 +7,6 @@
     public import Tagged
 
     extension Census.Traits {
-        /// The rows of the statements the trait rules read.
-        public enum Row {}
-    }
-
-    extension Census.Traits.Row {
-        /// A row of ``Census/Traits/dependencies(of:)``.
-        @Selection
-        public struct Dependency: Equatable, Sendable {
-            public let package: String
-            public let identity: String
-            public let traits: String
-            public let conditions: String
-            public let source: String?
-        }
-
-        /// A row of ``Census/Traits/requirements(of:)``.
-        @Selection
-        public struct Requirement: Equatable, Sendable {
-            public let package: String
-            public let target: String
-            public let kind: String
-            public let name: String
-            public let provider: String?
-            public let traits: String
-        }
-
-        /// A row of ``Census/Traits/targets(of:)``.
-        @Selection
-        public struct Target: Equatable, Sendable {
-            public let package: String
-            public let name: String
-            public let gates: String
-            public let reads: String
-        }
-
-        /// A row of ``Census/Traits/products(of:)``.
-        @Selection
-        public struct Product: Equatable, Sendable {
-            public let package: String
-            public let name: String
-            public let targets: String
-        }
-
-        /// A row of ``Census/Traits/traits(of:)``.
-        @Selection
-        public struct Trait: Equatable, Sendable {
-            public let package: String
-            public let name: String
-            public let enables: String
-        }
-
-        /// A row of ``Census/Traits/exports(of:)``.
-        @Selection
-        public struct Export: Equatable, Sendable {
-            public let package: String
-            public let target: String
-            public let module: String
-        }
-    }
-
-    extension Census.Traits {
         /// The dependencies of every package of `run` but a fixture, each with the root package of the run its
         /// repository holds, or null.
         public static func dependencies(of run: Census.Run.ID) -> SQL.Expression<Row.Dependency> {
@@ -162,8 +101,11 @@
             exports: [Row.Export]
         ) {
             func names(_ text: Swift.String) -> [Swift.String] {
-                guard let parsed = try? JSON.parse(text), let array = parsed.array else { return [] }
-                return array.map { Swift.String($0) }
+                do {
+                    return try JSON.parse(text).array?.map { Swift.String($0) } ?? []
+                } catch {
+                    return []
+                }
             }
             self.init(
                 dependencies: dependencies.map { row in

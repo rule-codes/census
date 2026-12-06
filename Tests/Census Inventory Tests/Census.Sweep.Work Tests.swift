@@ -19,7 +19,9 @@
                 started: "2026-01-02T03:00:00Z",
                 finished: "2026-01-02T04:05:06Z",
                 rule: "000000000000000000000000000000000000000e",
-                plan: try json(#"{"parts": [{"id": "linux-1", "tested": ["beta", "alpha"], "members": ["alpha", "beta", "delta"], "files": 30}, {"id": "linux-2", "tested": ["gamma"], "members": ["gamma"], "files": 5}]}"#),
+                plan: try json(
+                    #"{"parts": [{"id": "linux-1", "tested": ["beta", "alpha"], "members": ["alpha", "beta", "delta"], "files": 30}, {"id": "linux-2", "tested": ["gamma"], "members": ["gamma"], "files": 5}]}"#
+                ),
                 heads: [
                     try json(#"{"name": "alpha", "sha": "000000000000000000000000000000000000000a"}"#),
                     try json(#"{"name": "beta", "sha": "000000000000000000000000000000000000000b"}"#),
@@ -35,12 +37,28 @@
                     try json(#"{"part": "linux-1", "swift": "Swift version 6.4.3", "image": "swift@sha256:00"}"#),
                 ],
                 jobs: [
-                    .init(name: "sweep / Heads and parts", queued: try .init("2026-01-02T03:00:00Z"), started: try .init("2026-01-02T03:00:01Z"), completed: try .init("2026-01-02T03:01:00Z"), conclusion: .success, runner: "r1"),
-                    .init(name: "sweep / Part (linux-1)", queued: try .init("2026-01-02T03:01:00Z"), started: try .init("2026-01-02T03:02:00Z"), completed: try .init("2026-01-02T03:30:00Z"), conclusion: .success, runner: "r2"),
+                    .init(
+                        name: "sweep / Heads and parts",
+                        queued: try .init("2026-01-02T03:00:00Z"),
+                        started: try .init("2026-01-02T03:00:01Z"),
+                        completed: try .init("2026-01-02T03:01:00Z"),
+                        conclusion: .success,
+                        runner: "r1"
+                    ),
+                    .init(
+                        name: "sweep / Part (linux-1)",
+                        queued: try .init("2026-01-02T03:01:00Z"),
+                        started: try .init("2026-01-02T03:02:00Z"),
+                        completed: try .init("2026-01-02T03:30:00Z"),
+                        conclusion: .success,
+                        runner: "r2"
+                    ),
                 ],
                 lint: [
                     try json(#"{"name": "beta", "sha": "000000000000000000000000000000000000000b", "measured": false, "detail": "not fetched"}"#),
-                    try json(#"{"name": "alpha", "sha": "000000000000000000000000000000000000000a", "measured": true, "package_status": 0, "findings": {"swift-format": 2, "swift-linter": 5, "swiftlint": 0}}"#),
+                    try json(
+                        #"{"name": "alpha", "sha": "000000000000000000000000000000000000000a", "measured": true, "package_status": 0, "findings": {"swift-format": 2, "swift-linter": 5, "swiftlint": 0}}"#
+                    ),
                 ]
             )
         }

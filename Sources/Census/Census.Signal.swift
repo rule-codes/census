@@ -1,6 +1,6 @@
 import Cardinal
 import Git
-public import Tagged
+import Tagged
 import Time
 
 extension Census {
@@ -36,23 +36,6 @@ extension Census.Signal {
     public static let floor: Int = 30
     /// The seconds before the latest result whose green results make the usual test time: seven days.
     public static let window: Int64 = 7 * 24 * 60 * 60
-}
-
-extension Census.Signal {
-    /// One signal of one repository on one kind of build, with what it says.
-    public struct Found: Hashable, Sendable {
-        public let signal: Census.Signal
-        public let repository: Census.Repository.ID
-        public let kind: Census.Check.Kind
-        public let detail: String
-
-        public init(signal: Census.Signal, repository: Census.Repository.ID, kind: Census.Check.Kind, detail: String) {
-            self.signal = signal
-            self.repository = repository
-            self.kind = kind
-            self.detail = detail
-        }
-    }
 }
 
 extension Census.Signal {
@@ -107,29 +90,5 @@ extension Census.Signal {
             say(.occasional, "head \(heads) was both green and red: a test fails now and then")
         }
         return found
-    }
-}
-
-extension Census.Signal {
-    /// What is done about a signal.
-    public enum Action: String, CaseIterable, Hashable, Sendable {
-        case repair = "make it build and its tests pass, starting from the first error"
-        case end = "make its tests end in their time: find the test that hangs or waits"
-        case quicken = "make its tests take at most ten seconds: split, speed up or move out the slow ones"
-        case recover = "find what made its tests slower since the days before"
-        case steady = "make the test that fails now and then fail always or never"
-    }
-}
-
-extension Census.Signal.Action {
-    /// What is done about `signal`.
-    public init(_ signal: Census.Signal) {
-        switch signal {
-        case .red: self = .repair
-        case .timeout: self = .end
-        case .budget: self = .quicken
-        case .slowdown: self = .recover
-        case .occasional: self = .steady
-        }
     }
 }

@@ -29,28 +29,32 @@ extension Census.Result.Reason {
         switch state {
         case .green, .excepted:
             return nil
+
         case .notbuilt:
             self = .dependency
+
         case .red:
-            if says("did not end within", "reached its time limit") {
-                self = .timeout
-            } else if says("a test fails") {
-                self =
+            self =
+                if says("did not end within", "reached its time limit") {
+                    .timeout
+                } else if says("a test fails") {
                     says("Fatal error", "exited with signal", "crashed", "Precondition failed", "Assertion failed", "signal ")
-                    ? .crash : .test
-            } else {
-                self = .compile
-            }
+                        ? .crash : .test
+                } else {
+                    .compile
+                }
+
         case .notrun:
-            if says("fetch") {
-                self = .fetch
-            } else if says("no library target") {
-                self = .unsupported
-            } else if says("time", "ended before", "ended without a result", "did not end", "not reached") {
-                self = .time
-            } else {
-                self = .tool
-            }
+            self =
+                if says("fetch") {
+                    .fetch
+                } else if says("no library target") {
+                    .unsupported
+                } else if says("time", "ended before", "ended without a result", "did not end", "not reached") {
+                    .time
+                } else {
+                    .tool
+                }
         }
     }
 }

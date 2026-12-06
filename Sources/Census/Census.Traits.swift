@@ -1,5 +1,5 @@
-public import Package
-public import Tagged
+import Package
+import Tagged
 
 extension Census {
     /// What the trait rules read of one run: each manifest's dependencies with the root package each comes from, the
@@ -29,67 +29,6 @@ extension Census {
             self.products = products
             self.traits = traits
             self.exports = exports
-        }
-    }
-}
-
-extension Census.Traits {
-    /// A dependency with the root package it comes from.
-    public struct Located: Hashable, Sendable {
-        public let dependency: Census.Dependency
-        public let from: Census.Package.ID?
-
-        public init(_ dependency: Census.Dependency, from: Census.Package.ID?) {
-            self.dependency = dependency
-            self.from = from
-        }
-    }
-}
-
-extension Census.Traits {
-    /// What one manifest asks of one dependency, and what it has to.
-    public struct Derived: Hashable, Sendable {
-        public let package: Census.Package.ID
-        public let dependency: Census.Dependency
-        public let from: Census.Package.ID
-        /// The traits it asks for, by name.
-        public let named: [String]
-        /// For each product it takes whose target is wholly behind traits, those traits: it has to name one of each.
-        public let required: [Requirement]
-        /// The traits it names that change nothing it takes and that no package below it asks of the same
-        /// dependency.
-        public let unneeded: [String]
-
-        public init(
-            package: Census.Package.ID,
-            dependency: Census.Dependency,
-            from: Census.Package.ID,
-            named: [String],
-            required: [Requirement],
-            unneeded: [String]
-        ) {
-            self.package = package
-            self.dependency = dependency
-            self.from = from
-            self.named = named
-            self.required = required
-            self.unneeded = unneeded
-        }
-    }
-
-    /// A product a manifest takes, its target that is wholly behind traits, and those traits.
-    public struct Requirement: Hashable, Sendable {
-        public let product: String
-        public let target: Package::Package.Target.Name
-        public let traits: [String]
-        /// Whether the manifest asks for one of them, directly or through a trait that enables it.
-        public let isNamed: Bool
-
-        public init(product: String, target: Package::Package.Target.Name, traits: [String], isNamed: Bool) {
-            self.product = product
-            self.target = target
-            self.traits = traits
-            self.isNamed = isNamed
         }
     }
 }

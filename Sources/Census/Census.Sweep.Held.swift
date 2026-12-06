@@ -63,14 +63,26 @@ extension Census.Sweep {
 
 extension Census.Sweep.Held {
     /// The seconds its jobs held runners, and waited for them, summed; none without jobs.
-    public var runnerSeconds: Int64? { jobs.isEmpty ? nil : jobs.compactMap(\.runnerSeconds).reduce(0, +) }
-    public var waitSeconds: Int64? { jobs.isEmpty ? nil : jobs.compactMap(\.waitSeconds).reduce(0, +) }
+    public var ran: Int64? { jobs.isEmpty ? nil : jobs.compactMap(\.ran).reduce(0, +) }
+    public var waited: Int64? { jobs.isEmpty ? nil : jobs.compactMap(\.waited).reduce(0, +) }
 
     /// The same sweep with `jobs` and `totals`.
     public func with(jobs: [Census.Sweep.Job], totals: [Census.Lint.Total]) -> Self {
         .init(
-            id: id, kind: kind, run: run, started: started, at: at, partial: partial, rule: rule, swift: swift, image: image,
-            results: results, green: green, red: red, jobs: jobs, totals: totals
+            id: id,
+            kind: kind,
+            run: run,
+            started: started,
+            at: at,
+            partial: partial,
+            rule: rule,
+            swift: swift,
+            image: image,
+            results: results,
+            green: green,
+            red: red,
+            jobs: jobs,
+            totals: totals
         )
     }
 }

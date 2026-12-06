@@ -30,7 +30,7 @@
                                 Swift.String(sweep.id.underlying), sweep.kind.description, Swift.String(sweep.at.seconds),
                                 sweep.partial ? "partial" : "whole", Swift.String(Swift.Int(clamping: sweep.results)),
                                 Swift.String(Swift.Int(clamping: sweep.green)), Swift.String(Swift.Int(clamping: sweep.red)),
-                                seconds(sweep.runnerSeconds), seconds(sweep.waitSeconds), sweep.swift, sweep.image, sweep.rule, sweep.run,
+                                seconds(sweep.ran), seconds(sweep.waited), sweep.swift, sweep.image, sweep.rule, sweep.run,
                             ],
                             link: (0, Census.Pages.address(sweeps: nil, sweep: sweep.id))
                         )
@@ -43,9 +43,9 @@
                     rows: (one?.jobs ?? []).map { job in
                         Row(
                             cells: [
-                                job.name, job.part ?? "", number(job.tested), number(job.members), number(job.buildSeconds),
-                                number(job.testSeconds), number(job.rounds), number(job.seconds), seconds(job.waitSeconds),
-                                seconds(job.runnerSeconds), job.conclusion,
+                                job.name, job.part ?? "", number(job.tested), number(job.members), number(job.build),
+                                number(job.test), number(job.rounds), number(job.seconds), seconds(job.waited),
+                                seconds(job.ran), job.conclusion,
                             ],
                             link: nil
                         )

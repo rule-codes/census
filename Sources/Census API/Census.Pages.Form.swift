@@ -1,4 +1,4 @@
-#if RFC_9110
+#if IETF_RFC_9110
     public import Census
 
     extension Census.Pages {

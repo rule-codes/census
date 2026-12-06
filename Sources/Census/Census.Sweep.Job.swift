@@ -13,8 +13,9 @@ extension Census.Sweep {
         public let tested: Cardinal?
         public let members: Cardinal?
         public let files: Cardinal?
-        public let buildSeconds: Cardinal?
-        public let testSeconds: Cardinal?
+        /// The seconds its build took, and its tests.
+        public let build: Cardinal?
+        public let test: Cardinal?
         /// How many builds its composition needed.
         public let rounds: Cardinal?
         /// The seconds of the whole part, on the sweeps that build each package alone.
@@ -31,8 +32,8 @@ extension Census.Sweep {
             tested: Cardinal? = nil,
             members: Cardinal? = nil,
             files: Cardinal? = nil,
-            buildSeconds: Cardinal? = nil,
-            testSeconds: Cardinal? = nil,
+            build: Cardinal? = nil,
+            test: Cardinal? = nil,
             rounds: Cardinal? = nil,
             seconds: Cardinal? = nil,
             queued: Time.Instant? = nil,
@@ -45,8 +46,8 @@ extension Census.Sweep {
             self.tested = tested
             self.members = members
             self.files = files
-            self.buildSeconds = buildSeconds
-            self.testSeconds = testSeconds
+            self.build = build
+            self.test = test
             self.rounds = rounds
             self.seconds = seconds
             self.queued = queued
@@ -59,13 +60,13 @@ extension Census.Sweep {
 
 extension Census.Sweep.Job {
     /// The seconds it held a runner: from its start to its completion.
-    public var runnerSeconds: Int64? {
+    public var ran: Int64? {
         guard let started, let completed, completed.seconds >= started.seconds else { return nil }
         return completed.seconds - started.seconds
     }
 
     /// The seconds it waited for a runner: from when it was queued to its start.
-    public var waitSeconds: Int64? {
+    public var waited: Int64? {
         guard let queued, let started, started.seconds >= queued.seconds else { return nil }
         return started.seconds - queued.seconds
     }

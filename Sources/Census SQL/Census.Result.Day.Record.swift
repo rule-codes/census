@@ -15,18 +15,20 @@
             public let sweeps: Int
             public let green: Int
             public let red: Int
-            public let medianTestSeconds: Int?
-            public let longestTestSeconds: Int?
+            @Column("medianTestSeconds")
+            public let median: Int?
+            @Column("longestTestSeconds")
+            public let longest: Int?
 
             public init(_ day: Census.Result.Day) {
                 repository = day.repository.underlying.lowercased()
                 kind = day.kind.rawValue
-                self.day = day.day
+                self.day = day.day.underlying
                 sweeps = Int(clamping: day.sweeps)
                 green = Int(clamping: day.green)
                 red = Int(clamping: day.red)
-                medianTestSeconds = day.medianTestSeconds.map { Int(clamping: $0) }
-                longestTestSeconds = day.longestTestSeconds.map { Int(clamping: $0) }
+                median = day.median.map { Int(clamping: $0) }
+                longest = day.longest.map { Int(clamping: $0) }
             }
         }
     }
@@ -44,12 +46,12 @@
             self.init(
                 repository: .init(record.repository),
                 kind: kind,
-                day: record.day,
+                day: .init(record.day),
                 sweeps: sweeps,
                 green: green,
                 red: red,
-                medianTestSeconds: cardinal(record.medianTestSeconds),
-                longestTestSeconds: cardinal(record.longestTestSeconds)
+                median: cardinal(record.median),
+                longest: cardinal(record.longest)
             )
         }
     }

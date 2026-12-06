@@ -16,24 +16,6 @@ extension Census.Worklist {
 }
 
 extension Census.Worklist.Item {
-    /// Where an item comes from: a fleet rule over a run, or what the sweeps' results say.
-    public enum Source: Hashable, Sendable {
-        case rule(Census.Rule)
-        case signal(Census.Signal)
-    }
-}
-
-extension Census.Worklist.Item.Source: CustomStringConvertible {
-    /// The rule's or the signal's word.
-    public var description: String {
-        switch self {
-        case .rule(let rule): rule.rawValue
-        case .signal(let signal): signal.rawValue
-        }
-    }
-}
-
-extension Census.Worklist.Item {
     /// The item a finding is.
     public init(_ finding: Census.Finding) {
         self.init(source: .rule(finding.rule), package: finding.package, detail: finding.detail)
@@ -57,8 +39,8 @@ extension Census.Worklist.Item {
     /// What is done about it.
     public var action: String {
         switch source {
-        case .rule(let rule): Census.Rule.Action(rule).rawValue
-        case .signal(let signal): Census.Signal.Action(signal).rawValue
+        case .rule(let rule): Census.Rule.Action(rule).description
+        case .signal(let signal): Census.Signal.Action(signal).description
         }
     }
 }

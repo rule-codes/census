@@ -77,11 +77,6 @@
             try write(at: "\(directory)")
         }
 
-        @available(*, deprecated, message: "rewrite: write(into: try File.Directory(validating: $0))")
-        public func write(into directory: Swift.String) throws(Census.Inventory.Error) {
-            try write(at: directory)
-        }
-
         func write(at directory: Swift.String) throws(Census.Inventory.Error) {
             for table in Census.Inventory.Table.allCases {
                 let file: File

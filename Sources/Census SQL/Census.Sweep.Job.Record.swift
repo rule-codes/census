@@ -16,8 +16,10 @@
             public let tested: Int?
             public let members: Int?
             public let files: Int?
-            public let buildSeconds: Int?
-            public let testSeconds: Int?
+            @Column("buildSeconds")
+            public let build: Int?
+            @Column("testSeconds")
+            public let test: Int?
             public let rounds: Int?
             public let seconds: Int?
             public let queued: Time.Instant?
@@ -32,8 +34,8 @@
                 tested = job.tested.map { Int(clamping: $0) }
                 members = job.members.map { Int(clamping: $0) }
                 files = job.files.map { Int(clamping: $0) }
-                buildSeconds = job.buildSeconds.map { Int(clamping: $0) }
-                testSeconds = job.testSeconds.map { Int(clamping: $0) }
+                build = job.build.map { Int(clamping: $0) }
+                test = job.test.map { Int(clamping: $0) }
                 rounds = job.rounds.map { Int(clamping: $0) }
                 seconds = job.seconds.map { Int(clamping: $0) }
                 queued = job.queued
@@ -54,8 +56,8 @@
                 tested: cardinal(record.tested),
                 members: cardinal(record.members),
                 files: cardinal(record.files),
-                buildSeconds: cardinal(record.buildSeconds),
-                testSeconds: cardinal(record.testSeconds),
+                build: cardinal(record.build),
+                test: cardinal(record.test),
                 rounds: cardinal(record.rounds),
                 seconds: cardinal(record.seconds),
                 queued: record.queued,

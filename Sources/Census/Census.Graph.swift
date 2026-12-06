@@ -172,8 +172,6 @@ extension Census.Graph {
         for edge in edges where edge.source != edge.target && package[edge.source] != nil && package[edge.target] != nil {
             out[edge.source, default: []].insert(edge.target)
         }
-        // Tarjan's components, each found after every component it reaches, so a component's height is known from
-        // the heights before it.
         var index: [Census.Revision.ID: Int] = [:]
         var low: [Census.Revision.ID: Int] = [:]
         var stack: [Census.Revision.ID] = []
@@ -193,17 +191,17 @@ extension Census.Graph {
             open(start)
             while let frame = frames.last {
                 if frame.position < frame.successors.count {
-                    frames[frames.count - 1].position += 1
+                    frames[frames.index(before: frames.endIndex)].position += 1
                     let successor = frame.successors[frame.position]
                     if index[successor] == nil {
                         open(successor)
                     } else if onStack.contains(successor) {
-                        low[frame.node] = min(low[frame.node]!, index[successor]!)
+                        low[frame.node] = min(low[frame.node, default: 0], index[successor, default: 0])
                     }
                     continue
                 }
                 frames.removeLast()
-                if let parent = frames.last { low[parent.node] = min(low[parent.node]!, low[frame.node]!) }
+                if let parent = frames.last { low[parent.node] = min(low[parent.node, default: 0], low[frame.node, default: 0]) }
                 guard low[frame.node] == index[frame.node] else { continue }
                 var component: [Census.Revision.ID] = []
                 while let member = stack.popLast() {
@@ -213,7 +211,7 @@ extension Census.Graph {
                 }
                 let members = Set(component)
                 let below = component.flatMap { out[$0] ?? [] }.filter { !members.contains($0) }.compactMap { height[$0] }
-                let stands = below.isEmpty ? 0 : below.max()! + 1
+                let stands = below.max().map { $0 + 1 } ?? 0
                 for member in component { height[member] = stands }
             }
         }

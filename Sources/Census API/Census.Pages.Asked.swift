@@ -1,4 +1,4 @@
-#if RFC_9110
+#if IETF_RFC_9110
     public import Census
     public import IETF_RFC_9110
     public import Tagged
@@ -189,6 +189,7 @@
                 switch byte {
                 case 0x30...0x39, 0x41...0x5A, 0x61...0x7A, 0x2D, 0x2E, 0x5F, 0x7E, 0x2F:
                     spelled.unicodeScalars.append(Swift.Unicode.Scalar(byte))
+
                 default:
                     let digits = Swift.Array("0123456789ABCDEF".utf8)
                     spelled += "%" + Swift.String(decoding: [digits[Swift.Int(byte >> 4)], digits[Swift.Int(byte & 0xF)]], as: Swift.UTF8.self)
@@ -287,12 +288,12 @@
 
         /// The address of the results of `repository` in the last 14 days, of `kind` or of every kind.
         public static func address(results repository: Census.Repository.ID, kind: Census.Check.Kind? = nil, form: Form = .page) -> Swift.String {
-            root + "/results" + (form == .json ? ".json" : "") + "?repository=\(repository.underlying)" + (kind.map { "&kind=\($0.rawValue)" } ?? "")
+            root + "/results" + (form == .json ? ".json" : "") + "?repository=\(repository.underlying)" + (kind.map { "&kind=\($0.description)" } ?? "")
         }
 
         /// The address of the days of `repository` in the last 90 days, of `kind` or of every kind.
         public static func address(days repository: Census.Repository.ID, kind: Census.Check.Kind? = nil, form: Form = .page) -> Swift.String {
-            root + "/days" + (form == .json ? ".json" : "") + "?repository=\(repository.underlying)" + (kind.map { "&kind=\($0.rawValue)" } ?? "")
+            root + "/days" + (form == .json ? ".json" : "") + "?repository=\(repository.underlying)" + (kind.map { "&kind=\($0.description)" } ?? "")
         }
 
         static func address(_ tail: Swift.String, run: Census.Run.ID?, form: Form) -> Swift.String {

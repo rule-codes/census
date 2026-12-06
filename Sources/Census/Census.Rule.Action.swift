@@ -30,3 +30,8 @@ extension Census.Rule.Action {
         }
     }
 }
+
+extension Census.Rule.Action: CustomStringConvertible {
+    /// What is done, in words.
+    public var description: String { rawValue }
+}
