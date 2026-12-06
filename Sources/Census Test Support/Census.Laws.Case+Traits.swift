@@ -31,6 +31,10 @@
             func fleet(_ revisions: [Census.Revision.Facts]) -> Census.Run.Reading {
                 .init(name: "invented", at: .init(secondsSinceUnixEpoch: 1_795_000_000), revisions: revisions)
             }
+            var conditioned = unexported
+            conditioned.requirements.append(
+                .init(package: conditioned.packages[0].id, target: "POSIX Kernel", name: "Loader", provider: "loader", traits: ["Glob"])
+            )
             let both: [Census.Rule] = [.unnamedTrait, .unneededTrait]
             return [
                 .init(
@@ -74,6 +78,12 @@
                     fleet([unexported, site("kernel", takes: "POSIX Kernel", of: unexported, asking: ["default", "Glob"])]),
                     asking: both,
                     finds: [.init(rule: .unneededTrait, package: "rule-codes/kernel", detail: "posix: Glob")]
+                ),
+                .init(
+                    "a trait that conditions a product dependency of a target a manifest takes is needed",
+                    fleet([conditioned, site("kernel", takes: "POSIX Kernel", of: conditioned, asking: ["default", "Glob"])]),
+                    asking: both,
+                    finds: []
                 ),
                 .init(
                     "a trait a package below asks of the same dependency is needed: one build turns it on",

@@ -80,7 +80,8 @@
                         files: Cardinal(Swift.UInt(counts[index].files)),
                         lines: Cardinal(Swift.UInt(counts[index].lines)),
                         gates: Census.Reader.Gate.traits(of: gates[index], declared: declared[target.package]),
-                        reads: conditions[index].intersection(declared[target.package]).sorted()
+                        reads: conditions[index].union(target.manifest.settings.flatMap { $0.traits ?? [] })
+                            .intersection(declared[target.package]).sorted()
                     )
                 )
                 facts[home(index)].requirements += dependencies(of: index, in: graph)

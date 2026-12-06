@@ -105,7 +105,9 @@ extension Census.Traits {
         for product in products { productsOf[product.package, default: [:]][product.name.underlying] = product }
         var takesOf: [Census.Package.ID: [Census.Requirement]] = [:]
         var targetEdges: [Census.Package.ID: [Package::Package.Target.Name: [Census.Requirement]]] = [:]
+        var conditionsOf: [Census.Package.ID: [Package::Package.Target.Name: Set<String>]] = [:]
         for requirement in requirements {
+            conditionsOf[requirement.package, default: [:]][requirement.target, default: []].formUnion(requirement.traits)
             switch requirement.kind {
             case .product: takesOf[requirement.package, default: []].append(requirement)
             case .target: targetEdges[requirement.package, default: [:]][requirement.target, default: []].append(requirement)
@@ -190,7 +192,7 @@ extension Census.Traits {
                 for target in closure(of: product, in: from) {
                     reached.formUnion(target.gates)
                     reached.formUnion(target.reads)
-                    for edge in targetEdges[from]?[target.name] ?? [] { reached.formUnion(edge.traits) }
+                    reached.formUnion(conditionsOf[from]?[target.name] ?? [])
                 }
             }
             var unneeded: [String] = []

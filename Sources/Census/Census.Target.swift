@@ -18,7 +18,8 @@ extension Census {
         /// first condition names each of them. Empty when one file has content outside an `#if`. Without one of them
         /// the module is empty.
         public let gates: [String]
-        /// The traits of its package that an `#if` of one of its files names.
+        /// The traits of its package that an `#if` of one of its files names, or under which one of its settings
+        /// applies.
         public let reads: [String]
 
         public init(
