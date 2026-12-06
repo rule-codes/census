@@ -4,7 +4,6 @@
     internal import GitHub
     internal import Tagged
     internal import YAML
-    internal import YAML_YAML
 
     extension Census.Revision.Metadata {
         /// What the text of a `.github/metadata.yaml` states: its `layer:`, its `class:` and, with `pre-institute`, its

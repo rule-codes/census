@@ -46,7 +46,6 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/iso-9075", branch: "main"),
         .package(url: "https://github.com/rule-codes/json", branch: "main"),
         .package(url: "https://github.com/rule-codes/file-system", branch: "main", traits: ["Threads"]),
-        .package(url: "https://github.com/rule-codes/yaml", branch: "main"),
         .package(url: "https://github.com/rule-codes/yaml-org-yaml", branch: "main"),
         .package(url: "https://github.com/rule-codes/cardinal", branch: "main"),
         .package(url: "https://github.com/rule-codes/byte", branch: "main"),
@@ -185,8 +184,7 @@ let package = Package(
                 .product(name: "SwiftParser", package: "swift-syntax"),
                 .product(name: "SwiftSyntax", package: "swift-syntax"),
                 .product(name: "Time", package: "time"),
-                .product(name: "YAML", package: "yaml"),
-                .product(name: "YAML YAML", package: "yaml-org-yaml"),
+                .product(name: "YAML", package: "yaml-org-yaml"),
             ]
         ),
         .target(
