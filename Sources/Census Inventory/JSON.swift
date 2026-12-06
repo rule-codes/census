@@ -46,6 +46,11 @@
             ])
         }
 
+        /// The latest results of the harness: `{"harness": [...]}`, by repository and then by tool.
+        public init(harness: [Census.Harness.Result]) {
+            self = .object([("harness", .array(harness.map(JSON.init)))])
+        }
+
         /// The results of one repository, newest first: `{"results": [...]}`.
         public init(results: [Census.Result]) {
             self = .object([("results", .array(results.map(JSON.init)))])
@@ -135,6 +140,21 @@
                 ("notes", .number(Int(clamping: lint.notes))),
                 ("run", .text(lint.run)),
                 ("at", .number(Int(clamping: lint.at.seconds))),
+            ])
+        }
+
+        /// A result of the harness: `repository`, `head`, `tool`, `verdict`, `reason`, `before`, `after`, `run`, and `at`.
+        public init(_ result: Census.Harness.Result) {
+            self.init([
+                ("repository", .text(result.repository.underlying)),
+                ("head", .text(result.head.rawValue)),
+                ("tool", .text(result.tool)),
+                ("verdict", .text(result.verdict)),
+                ("reason", .text(result.reason)),
+                ("before", .number(Int(clamping: result.before))),
+                ("after", .number(Int(clamping: result.after))),
+                ("run", .text(result.run)),
+                ("at", .number(Int(clamping: result.at.seconds))),
             ])
         }
 

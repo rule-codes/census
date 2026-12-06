@@ -9,12 +9,14 @@
         /// The pages live under ``Census/Pages/root``. `GET /repositories` is the work list of every repository,
         /// `/repositories/<owner>/<name>` that of one repository, `/repositories/findings` the findings,
         /// `/repositories/runs` the runs, `/repositories/checks` the latest checks, `/repositories/lint` the latest lint
-        /// counts, `/repositories/rules` the lint counts by rule, `/repositories/sweeps` the sweeps, and
-        /// `/repositories/results` and `/repositories/days` the results and days of one repository. `?run=<number>` asks an earlier run, and `?rule=<rule>` on the findings one rule, spelled with hyphens
-        /// (`layer-direction`). The checks take `?repository=<owner>/<name>`, `?kind=<kind>` and `?state=<state>`, and the
-        /// lint counts `?repository=` and `?tool=<tool>`; the rules also `?rule=<rule>`; the sweeps `?kind=` and
-        /// `?sweep=<number>`; the results and days `?repository=`, which they need, and `?kind=`. The last segment with
-        /// `.json` asks the JSON copy.
+        /// counts, `/repositories/rules` the lint counts by rule, `/repositories/sweeps` the sweeps,
+        /// `/repositories/harness` the latest results of the harness, and `/repositories/results` and
+        /// `/repositories/days` the results and days of one repository. `?run=<number>` asks an earlier run, and
+        /// `?rule=<rule>` on the findings one rule, spelled with hyphens (`layer-direction`). The checks take
+        /// `?repository=<owner>/<name>`, `?kind=<kind>` and `?state=<state>`, and the lint counts `?repository=` and
+        /// `?tool=<tool>`; the rules also `?rule=<rule>`; the sweeps `?kind=` and `?sweep=<number>`; the harness
+        /// `?repository=` and `?tool=<tool>`; the results and days `?repository=`, which they need, and `?kind=`. The
+        /// last segment with `.json` asks the JSON copy.
         public struct Asked: Swift.Sendable {
             public let call: Call
             public let form: Form
@@ -108,6 +110,10 @@
                     sweep = Census.Sweep.ID(number)
                 }
                 self.init(call: .sweeps(.init(kind: kind, sweep: sweep)), form: form)
+
+            case 1 where segments[0] == "harness":
+                let tool = query["tool"].flatMap { $0.isEmpty ? nil : $0 }
+                self.init(call: .harness(.init(repository: query["repository"].map { Census.Repository.ID($0) }, tool: tool)), form: form)
 
             case 1 where segments[0] == "results" || segments[0] == "days":
                 guard let repository = query["repository"], !repository.isEmpty else { return nil }
@@ -225,6 +231,15 @@
             if let kind { parameters.append("kind=\(kind.rawValue)") }
             if let state { parameters.append("state=\(state.rawValue)") }
             return root + "/checks" + (form == .json ? ".json" : "") + (parameters.isEmpty ? "" : "?" + parameters.joined(separator: "&"))
+        }
+
+        /// The address of the latest results of the harness in `repository`, or in every repository, for `tool`, or for
+        /// every tool.
+        public static func address(harness repository: Census.Repository.ID?, tool: Swift.String? = nil, form: Form = .page) -> Swift.String {
+            var parameters: [Swift.String] = []
+            if let repository { parameters.append("repository=\(repository.underlying)") }
+            if let tool { parameters.append("tool=\(tool)") }
+            return root + "/harness" + (form == .json ? ".json" : "") + (parameters.isEmpty ? "" : "?" + parameters.joined(separator: "&"))
         }
 
         /// The address of the latest lint counts of `repository`, or of every repository, for `tool`, or for every

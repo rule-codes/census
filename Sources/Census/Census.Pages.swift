@@ -2,7 +2,7 @@ public import Interface
 
 extension Census {
     /// What a client may ask of the census: the work list, the findings, the runs, the latest checks and lint
-    /// counts of the sweeps, the lint by rule, the sweeps themselves, and each repository's results and days. Each
+    /// counts of the sweeps, the lint by rule, the sweeps themselves, the latest results of the harness, and each repository's results and days. Each
     /// question is a public reading page, served as a page, as its JSON copy and as an MCP tool, all from this one
     /// declaration.
     @Interface(inputConformances: ["Swift.Equatable", "Swift.Sendable"])
@@ -39,6 +39,9 @@ extension Census {
             /// The sweeps kept, newest first, of every kind or of `kind`, with the size of the census's database; with
             /// `sweep` that sweep alone, with its jobs and the fleet's lint totals after it.
             func sweeps(kind: Census.Check.Kind?, sweep: Census.Sweep.ID?) async throws(Census.Absence) -> Census.Sweeps
+            /// The latest result of the harness in each repository for each tool, of every repository or of
+            /// `repository` alone, of every tool or of `tool` (`fix`, `rename`, `retire`).
+            func harness(repository: Census.Repository.ID?, tool: Swift.String?) async throws(Census.Absence) -> [Census.Harness.Result]
             /// Every result of `repository` in the sweeps of the last 14 days, newest first, of every kind or of `kind`.
             func results(repository: Census.Repository.ID, kind: Census.Check.Kind?) async throws(Census.Absence) -> [Census.Result]
             /// The daily summaries of `repository` over the last 90 days, newest first, of every kind or of `kind`.

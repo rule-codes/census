@@ -84,6 +84,16 @@
                     if input.sweep != nil, sweeps.isEmpty { throw .notFound }
                     return Census.Sweeps(database: await size?(), sweeps: sweeps)
                 },
+                harness: { input throws(Census.Absence) in
+                    if let repository = input.repository, Self.hides(hidden, repository) { throw .notFound }
+                    do throws(ISO.`9075`.Error) {
+                        return try await Census.Store(database)
+                            .harness(repository: input.repository, tool: input.tool)
+                            .filter { !Self.hides(hidden, $0.repository) }
+                    } catch {
+                        throw .unreadable
+                    }
+                },
                 results: { input throws(Census.Absence) in
                     if Self.hides(hidden, input.repository) { throw .notFound }
                     do throws(ISO.`9075`.Error) {

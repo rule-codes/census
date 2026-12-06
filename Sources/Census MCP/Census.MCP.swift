@@ -30,8 +30,11 @@
                     rule: the fleet's totals, a repository's counts, or the repositories that hold one rule. \
                     census_sweeps is the sweeps kept, newest first, with their toolchain, runner time and the size \
                     of the database; with a sweep number, its jobs and parts with their times and the lint totals \
-                    after it. census_results is every result of one repository in the last 14 days, with its reason, \
-                    tests and test seconds; census_days its daily summaries over 90 days.
+                    after it. census_harness is the latest result of the harness (fix, rename, retire) in each \
+                    repository: whether the tool's change was kept, why, and the findings before and after; a kept \
+                    change is in the repository only once it was applied there. census_results is every result of \
+                    one repository in the last 14 days, with its reason, tests and test seconds; census_days its \
+                    daily summaries over 90 days.
                     """,
                 tools: tools(pages)
             )
@@ -69,6 +72,13 @@
             )
             let sweep: (Swift.String, JSON) = (
                 "sweep", .object([("type", "integer"), ("description", "One sweep's number: that sweep with its jobs and lint totals.")])
+            )
+            let harnessTool: (Swift.String, JSON) = (
+                "tool",
+                .object([
+                    ("type", "string"), ("enum", .array(["fix", "rename", "retire"])),
+                    ("description", "One tool of the harness; every tool when not given."),
+                ])
             )
             let lintRule: (Swift.String, JSON) = (
                 "rule",
@@ -149,6 +159,13 @@
                 ) { arguments throws(Refusal) in
                     guard let repository = Self.text(arguments["repository"]) else { throw .unreadable("repository is needed") }
                     return .results(.init(repository: .init(repository), kind: try Self.word(arguments, "kind", as: Census.Check.Kind.self)))
+                },
+                Self.tool(
+                    "census_harness",
+                    "The latest result of the harness in each repository for each tool: whether its change was kept, why, and the findings before and after.",
+                    [repository, harnessTool]
+                ) { arguments throws(Refusal) in
+                    .harness(.init(repository: Self.text(arguments["repository"]).map { Census.Repository.ID($0) }, tool: Self.text(arguments["tool"])))
                 },
                 Self.tool(
                     "census_days",
@@ -242,6 +259,9 @@
 
             case .sweeps(let application):
                 JSON(sweeps: try await pages.sweeps(kind: application.input.kind, sweep: application.input.sweep))
+
+            case .harness(let application):
+                JSON(harness: try await pages.harness(repository: application.input.repository, tool: application.input.tool))
 
             case .results(let application):
                 JSON(results: try await pages.results(repository: application.input.repository, kind: application.input.kind))

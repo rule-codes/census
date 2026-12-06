@@ -108,6 +108,16 @@
                         content: Census.HTML.Sweeps(sweeps)
                     )
                 },
+                harness: { application in
+                    let harness = try await application.run(on: pages)
+                    let input = application.input
+                    if json { return Self.copy(JSON(harness: harness)) }
+                    return Self.page(
+                        title: input.repository.map { "Harness of \($0.underlying)" } ?? "Harness",
+                        copy: Census.Pages.address(harness: input.repository, tool: input.tool, form: .json),
+                        content: Census.HTML.Harness(harness)
+                    )
+                },
                 results: { application in
                     let results = try await application.run(on: pages)
                     let input = application.input

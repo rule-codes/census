@@ -246,6 +246,30 @@
     }
 
     extension Census.Refresh {
+        /// Records the harness run whose record is `bytes`, naming the repositories of the control organization, and
+        /// answers how many results it wrote. A record that names a hidden repository is refused whole.
+        public func harnessed(_ bytes: [Swift.UInt8]) async throws(Census.Refresh.Failure) -> Swift.Int {
+            let harness: Census.Harness
+            do throws(Census.Inventory.Error) {
+                harness = try Census.Harness(parsing: bytes, organization: source.control)
+            } catch {
+                throw .document("\(error)")
+            }
+            if let hidden = harness.results.first(where: { hides($0.repository.underlying) }) {
+                throw .refused("\(hidden.repository.underlying) is no repository of this census")
+            }
+            let written: Swift.Int
+            do throws(ISO.`9075`.Error) {
+                written = try await Self.record(harness, on: database)
+            } catch {
+                throw .database("\(error)")
+            }
+            say("census: the harness (\(harness.tool)) \(harness.run) wrote \(written) results")
+            return written
+        }
+    }
+
+    extension Census.Refresh {
         func hides(_ repository: Swift.String) -> Swift.Bool {
             source.hidden.contains { $0.underlying.lowercased() == repository.lowercased() }
         }
@@ -281,6 +305,13 @@
             on database: Database
         ) async throws(ISO.`9075`.Error) -> Census.Sweep.Recorded {
             try await Census.Store(database).record(sweep)
+        }
+
+        static func record<Database: ISO.`9075`.Database>(
+            _ harness: Census.Harness,
+            on database: Database
+        ) async throws(ISO.`9075`.Error) -> Swift.Int {
+            try await Census.Store(database).record(harness)
         }
 
         static func store<Database: ISO.`9075`.Database>(

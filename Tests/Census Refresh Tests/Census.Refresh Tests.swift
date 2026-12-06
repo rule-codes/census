@@ -186,6 +186,32 @@
             #expect(try await Census.Store(database).runs().isEmpty)
         }
 
+        /// A harness record names bare repositories, which the control organization holds.
+        static func harness(_ name: String, verdict: String, started: String = "2026-01-02T04:05:06Z") -> [UInt8] {
+            Array(
+                #"""
+                {"tool": "fix", "run": "https://invented.example/runs/2", "rule": "r", "started": "\#(started)",
+                 "repositories": [{"name": "\#(name)", "sha": "000000000000000000000000000000000000000a",
+                                   "verdict": "\#(verdict)", "reason": "built and tested", "before": 12, "after": 6}]}
+                """#.utf8
+            )
+        }
+
+        @Test func `a harness record keeps the latest result of each repository and tool`() async throws {
+            let database = try SQLite.Database()
+            try await Census.Store(database).install()
+            let refresh = Self.refresh(over: database)
+            #expect(try await refresh.harnessed(Self.harness("alpha", verdict: "kept")) == 1)
+            #expect(try await refresh.harnessed(Self.harness("alpha", verdict: "discarded", started: "2026-01-01T00:00:00Z")) == 0)
+            let results = try await Census.Store(database).harness()
+            #expect(results.map(\.repository) == ["rule-codes/alpha"])
+            #expect(results.map(\.verdict) == ["kept"])
+            #expect(results.map(\.before) == [12])
+            #expect(results.map(\.after) == [6])
+            await #expect(throws: Census.Refresh.Failure.self) { try await refresh.harnessed(Self.harness("hidden", verdict: "kept")) }
+            await #expect(throws: Census.Refresh.Failure.self) { try await refresh.harnessed(Array(#"{"run": "r"}"#.utf8)) }
+        }
+
         @Test func `a sweep that names a hidden repository, or no sweep, is not recorded`() async throws {
             let database = try SQLite.Database()
             try await Census.Store(database).install()

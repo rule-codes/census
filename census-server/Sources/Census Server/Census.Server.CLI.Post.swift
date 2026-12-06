@@ -11,7 +11,7 @@ import IETF_RFC_9110
 import JSON
 
 extension Census.Server.CLI {
-    /// `census post`: sweep records or reader documents sent to a census, each signed with the census's secret.
+    /// `census post`: sweep records, harness records or reader documents sent to a census, each signed with the census's secret.
     public struct Post: Swift.Sendable, Command::Command.`Protocol` {
         public var kind: Swift.String
         public var census: Swift.String
@@ -36,10 +36,11 @@ extension Census.Server.CLI.Post {
     public static var configuration: Command::Command.Configuration {
         .init(
             name: "post",
-            abstract: "Send sweep records or reader documents to a census, each signed with its secret.",
+            abstract: "Send sweep records, harness records or reader documents to a census, each signed with its secret.",
             discussion: """
                 --kind sweep sends each record to <census>/sweeps, oldest first as given, and leaves out a probe's or a \
                 partial sweep's record (under records/<platform>-probe or -partial): the census does not hold one. \
+                --kind harness sends each record of the harness to <census>/harness. \
                 --kind reading sends each document of census read to <census>, which stores it as a run. Each body is \
                 signed with CENSUS_READING_SECRET in X-Hub-Signature-256. A record the census does not take is a warning \
                 and the command ends well, so that a sweep never fails on its post; with --strict, and always for \
@@ -51,7 +52,7 @@ extension Census.Server.CLI.Post {
 
     public static var schema: Command::Command.Schema.Definition<Self> {
         .init {
-            Command::Command.Option(\.kind, name: .long(.literal("kind")), placeholder: "sweep|reading", help: .init(abstract: "What the files are."))
+            Command::Command.Option(\.kind, name: .long(.literal("kind")), placeholder: "sweep|harness|reading", help: .init(abstract: "What the files are."))
             Command::Command.Option(\.census, name: .long(.literal("census")), placeholder: "address", help: .init(abstract: "The census's hook."))
             Command::Command.Flag(\.strict, name: .long(.literal("strict")), help: .init(abstract: "Fail when a record was not taken."))
             Command::Command.Positional.Many(\.files, name: "files", placeholder: "file", help: .init(abstract: "The records or documents, in the order they are sent."))
@@ -59,19 +60,19 @@ extension Census.Server.CLI.Post {
     }
 
     public mutating func validate() throws(Command::Command.Error) {
-        guard kind == "sweep" || kind == "reading" else { throw .validationFailed(reason: "--kind is sweep or reading") }
+        guard ["sweep", "harness", "reading"].contains(kind) else { throw .validationFailed(reason: "--kind is sweep, harness or reading") }
     }
 
     public mutating func run() async throws(Command::Command.Error) {
         let sweep = kind == "sweep"
-        let strict = self.strict || !sweep
+        let strict = self.strict || kind == "reading"
         guard let secret = Environment.read("CENSUS_READING_SECRET"), !secret.isEmpty else {
             Census.Server.CLI.say("::warning::the secret CENSUS_READING_SECRET is not set: nothing is posted")
             if strict { throw .exit(code: 1) }
             return
         }
-        let address = sweep ? "\(census)/sweeps" : census
-        let content = sweep ? "application/vnd.census.sweep+json" : "application/vnd.census.reading+json"
+        let address = kind == "reading" ? census : "\(census)/\(sweep ? "sweeps" : "harness")"
+        let content = "application/vnd.census.\(kind)+json"
         let http = HTTP.Client.network(limit: 33_554_432, timeout: .seconds(120))
         var taken = 0
         var missed = 0

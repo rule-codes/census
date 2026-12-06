@@ -19,6 +19,8 @@
             /// The record of a sweep is none: no JSON object, a platform this census does not know, or no run or no time
             /// it finished.
             case sweep(Swift.String)
+            /// The record of a harness run is none: no JSON object, no tool or run, or no time it started.
+            case harness(Swift.String)
         }
     }
 #endif

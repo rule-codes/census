@@ -27,6 +27,16 @@ TABLE "governed"
   "revision" INT NOT NULL
   "place" INT NOT NULL
   "organization" TEXT NOT NULL
+TABLE "harnessResults"
+  "repository" TEXT NOT NULL
+  "tool" TEXT NOT NULL
+  "head" TEXT NOT NULL
+  "verdict" TEXT NOT NULL
+  "reason" TEXT NOT NULL
+  "before" INT NOT NULL
+  "after" INT NOT NULL
+  "run" TEXT NOT NULL
+  "at" TIMESTAMP NOT NULL
 TABLE "imports"
   "revision" INT NOT NULL
   "package" TEXT NOT NULL
