@@ -15,12 +15,13 @@ extension Census {
         /// that fold before it have.
         case kindPackage = "kind package"
         /// A package declares public members and no public type, typealias or macro but enums without cases: it
-        /// joins what other packages declare.
+        /// joins what other packages declare. A library of class `extensions` is such glue by design, and is not asked.
         case gluePackage = "glue package"
         /// A manifest of a library did not evaluate.
         case unreadManifest = "unread manifest"
         /// A composition needs nothing above the atoms: it takes no library above them and no package outside the
-        /// fleet, and no platform framework is imported where its own model is declared.
+        /// fleet, and no platform framework is imported where its own model is declared. A library of class `extensions`
+        /// stays at the layer it states, and is not asked.
         case layerPlacement = "layer placement"
         /// A manifest takes a product of a dependency, a target of that product is wholly behind traits of the
         /// dependency, and the manifest asks for none of them, directly or through a trait they enable: without one

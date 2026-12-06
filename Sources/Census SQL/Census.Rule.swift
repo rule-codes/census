@@ -27,15 +27,16 @@
         /// The run's revisions that a layer places, as two common table expressions, without the `WITH`.
         ///
         /// `layers` is the layer each organization states: the one its own `.github` repository's revision in the run
-        /// states. `placed` is every revision of the run that is a library with one of the four layers. A library's layer
-        /// is the one its own revision states; when it states none, a repository that states `library` or no class has
+        /// states. `placed` is every revision of the run that is a library with one of the four layers, with its class.
+        /// A library's layer is the one its own revision states; when it states none, a repository that states `library`,
+        /// `extensions` or no class has
         /// its organization's layer, and one that states `pre-institute` has its destination's. A repository of any other
         /// class, one whose metadata could not be read, and one that states a layer outside the four, is placed nowhere:
         /// it is stored, and no rule judges it or a dependency on it. A layer is so derived per run and stored on no
         /// package: it is a fact of the revision that states it, so a run that read an earlier revision keeps its
         /// answer, and a run that read no statement for a repository does not place it.
         static func placed(in run: Census.Run.ID) -> ISO.`9075`.Fragment {
-            let libraries = [Census.Repository.Word.library, .preInstitute]
+            let libraries = [Census.Repository.Word.library, .preInstitute, .extensions]
                 .map { name -> ISO.`9075`.Fragment in "\(bind: name.description)" }
                 .joined(separator: ", ")
             let four = Census.Layer.ascending.map { layer -> ISO.`9075`.Fragment in "\(bind: layer.rawValue)" }.joined(separator: ", ")
@@ -49,7 +50,7 @@
                 ),
                 "placed" AS (
                     SELECT r."id" AS "id", m."origin" AS "origin", r."repository" AS "repository", r."concept" AS "concept",
-                        COALESCE(r."layer", l."layer") AS "layer"
+                        COALESCE(r."layer", l."layer") AS "layer", r."class" AS "class"
                     FROM \(Census.Revision.Record.self) r
                     JOIN \(Census.Run.Member.self) m ON m."revision" = r."id" AND m."run" = \(bind: run.underlying)
                     LEFT JOIN "layers" l ON l."organization" = CASE
@@ -60,6 +61,13 @@
                         AND COALESCE(r."layer", l."layer") IN (\(four))
                 )
                 """
+        }
+
+        /// Whether the placed library aliased `alias` states a class other than `extensions`.
+        static func unextended(_ alias: String) -> ISO.`9075`.Fragment {
+            """
+            (\(raw: alias)."class" IS NULL OR \(raw: alias)."class" <> \(bind: Census.Repository.Word.extensions.rawValue))
+            """
         }
 
         /// The join that keeps the rows of `alias` that belong to a root package. The naming rules ask these alone: a
@@ -151,14 +159,14 @@
 
         /// The glue packages, as a common table expression after ``placed(in:)`` and ``own``: a library's root package
         /// that declares a public member in a target ``shipped(_:)`` names, and no public type, typealias or macro but
-        /// enums without cases.
+        /// enums without cases. A library of class `extensions` is glue by design, and is none.
         static var glue: ISO.`9075`.Fragment {
             """
             "glue" AS MATERIALIZED (
                 SELECT o."revision" AS "revision", o."package" AS "package"
                 FROM \(Census.Package.Record.self) o
                 JOIN "placed" r ON r."id" = o."revision"
-                WHERE NOT o."isNested"
+                WHERE NOT o."isNested" AND \(unextended("r"))
                     AND EXISTS (
                         SELECT 1 FROM \(Census.Target.Record.self) g
                         WHERE g."revision" = o."revision" AND g."package" = o."package" AND g."members" > 0
@@ -255,7 +263,8 @@
         /// ``Census/Import/frameworks`` that is no module the target takes as a dependency (the fleet's own `Kernel`
         /// shares its name with a framework), unless the package has a primary target, one with the concept its repository's
         /// name claims, and the import is in another target: that target is platform glue beside a model that needs no
-        /// platform, and glue is a target at whatever layer its package sits. The detail is the layer it can sit in. The
+        /// platform, and glue is a target at whatever layer its package sits. A library of class `extensions` stays at the
+        /// layer it states, and is not asked. The detail is the layer it can sit in. The
         /// packages that take a higher layer are found once, in `high`, which is materialized, and joined away. Asked
         /// per composition inside a `NOT EXISTS`, or joined without `MATERIALIZED`, PostgreSQL 16 built ``takes`` again
         /// for every composition: 298 s over a fleet of 771 packages, against 20 s.
@@ -278,6 +287,7 @@
                 JOIN "placed" r ON r."id" = o."revision"
                 LEFT JOIN "high" h ON h."revision" = o."revision" AND h."package" = o."package"
                 WHERE NOT o."isNested" AND r."layer" = \(bind: Census.Layer.compositions.rawValue) AND h."package" IS NULL
+                    AND \(unextended("r"))
                     AND EXISTS (
                         SELECT 1 FROM \(Census.Target.Record.self) g
                         WHERE g."revision" = o."revision" AND g."package" = o."package" AND \(shipped("g"))

@@ -3,6 +3,7 @@ extension Census.Repository {
     public enum Word: String, CaseIterable, Hashable, Sendable {
         case library
         case preInstitute = "pre-institute"
+        case extensions
         case product
         case instance
         case host
@@ -20,6 +21,7 @@ extension Census.Repository.Word {
             switch `class` {
             case .library: .library
             case .preInstitute: .preInstitute
+            case .extensions: .extensions
             case .product: .product
             case .instance: .instance
             case .host: .host

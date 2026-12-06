@@ -653,8 +653,39 @@
                         .init(rule: .gluePackage, package: form.package(.compositions, "nu-xi"), detail: "nuxi"),
                         .init(rule: .gluePackage, package: form.package(.compositions, "xi-nu"), detail: "xinu"),
                     ]
-                )
+                ),
+                .init(
+                    """
+                    a library of class extensions is glue by design and stays at the layer it states: neither glue package \
+                    nor layer placement asks it, the same package of no class is asked by both, and a package that takes it \
+                    is judged as before
+                    """,
+                    fleet(
+                        in: form,
+                        [
+                            invented(form, .atoms, "nu"),
+                            invented(form, .atoms, "xi"),
+                            joining("nu-xi", [], isStatic: false),
+                            extended(joining("xi-nu", [], isStatic: false)),
+                            invented(form, .atoms, "zeta", takes: [form.slug(.compositions, "xi-nu")]),
+                        ]
+                    ),
+                    asking: [.gluePackage, .layerPlacement, .layerDirection],
+                    finds: [
+                        .init(rule: .layerDirection, package: form.package(.atoms, "zeta"), detail: form.identity(.compositions, "xi-nu")),
+                        .init(rule: .gluePackage, package: form.package(.compositions, "nu-xi"), detail: "nuxi"),
+                        .init(rule: .layerPlacement, package: form.package(.compositions, "nu-xi"), detail: "atoms"),
+                    ],
+                    ordered: false
+                ),
             ]
+        }
+
+        /// `facts` as a library that states the class `extensions`.
+        static func extended(_ facts: Census.Revision.Facts) -> Census.Revision.Facts {
+            var facts = facts
+            facts.metadata.class = .extensions
+            return facts
         }
 
         /// How kinds fold, round by round, and why one cannot.

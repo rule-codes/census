@@ -9,6 +9,10 @@ extension Census.Repository {
         /// A library on its way to an Institute organization: it is judged as a library of the layer it states, or
         /// else of its destination's.
         case preInstitute(destination: GitHub.Owner.Login)
+        /// A library that extends one framework and depends on no package: `foundation-extensions`,
+        /// `swiftui-extensions` and `standard-library-extensions`. It is placed and judged as a library, but it is glue
+        /// by design and stays at the layer it states, so neither `glue package` nor `layer placement` asks it.
+        case extensions
         case product
         case instance
         case host
@@ -29,6 +33,7 @@ extension Census.Repository.Class {
         case (.preInstitute, let destination?): self = .preInstitute(destination: destination)
         case (.preInstitute, nil), (_, _?): return nil
         case (.library, nil): self = .library
+        case (.extensions, nil): self = .extensions
         case (.product, nil): self = .product
         case (.instance, nil): self = .instance
         case (.host, nil): self = .host
