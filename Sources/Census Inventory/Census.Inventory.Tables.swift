@@ -215,6 +215,7 @@
                     ("location", .text(dependency.location)),
                     ("requirement", .text(dependency.requirement)),
                     ("traits", joined(dependency.traits)),
+                    ("conditions", joined(dependency.conditions)),
                 ])
             }
             rows[.traits] = byPackage(revisions.flatMap(\.traits), \.package).map { trait in
@@ -247,6 +248,8 @@
                     ("path", .text(target.path?.string ?? "")),
                     ("files", .number(Int(clamping: target.files))),
                     ("lines", .number(Int(clamping: target.lines))),
+                    ("gates", joined(target.gates)),
+                    ("reads", joined(target.reads)),
                 ])
             }
             rows[.requirements] = byTarget(revisions.flatMap(\.requirements)) { ($0.package, $0.target) }.map { dependency in

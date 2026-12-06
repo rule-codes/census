@@ -32,6 +32,31 @@
         }
 
         @Test
+        func `a file wholly inside an if is gated by the first condition's names, and reads every condition`() {
+            let gated = Self.facts(
+                """
+                import Alpha
+                #if Either && !Embedded
+                    struct Reply {}
+                #else
+                    #if HTTP
+                        struct Other {}
+                    #endif
+                #endif
+                """
+            )
+            #expect(gated.gate == .gated(["Either", "Embedded"]))
+            #expect(gated.conditions == ["Either", "Embedded", "HTTP"])
+            #expect(Self.facts("import Alpha\n").gate == .none)
+            #expect(Self.facts("struct Open {}\n#if Either\nstruct Reply {}\n#endif\n").gate == .open)
+            #expect(
+                Census.Reader.Gate.traits(of: [.gated(["Either", "Embedded"]), .none, .gated(["Either"])], declared: ["Either", "HTTP"])
+                    == ["Either"]
+            )
+            #expect(Census.Reader.Gate.traits(of: [.gated(["Either"]), .open], declared: ["Either"]) == [])
+        }
+
+        @Test
         func `nested types and types in extensions get their dotted path`() {
             let source = """
                 enum Picture {

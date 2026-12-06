@@ -21,6 +21,10 @@
             visitor.walk(tree)
             var facts = visitor.facts
             facts.lines = Self.lines(source)
+            facts.gate = .init(statements: tree.statements)
+            let conditions = Census.Reader.Conditions()
+            conditions.walk(tree)
+            facts.conditions = conditions.identifiers
             facts.uses = visitor.uses.sorted { $0.key < $1.key }.map { name, count in
                 .init(package: location.package, target: location.target, name: name, count: Cardinal(Swift.UInt(count)))
             }

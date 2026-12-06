@@ -25,6 +25,10 @@
             public let exposed: Bool
             /// How many public members its sources declare, which the glue rule asks of a shipped target.
             public let members: Int
+            /// The traits that gate every file, as a JSON array.
+            public let gates: String
+            /// The traits an `#if` of one of its files names, as a JSON array.
+            public let reads: String
 
             public init(_ target: Census.Target, revision: Census.Revision.ID, exposed: Bool, members: Cardinal) {
                 self.revision = revision.underlying
@@ -37,6 +41,8 @@
                 concept = Package::Package.Concept(target.name).text
                 self.exposed = exposed
                 self.members = Int(clamping: members)
+                gates = Census.Stored.list(target.gates)
+                reads = Census.Stored.list(target.reads)
             }
         }
     }

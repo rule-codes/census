@@ -66,7 +66,8 @@
                         kind: try row.word("kind"),
                         location: try row.string("location"),
                         requirement: try row.string("requirement"),
-                        traits: try row.names("traits")
+                        traits: try row.names("traits"),
+                        conditions: try row.names("conditions")
                     )
                 )
             }
@@ -90,7 +91,9 @@
                         kind: try row.word("kind"),
                         path: try row.string("path").isEmpty ? nil : try row.path("path"),
                         files: try row.cardinal("files"),
-                        lines: try row.cardinal("lines")
+                        lines: try row.cardinal("lines"),
+                        gates: try row.names("gates"),
+                        reads: try row.names("reads")
                     )
                 )
             }

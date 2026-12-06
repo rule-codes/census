@@ -60,10 +60,16 @@
                 dependencyPackages: dependencyPackages()
             )
             var counts = [(files: Swift.Int, lines: Swift.Int)](repeating: (0, 0), count: sources.count)
+            var gates = [[Census.Reader.Gate]](repeating: [], count: sources.count)
+            var conditions = [Swift.Set<Swift.String>](repeating: [], count: sources.count)
             for (target, _, read) in files {
                 counts[target].files += 1
                 counts[target].lines += read?.lines ?? 0
+                // WHY: a file that could not be read may hold anything, so the target is not gated.
+                gates[target].append(read?.gate ?? .open)
+                conditions[target].formUnion(read?.conditions ?? [])
             }
+            let declared = manifests.map { Swift.Set($0.evaluation.traits.map(\.name)) }
             for (index, target) in sources.enumerated() {
                 facts[home(index)].targets.append(
                     .init(
@@ -72,7 +78,9 @@
                         kind: target.manifest.kind,
                         path: target.path.isEmpty ? nil : Census.Reader.file(target.path),
                         files: Cardinal(Swift.UInt(counts[index].files)),
-                        lines: Cardinal(Swift.UInt(counts[index].lines))
+                        lines: Cardinal(Swift.UInt(counts[index].lines)),
+                        gates: Census.Reader.Gate.traits(of: gates[index], declared: declared[target.package]),
+                        reads: conditions[index].intersection(declared[target.package]).sorted()
                     )
                 )
                 facts[home(index)].requirements += dependencies(of: index, in: graph)
@@ -165,7 +173,8 @@
                     kind: Self.kind(dependency.source),
                     location: Self.location(dependency.source),
                     requirement: Self.requirement(dependency.requirement),
-                    traits: dependency.traits.map(\.name)
+                    traits: dependency.traits.map(\.name),
+                    conditions: Swift.Set(dependency.traits.flatMap { $0.condition?.traits ?? [] }).sorted()
                 )
             }
         }

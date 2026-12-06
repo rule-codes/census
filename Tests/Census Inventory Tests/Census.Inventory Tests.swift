@@ -39,7 +39,7 @@
             """,
             .packageDependencies: """
             [
-            {"package":"swift-atoms/swift-alpha","identity":"swift-alpha-beta","kind":"url","location":"https://github.com/swift-molecules/swift-alpha-beta.git","requirement":"branch main","traits":"default"}
+            {"package":"swift-atoms/swift-alpha","identity":"swift-alpha-beta","kind":"url","location":"https://github.com/swift-molecules/swift-alpha-beta.git","requirement":"branch main","traits":"default","conditions":""}
             ]
             """,
             .products: """
@@ -50,9 +50,9 @@
             """,
             .targets: """
             [
-            {"package":"swift-atoms/swift-alpha","target":"Alpha","kind":"regular","path":"Sources/Alpha","files":1,"lines":7},
-            {"package":"swift-atoms/swift-alpha","target":"Alpha Tests","kind":"test","path":"Tests/Alpha Tests","files":1,"lines":9},
-            {"package":"swift-molecules/swift-alpha-beta","target":"Alpha Beta","kind":"regular","path":"Sources/Alpha Beta","files":1,"lines":5}
+            {"package":"swift-atoms/swift-alpha","target":"Alpha","kind":"regular","path":"Sources/Alpha","files":1,"lines":7,"gates":"","reads":""},
+            {"package":"swift-atoms/swift-alpha","target":"Alpha Tests","kind":"test","path":"Tests/Alpha Tests","files":1,"lines":9,"gates":"","reads":""},
+            {"package":"swift-molecules/swift-alpha-beta","target":"Alpha Beta","kind":"regular","path":"Sources/Alpha Beta","files":1,"lines":5,"gates":"","reads":""}
             ]
             """,
             .traits: #"[{"package":"swift-atoms/swift-alpha","name":"Invented","enables":""}]"#,
@@ -276,7 +276,7 @@
 
         @Test func `a row without a column is refused, never defaulted`() throws {
             var text = Self.text
-            text[.targets] = #"[{"package":"swift-atoms/swift-alpha","target":"Alpha","kind":"regular","path":"Sources/Alpha","files":"1","lines":7}]"#
+            text[.targets] = #"[{"package":"swift-atoms/swift-alpha","target":"Alpha","kind":"regular","path":"Sources/Alpha","files":"1","lines":7,"gates":"","reads":""}]"#
             #expect(throws: Census.Inventory.Error.column(.targets, row: 0, "files")) {
                 try Census.Run.Reading(Census.Inventory.Tables(text: text), name: "invented", at: .init(secondsSinceUnixEpoch: 0))
             }

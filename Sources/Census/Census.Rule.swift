@@ -22,6 +22,15 @@ extension Census {
         /// A composition needs nothing above the atoms: it takes no library above them and no package outside the
         /// fleet, and no platform framework is imported where its own model is declared.
         case layerPlacement = "layer placement"
+        /// A manifest takes a product of a dependency, a target of that product is wholly behind traits of the
+        /// dependency, and the manifest asks for none of them, directly or through a trait they enable: without one
+        /// the module is empty.
+        case unnamedTrait = "unnamed trait"
+        /// A manifest asks a dependency for a trait that changes nothing it takes: no target it takes, directly, as a
+        /// target's dependency or through a re-export, is gated by it or reads it, it enables no trait, it conditions
+        /// no dependency of the dependency, and no package the manifest depends on, at any depth, asks for it: one
+        /// build turns on what any of them asks (R7).
+        case unneededTrait = "unneeded trait"
     }
 }
 

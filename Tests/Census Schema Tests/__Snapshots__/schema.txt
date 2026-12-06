@@ -81,6 +81,7 @@ TABLE "packageDependencies"
   "requirement" TEXT NOT NULL
   "traits" TEXT NOT NULL
   "repository" TEXT
+  "conditions" TEXT NOT NULL
 TABLE "packageTraits"
   "revision" INT NOT NULL
   "package" TEXT NOT NULL
@@ -187,3 +188,5 @@ TABLE "targets"
   "concept" TEXT NOT NULL
   "exposed" BOOL NOT NULL
   "members" INT NOT NULL
+  "gates" TEXT NOT NULL
+  "reads" TEXT NOT NULL

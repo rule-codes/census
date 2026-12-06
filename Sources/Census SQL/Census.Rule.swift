@@ -16,7 +16,7 @@
         ) -> Census.Finding.Statement? {
             switch rule {
             case .layerDirection: layerDirection(in: run)
-            case .packageCycle, .kindPackage: nil
+            case .packageCycle, .kindPackage, .unnamedTrait, .unneededTrait: nil
             case .duplicatePath: duplicatePath(in: run)
             case .gluePackage: gluePackage(in: run)
             case .unreadManifest: unreadManifest(in: run)

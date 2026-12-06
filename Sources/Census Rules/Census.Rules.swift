@@ -47,9 +47,14 @@
         ) throws(ISO.`9075`.Error) -> [Census.Finding] {
             var findings: [Census.Finding] = []
             var graph: Census.Graph?
+            var traits: Census.Traits?
             for rule in rules {
                 if let statement = Census.Rule.statement(for: rule, in: run) {
                     findings += Census.Rule.ordered(try statement.fetch.all(connection).compactMap(Census.Finding.init))
+                } else if rule == .unnamedTrait || rule == .unneededTrait {
+                    let read = if let traits { traits } else { try Self.traits(of: run, on: connection) }
+                    traits = read
+                    findings += Census.Rule.ordered(read.findings(of: rule))
                 } else {
                     let read = if let graph { graph } else { try Self.graph(of: run, on: connection) }
                     graph = read
@@ -68,6 +73,21 @@
                 nodes: try Census.Graph.nodes(of: run).fetch.all(connection).compactMap(Census.Node.init),
                 edges: try Census.Graph.edges(of: run).fetch.all(connection).map(Census.Edge.init),
                 candidates: try Census.Graph.candidates(of: run).fetch.all(connection).map(Census.Candidate.init)
+            )
+        }
+
+        /// What the trait rules read of `run`, by its six statements.
+        public static func traits(
+            of run: Census.Run.ID,
+            on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
+        ) throws(ISO.`9075`.Error) -> Census.Traits {
+            .init(
+                dependencies: try Census.Traits.dependencies(of: run).fetch.all(connection),
+                requirements: try Census.Traits.requirements(of: run).fetch.all(connection),
+                targets: try Census.Traits.targets(of: run).fetch.all(connection),
+                products: try Census.Traits.products(of: run).fetch.all(connection),
+                traits: try Census.Traits.traits(of: run).fetch.all(connection),
+                exports: try Census.Traits.exports(of: run).fetch.all(connection)
             )
         }
 

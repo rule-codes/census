@@ -9,6 +9,8 @@ extension Census.Rule {
         case absorb = "fold the glue into one of the packages it joins, behind a trait named for the other"
         case evaluate = "make the manifest evaluate"
         case descend = "move the package down to the layer it can sit in: it needs nothing above that layer"
+        case name = "name the trait where the manifest declares the dependency"
+        case unname = "remove the trait from the dependency's declaration"
     }
 }
 
@@ -23,6 +25,8 @@ extension Census.Rule.Action {
         case .gluePackage: self = .absorb
         case .unreadManifest: self = .evaluate
         case .layerPlacement: self = .descend
+        case .unnamedTrait: self = .name
+        case .unneededTrait: self = .unname
         }
     }
 }

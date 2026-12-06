@@ -12,6 +12,8 @@ extension Census {
         public let requirement: String
         /// The traits it asks for, by name.
         public let traits: [String]
+        /// The traits of the declaring package under which it asks for one of its traits: what `.when(traits:)` names.
+        public let conditions: [String]
 
         public init(
             package: Census.Package.ID,
@@ -19,7 +21,8 @@ extension Census {
             kind: Kind = .url,
             location: String,
             requirement: String = "branch main",
-            traits: [String] = ["default"]
+            traits: [String] = ["default"],
+            conditions: [String] = []
         ) {
             self.package = package
             self.identity = identity
@@ -27,6 +30,7 @@ extension Census {
             self.location = location
             self.requirement = requirement
             self.traits = traits
+            self.conditions = conditions
         }
     }
 }

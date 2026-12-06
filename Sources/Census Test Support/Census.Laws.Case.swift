@@ -90,7 +90,7 @@
         /// asked in each form a fleet has: as it is hosted and named today, in one organization, and in both at once.
         public static var all: [Self] {
             Census.Laws.Form.allCases.flatMap { form in laws(in: form).map { $0.restated(in: form) } }
-                + placement + classes + statements + [order]
+                + placement + classes + statements + [order] + traits
         }
 
         /// The laws that hold however a fleet is hosted and named, over the fleets of `form`.

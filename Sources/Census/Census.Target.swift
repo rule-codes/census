@@ -14,6 +14,12 @@ extension Census {
         public let path: Path::Path?
         public let files: Cardinal
         public let lines: Cardinal
+        /// The traits of its package that gate every file: each file with content holds it all inside an `#if` whose
+        /// first condition names each of them. Empty when one file has content outside an `#if`. Without one of them
+        /// the module is empty.
+        public let gates: [String]
+        /// The traits of its package that an `#if` of one of its files names.
+        public let reads: [String]
 
         public init(
             package: Census.Package.ID,
@@ -21,7 +27,9 @@ extension Census {
             kind: Package::Package.Manifest.Target.Kind = .regular,
             path: Path::Path?,
             files: Cardinal = 1,
-            lines: Cardinal = 1
+            lines: Cardinal = 1,
+            gates: [String] = [],
+            reads: [String] = []
         ) {
             self.package = package
             self.name = name
@@ -29,6 +37,8 @@ extension Census {
             self.path = path
             self.files = files
             self.lines = lines
+            self.gates = gates
+            self.reads = reads
         }
     }
 }
