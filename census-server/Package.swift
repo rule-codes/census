@@ -41,6 +41,12 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/process", branch: "main"),
         .package(url: "https://github.com/rule-codes/tagged", branch: "main"),
         .package(url: "https://github.com/rule-codes/time", branch: "main"),
+        .package(url: "https://github.com/rule-codes/byte", branch: "main"),
+        .package(url: "https://github.com/rule-codes/calendar", branch: "main"),
+        .package(url: "https://github.com/rule-codes/http-router", branch: "main"),
+        .package(url: "https://github.com/rule-codes/ietf-rfc-3339", branch: "main"),
+        .package(url: "https://github.com/rule-codes/ietf-rfc-3986", branch: "main"),
+        .package(url: "https://github.com/rule-codes/ietf-rfc-9110", branch: "main"),
     ],
     targets: [
         // The composition: it opens the store on the database a command names, runs the migrator, and wires the
@@ -77,6 +83,12 @@ let package = Package(
                 .product(name: "HTTP Client", package: "http-client"),
                 .product(name: "HTTP Client Network", package: "http-client"),
                 .product(name: "Process", package: "process"),
+                .product(name: "Byte", package: "byte"),
+                .product(name: "Calendar Gregorian", package: "calendar"),
+                .product(name: "HTTP", package: "http-router"),
+                .product(name: "IETF RFC 3339", package: "ietf-rfc-3339"),
+                .product(name: "IETF RFC 3986", package: "ietf-rfc-3986"),
+                .product(name: "IETF RFC 9110", package: "ietf-rfc-9110"),
             ]
         ),
         .executableTarget(

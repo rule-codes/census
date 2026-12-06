@@ -13,6 +13,8 @@ extension Census.Server {
         case kinds(Kinds)
         case runs(Runs)
         case tally(Tally)
+        case record(Record)
+        case post(Post)
 
         public static var configuration: Command::Command.Configuration {
             .init(
@@ -67,6 +69,18 @@ extension Census.Server {
                         map: Self.runs
                     )
                     Command::Command.Subcommand.Case(
+                        "record",
+                        help: .init(abstract: "Write the record of a sweep and its platform's state from what its jobs left behind."),
+                        initial: { .init() },
+                        map: Self.record
+                    )
+                    Command::Command.Subcommand.Case(
+                        "post",
+                        help: .init(abstract: "Send sweep records or reader documents to a census, each signed with its secret."),
+                        initial: { .init() },
+                        map: Self.post
+                    )
+                    Command::Command.Subcommand.Case(
                         "tally",
                         help: .init(abstract: "Print how many rows each table holds."),
                         initial: { .init() },
@@ -109,6 +123,14 @@ extension Census.Server {
             case .tally(var command):
                 try await command.run()
                 self = .tally(command)
+
+            case .record(var command):
+                try await command.run()
+                self = .record(command)
+
+            case .post(var command):
+                try await command.run()
+                self = .post(command)
             }
         }
     }

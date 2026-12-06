@@ -373,6 +373,7 @@ let package = Package(
                 .product(name: "Version", package: "version"),
                 .product(name: "Path", package: "path"),
                 .product(name: "Time", package: "time"),
+                .product(name: "IETF RFC 3339", package: "ietf-rfc-3339"),
             ]
         ),
         .testTarget(

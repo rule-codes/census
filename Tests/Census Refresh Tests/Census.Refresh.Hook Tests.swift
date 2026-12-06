@@ -19,6 +19,7 @@
             #expect(!Census.Refresh.Hook.verifies(signature, body: body, secret: "jefe"))
             #expect(!Census.Refresh.Hook.verifies("sha256=00", body: body, secret: "Jefe"))
             #expect(!Census.Refresh.Hook.verifies("", body: body, secret: "Jefe"))
+            #expect(Census.Refresh.Hook.signature(of: body, secret: "Jefe") == signature)
         }
 
         @Test func `a push to a public repository's default branch names it`() {

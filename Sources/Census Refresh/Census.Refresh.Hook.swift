@@ -24,6 +24,13 @@
             return IETF.RFC.`2104`.HMAC(.sha256).verify(code, for: body, key: Swift.Array(secret.utf8))
         }
 
+        /// `sha256=<hex>`: the HMAC-SHA-256 of `body` with `secret`, as `X-Hub-Signature-256` carries it.
+        public static func signature(of body: [Swift.UInt8], secret: Swift.String) -> Swift.String {
+            let digits = Swift.Array("0123456789abcdef".utf8)
+            let code = IETF.RFC.`2104`.HMAC(.sha256).code(for: body, key: Swift.Array(secret.utf8))
+            return "sha256=" + Swift.String(decoding: code.flatMap { [digits[Swift.Int($0 >> 4)], digits[Swift.Int($0 & 0x0F)]] }, as: Swift.UTF8.self)
+        }
+
         /// The public repository a push event's `body` names, when the push went to its default branch.
         public static func pushed(_ body: [Swift.UInt8]) -> GitHub.Repository.Slug? {
             let json: JSON
