@@ -22,13 +22,13 @@
                 title: Swift.String,
                 copy: Swift.String,
                 setting: HTML.Site.Setting = Census.HTML.setting,
-                current: Swift.String = Census.Pages.address(catalogue: nil),
+                current: Swift.String? = nil,
                 content: Content
             ) {
                 self.title = title
                 self.copy = copy
                 self.setting = setting
-                self.current = current
+                self.current = current ?? Census.Pages.address(catalogue: nil)
                 self.content = content
             }
         }
