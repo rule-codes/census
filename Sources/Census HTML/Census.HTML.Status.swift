@@ -39,11 +39,13 @@
 
     extension Census.HTML.Status: HTML.View {
         public var body: some HTML.View {
-            HTML.p {
-                "\(Self.number(status.packages)) packages, each built and tested at its latest commit on every platform below."
+            HTML.p { "\(Self.number(status.packages)) packages. Below: what the latest check of each package found, on each kind of build." }
+                .class(HTML.Site.Class.lead)
+            if status.platforms.isEmpty {
+                HTML.p { "No check is recorded yet." }
+            } else {
+                table
             }
-            .class(HTML.Site.Class.lead)
-            table
             HTML.p {
                 "Excepted means the package itself states that it is not built that way. What is still to do is on the "
                 HTML.a(href: .init(value: Census.Pages.address(worklist: nil))) { "work list" }
