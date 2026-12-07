@@ -9,6 +9,7 @@
     import Census_Store
     import Census_Test_Support
     import Git
+    import HTML_CSS
     import JSON
     import MCP
     import Operation
@@ -36,6 +37,26 @@
 
         static func text(_ answer: Census.Site.Answer?) -> String {
             String(decoding: (answer?.content ?? []).map(\.bitPattern), as: UTF8.self)
+        }
+
+        @Test func `a page stands in the setting it is given, and one that names a signed-in person is stored nowhere`() async throws {
+            let (site, _) = try await Self.site()
+            let request = IETF.RFC.`9110`.Message.Request<[Byte]>(method: .get, target: .init(unchecked: "/repositories"))
+            let own = await site.answer(request)
+            #expect(Self.text(own).contains("<a class=\"site-mark\" href=\"/repositories\">census</a>"))
+            #expect(Self.text(own).contains("<main class=\"site-main site-wide\">"))
+            #expect(own?.headers[.cacheControl].first?.rawValue == "public, max-age=60")
+            var setting = HTML.Site.Setting(mark: .init("example", to: "/"))
+            setting.frame.navigation = [.init("Packages", to: "/repositories")]
+            let guest = await site.answer(request, in: setting)
+            #expect(Self.text(guest).contains("<a class=\"site-mark\" href=\"/\">example</a>"))
+            #expect(Self.text(guest).contains("<a aria-current=\"page\" href=\"/repositories\">Packages</a>"))
+            #expect(Self.text(guest).contains("<title>Work list · example</title>"))
+            #expect(guest?.headers[.cacheControl].first?.rawValue == "public, max-age=60")
+            setting.frame.person = .member(.init(name: "Ada", account: .init("Account", to: "/account"), exit: .init("Sign out", action: "/sign-out")))
+            let member = await site.answer(request, in: setting)
+            #expect(Self.text(member).contains("<span>Ada</span>"))
+            #expect(member?.headers[.cacheControl].first?.rawValue == "no-store")
         }
 
         @Test func `the work list's copy is the use case's work list`() async throws {
