@@ -60,6 +60,30 @@
             #expect(member?.headers[.cacheControl].first?.rawValue == "no-store")
         }
 
+        @Test func `a library's page and copy say what it is, as stored with its revision, and what is said of its licence`() async throws {
+            let database = try SQLite.Database()
+            let store = Census.Store(database)
+            try await store.install()
+            var reading = Census.Run.Reading.unsound
+            for index in reading.revisions.indices { reading.revisions[index].description = "An invented line." }
+            _ = try await store.ingest(reading)
+            let pages = Census.Pages(database, hiding: [])
+            let licence = Census.Catalogue.Licence(text: "Free under an invented licence.", address: "/licence", label: "The licence")
+            let site = Census.Site(pages: pages, licence: licence)
+            let first = try #require(try await pages.catalogue(layer: nil, name: nil).entries.first)
+            #expect(first.description == "An invented line.")
+            let page = Self.text(await Self.get("/packages/\(first.repository.underlying)", from: site))
+            #expect(page.contains("An invented line."))
+            #expect(page.contains("Free under an invented licence. <a href=\"/licence\">The licence</a>."))
+            #expect(Self.text(await Self.get("/packages", from: site)).contains("An invented line."))
+            let copy = Self.text(await Self.get("/packages/\(first.repository.underlying).json", from: site))
+            #expect(copy == JSON(first, licence: licence).serialize())
+            #expect(copy.contains("\"description\":\"An invented line.\""))
+            #expect(copy.contains("\"licence\":{\"text\":\"Free under an invented licence.\",\"address\":\"/licence\"}"))
+            let (plain, _) = try await Self.site()
+            #expect(!Self.text(await Self.get("/packages/\(first.repository.underlying)", from: plain)).contains("<h2>Licence</h2>"))
+        }
+
         @Test func `the catalogue, a library and the status are pages, copies and tools; a hidden library is in none`() async throws {
             let (site, pages) = try await Self.site()
             let catalogue = try await pages.catalogue(layer: nil, name: nil)

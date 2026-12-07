@@ -124,7 +124,11 @@
                 for row in try Census.Catalogue.products(of: asked).fetch.all(connection) {
                     products[Census.Package.ID(row.package), default: []].append(row.name)
                 }
-                return Census.Catalogue(try Self.graph(of: asked, on: connection), products: products)
+                var descriptions: [Census.Package.ID: String] = [:]
+                for row in try Census.Catalogue.descriptions(of: asked).fetch.all(connection) {
+                    descriptions[Census.Package.ID(row.package)] = row.name
+                }
+                return Census.Catalogue(try Self.graph(of: asked, on: connection), products: products, descriptions: descriptions)
             }
         }
     }

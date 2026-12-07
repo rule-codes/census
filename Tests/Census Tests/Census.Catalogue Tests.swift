@@ -18,7 +18,8 @@ import Time
         ]
         return Census.Catalogue(
             .init(nodes: nodes, edges: edges, candidates: []),
-            products: ["invented/server": ["Server", "Client"]]
+            products: ["invented/server": ["Server", "Client"]],
+            descriptions: ["invented/server": "An invented server."]
         )
     }()
 
@@ -46,6 +47,13 @@ import Time
         let shown = Self.catalogue.without { $0 == "invented/buffer" }
         #expect(shown.entries.map(\.name) == ["array", "rfc-1", "server"])
         #expect(shown.entry(of: "invented/server")?.takes == ["invented/rfc-1"])
+    }
+
+    @Test func `an entry keeps its description, also when another repository is hidden, and has none when none is stated`() {
+        #expect(Self.catalogue.entry(of: "invented/server")?.description == "An invented server.")
+        #expect(Self.catalogue.without { $0 == "invented/buffer" }.entry(of: "invented/server")?.description == "An invented server.")
+        #expect(Self.catalogue.filtered(name: "server").entries.first?.description == "An invented server.")
+        #expect(Self.catalogue.entry(of: "invented/buffer")?.description == nil)
     }
 
     @Test func `a status counts each kind's latest checks`() {

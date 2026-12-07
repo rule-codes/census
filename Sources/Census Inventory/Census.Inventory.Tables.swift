@@ -177,6 +177,7 @@
                     ("destination", .text(metadata.class?.destination?.underlying ?? "")),
                     ("metadata_unread", .text(metadata.unread ?? "")),
                     ("governs", joined(metadata.governs.map(\.underlying))),
+                    ("description", .text(facts.description ?? "")),
                 ])
             }
             var packages: [(package: Census.Package, repository: Census.Repository.ID, targets: Int, products: Int)] = []

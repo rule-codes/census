@@ -16,6 +16,7 @@ extension Census.Server.CLI {
         public var cache: Swift.String
         public var pushed: Swift.String
         public var held: Swift.String
+        public var described: Swift.String
         public var out: Swift.String
         public var documents: Swift.Int
         public var remote: Swift.String
@@ -26,6 +27,7 @@ extension Census.Server.CLI {
             cache: Swift.String = "",
             pushed: Swift.String = "",
             held: Swift.String = "",
+            described: Swift.String = "",
             out: Swift.String = "",
             documents: Swift.Int = 10,
             remote: Swift.String = "https://github.com/",
@@ -35,6 +37,7 @@ extension Census.Server.CLI {
             self.cache = cache
             self.pushed = pushed
             self.held = held
+            self.described = described
             self.out = out
             self.documents = documents
             self.remote = remote
@@ -52,7 +55,8 @@ extension Census.Server.CLI.Read {
             discussion: """
                 --pushed is a file that states the fleet's pushed heads, {"owner/name": "<commit>"}. --held is what the \
                 census answers when asked what it holds, {"reader": 3, "heads": {"owner/name": "<commit>"}}; without it \
-                every repository is read. The repositories whose head the census does not hold are fetched into --cache \
+                every repository is read. --described is a file that states the one line GitHub shows of each \
+                repository, {"owner/name": "<description>"}; a repository it does not name has none. The repositories whose head the census does not hold are fetched into --cache \
                 and read there, as census ingest reads them. They are written into --out as reading-0001.json and so on, \
                 each a document of at most --documents repositories that the census stores as one run. Nothing is \
                 written when nothing moved. A census that stores another reader's version is not written for: the \
@@ -81,6 +85,12 @@ extension Census.Server.CLI.Read {
                 name: .long(.literal("held")),
                 placeholder: "file",
                 help: .init(abstract: "What the census holds, as it answers; every repository is read without it.")
+            )
+            Command::Command.Option(
+                \.described,
+                name: .long(.literal("described")),
+                placeholder: "file",
+                help: .init(abstract: "The one line GitHub shows of each repository, as one JSON object of owner/name and description.")
             )
             Command::Command.Option(
                 \.out,
@@ -154,13 +164,25 @@ extension Census.Server.CLI.Read {
             } catch {
                 throw .reader(error)
             }
-            let reading = try await Census.Server.Source.heads(Census.Reader.Cache(directory: clones, remote: remote), roster).reading(
+            var descriptions: [Swift.String: Swift.String] = [:]
+            if !described.isEmpty {
+                guard let stated = Census.Refresh.Held.heads(parsing: try await Self.bytes(of: described, option: "--described")) else {
+                    throw .configuration("--described \(described) is no JSON object of owner/name and description")
+                }
+                for (repository, description) in stated where !description.isEmpty {
+                    descriptions[repository.underlying.lowercased()] = description
+                }
+            }
+            var reading = try await Census.Server.Source.heads(Census.Reader.Cache(directory: clones, remote: remote), roster).reading(
                 name: "\(now.seconds)",
                 at: now,
                 scratch: scratch.isEmpty ? Census.Server.CLI.scratch(at: now.seconds) : scratch,
                 fanout: .init(jobs: Cardinal(UInt(clamping: jobs))),
                 progress: Census.Server.CLI.say
             )
+            for index in reading.revisions.indices {
+                reading.revisions[index].description = descriptions[reading.revisions[index].revision.repository.id.underlying.lowercased()]
+            }
             let dirty = reading.revisions.filter(\.revision.dirty).map(\.revision.repository.id)
             guard dirty.isEmpty else { throw .dirty(dirty) }
             let read = Swift.Set(reading.revisions.map { $0.revision.repository.id.underlying.lowercased() })

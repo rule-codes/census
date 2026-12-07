@@ -51,11 +51,11 @@
         /// The libraries shown that stand where `layer` stands, as a table.
         func table(of layer: Census.Layer) -> Census.HTML.Table {
             Census.HTML.Table(
-                heads: ["Package", "Products", "Depends on", "Used by"],
+                heads: ["Package", "What it is", "Products", "Depends on", "Used by"],
                 rows: shown.entries.filter { $0.layer.rank == layer.rank }.map { entry in
                     Census.HTML.Row(
                         cells: [
-                            entry.name, Swift.String(entry.products.count), Swift.String(entry.takes.count),
+                            entry.name, entry.description ?? "", Swift.String(entry.products.count), Swift.String(entry.takes.count),
                             Swift.String(entry.taken.count),
                         ],
                         link: (0, Census.Pages.address(entry: entry.repository))

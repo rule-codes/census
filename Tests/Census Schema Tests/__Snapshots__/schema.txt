@@ -130,6 +130,7 @@ TABLE "repositoryRevisions"
   "head" TEXT NOT NULL
   "reader" INT NOT NULL
   "dirty" BOOL NOT NULL
+  "description" TEXT
 TABLE "resultDays"
   "repository" TEXT NOT NULL
   "kind" TEXT NOT NULL

@@ -20,6 +20,8 @@
             public let destination: String?
             /// Why its metadata could not be read; none when it was read or it has none.
             public let unread: String?
+            /// The one line GitHub shows of the repository; none when it has none.
+            public let description: String?
             public let concept: String
             public let head: String
             /// The version of the reader that read it, ``Census/Revision/Facts/version``: a clean revision read by
@@ -40,6 +42,7 @@
                     }
                 destination = facts.metadata.class?.destination?.underlying
                 unread = facts.metadata.unread
+                description = facts.description
                 concept = Package::Package.Concept(revision.repository.id).text
                 head = revision.commit.rawValue
                 reader = Census.Revision.Facts.version.underlying

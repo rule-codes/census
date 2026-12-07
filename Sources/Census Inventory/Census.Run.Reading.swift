@@ -20,6 +20,7 @@
             for row in tables.rows(.repositories) {
                 let path = try row.string("path")
                 let origin = try row.string("origin")
+                let description = try row.string("description")
                 repositories[path] = revisions.count
                 revisions.append(
                     .init(
@@ -32,7 +33,8 @@
                             commit: try row.commit("head"),
                             dirty: try row.bool("dirty")
                         ),
-                        metadata: try Self.metadata(of: row)
+                        metadata: try Self.metadata(of: row),
+                        description: description.isEmpty ? nil : description
                     )
                 )
             }

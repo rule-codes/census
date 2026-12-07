@@ -18,10 +18,13 @@
             public let pages: Census.Pages
             /// The site the pages stand in when a request names none.
             public let setting: WHATWG.HTML.Site.Setting
+            /// What a library's page says of its licence; nothing when none is handed in.
+            public let licence: Census.Catalogue.Licence?
 
-            public init(pages: Census.Pages, setting: WHATWG.HTML.Site.Setting = Census.HTML.setting) {
+            public init(pages: Census.Pages, setting: WHATWG.HTML.Site.Setting = Census.HTML.setting, licence: Census.Catalogue.Licence? = nil) {
                 self.pages = pages
                 self.setting = setting
+                self.licence = licence
             }
         }
     }
@@ -33,11 +36,16 @@
         /// census's pages. A page whose frame names a signed-in person is stored nowhere.
         public func answer<Content>(_ request: IETF.RFC.`9110`.Message.Request<Content>, in setting: HTML.Site.Setting? = nil) async -> Answer? {
             guard let asked = Census.Pages.Asked(request) else { return nil }
-            return await Self.answer(asked, from: pages, in: setting ?? self.setting)
+            return await Self.answer(asked, from: pages, in: setting ?? self.setting, licence: licence)
         }
 
         /// What `asked` answers, read from `pages`, a page drawn in `setting`.
-        public static func answer(_ asked: Census.Pages.Asked, from pages: Census.Pages, in setting: HTML.Site.Setting = Census.HTML.setting) async -> Answer {
+        public static func answer(
+            _ asked: Census.Pages.Asked,
+            from pages: Census.Pages,
+            in setting: HTML.Site.Setting = Census.HTML.setting,
+            licence: Census.Catalogue.Licence? = nil
+        ) async -> Answer {
             let json = asked.form == .json
             let eliminate = Census.Pages.Call.Eliminator<Answer>(
                 worklist: { application in
@@ -200,14 +208,14 @@
                 },
                 entry: { application in
                     let entry = try await application.run(on: pages)
-                    if json { return Self.copy(JSON(entry)) }
+                    if json { return Self.copy(JSON(entry, licence: licence)) }
                     let checks = try await pages.checks(repository: entry.repository, kind: nil, state: nil)
                     let lint = try await pages.lint(repository: entry.repository, tool: nil)
                     return Self.page(
                         in: setting,
                         title: entry.name,
                         copy: Census.Pages.address(entry: entry.repository, form: .json),
-                        content: Census.HTML.Entry(entry, checks: checks, lint: lint)
+                        content: Census.HTML.Entry(entry, licence: licence, checks: checks, lint: lint)
                     )
                 },
                 status: { application in

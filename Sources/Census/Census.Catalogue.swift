@@ -18,8 +18,9 @@ extension Census {
 
 extension Census.Catalogue {
     /// The catalogue of `graph`: one entry per placed library, with the libraries its root package takes with no trait
-    /// condition, those that take it so, and the library products `products` holds for it.
-    public init(_ graph: Census.Graph, products: [Census.Package.ID: [String]] = [:]) {
+    /// condition, those that take it so, the library products `products` holds for it, and the description
+    /// `descriptions` holds for it.
+    public init(_ graph: Census.Graph, products: [Census.Package.ID: [String]] = [:], descriptions: [Census.Package.ID: String] = [:]) {
         var package: [Census.Revision.ID: Census.Package.ID] = [:]
         for node in graph.nodes { package[node.revision] = package[node.revision] ?? node.package }
         var takes: [Census.Revision.ID: Set<Census.Package.ID>] = [:]
@@ -40,6 +41,7 @@ extension Census.Catalogue {
                 Entry(
                     repository: Census.Repository.ID(node.package.underlying),
                     layer: node.layer,
+                    description: descriptions[node.package],
                     products: (products[node.package] ?? []).sorted {
                         $0.utf8.lexicographicallyPrecedes($1.utf8)
                     },
@@ -60,6 +62,7 @@ extension Census.Catalogue {
                 Entry(
                     repository: entry.repository,
                     layer: entry.layer,
+                    description: entry.description,
                     products: entry.products,
                     takes: entry.takes.filter { !hidden($0) },
                     taken: entry.taken.filter { !hidden($0) }

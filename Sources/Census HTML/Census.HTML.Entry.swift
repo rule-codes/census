@@ -10,11 +10,13 @@
         /// depends on and what depends on it, and its latest checks and lint counts.
         public struct Entry: Sendable {
             let entry: Census.Catalogue.Entry
+            let licence: Census.Catalogue.Licence?
             let checks: Table
             let lint: Lint
 
-            public init(_ entry: Census.Catalogue.Entry, checks: [Census.Check], lint: [Census.Lint]) {
+            public init(_ entry: Census.Catalogue.Entry, licence: Census.Catalogue.Licence? = nil, checks: [Census.Check], lint: [Census.Lint]) {
                 self.entry = entry
+                self.licence = licence
                 self.checks = Table(
                     heads: ["Check", "State", "Since", "Detail"],
                     rows: checks.map { check in
@@ -47,9 +49,14 @@
 
     extension Census.HTML.Entry: HTML.View {
         public var body: some HTML.View {
-            HTML.p {
-                "A Swift package of the \(Census.HTML.Catalogue.title(of: entry.layer).lowercased()) layer."
-            }.class(HTML.Site.Class.lead)
+            if let description = entry.description {
+                HTML.p { description }.class(HTML.Site.Class.lead)
+                HTML.p { "A Swift package of the \(Census.HTML.Catalogue.title(of: entry.layer).lowercased()) layer." }
+            } else {
+                HTML.p {
+                    "A Swift package of the \(Census.HTML.Catalogue.title(of: entry.layer).lowercased()) layer."
+                }.class(HTML.Site.Class.lead)
+            }
             HTML.p {
                 HTML.a(href: .init(value: source)) { "Source on GitHub" }
                 " · "
@@ -59,6 +66,15 @@
             }
             HTML.h2 { "Use it" }
             HTML.Site.Code(dependency)
+            if let licence {
+                HTML.h2 { "Licence" }
+                HTML.p {
+                    licence.text
+                    " "
+                    HTML.a(href: .init(value: licence.address)) { licence.label }
+                    "."
+                }
+            }
             HTML.h2 { "Products" }
             if entry.products.isEmpty {
                 HTML.p { "It vends no library product." }

@@ -23,11 +23,11 @@
         static let text: [Census.Inventory.Table: Swift.String] = [
             .repositories: """
             [
-            {"path":"swift-atoms/swift-alpha","origin":"swift-atoms/swift-alpha","organization":"swift-atoms","layer":"","head":"000000000000000000000000000000000000000a","dirty":false,"class":"","destination":"","metadata_unread":"","governs":""},
-            {"path":"swift-molecules/swift-alpha-beta","origin":"swift-molecules/swift-alpha-beta","organization":"swift-molecules","layer":"","head":"000000000000000000000000000000000000000b","dirty":false,"class":"library","destination":"","metadata_unread":"","governs":""},
-            {"path":"invented/swift-delta","origin":"","organization":"invented","layer":"","head":"000000000000000000000000000000000000000c","dirty":true,"class":"pre-institute","destination":"swift-molecules","metadata_unread":"","governs":""},
-            {"path":"swift-atoms/.github","origin":"swift-atoms/.github","organization":"swift-atoms","layer":"atoms","head":"000000000000000000000000000000000000000d","dirty":false,"class":"none","destination":"","metadata_unread":"","governs":"swift-atoms,swift-molecules"},
-            {"path":"swift-molecules/.github","origin":"swift-molecules/.github","organization":"swift-molecules","layer":"molecules","head":"000000000000000000000000000000000000000e","dirty":false,"class":"","destination":"","metadata_unread":"invented: unread","governs":""}
+            {"path":"swift-atoms/swift-alpha","origin":"swift-atoms/swift-alpha","organization":"swift-atoms","layer":"","head":"000000000000000000000000000000000000000a","dirty":false,"class":"","destination":"","metadata_unread":"","governs":"","description":"An invented atom."},
+            {"path":"swift-molecules/swift-alpha-beta","origin":"swift-molecules/swift-alpha-beta","organization":"swift-molecules","layer":"","head":"000000000000000000000000000000000000000b","dirty":false,"class":"library","destination":"","metadata_unread":"","governs":"","description":""},
+            {"path":"invented/swift-delta","origin":"","organization":"invented","layer":"","head":"000000000000000000000000000000000000000c","dirty":true,"class":"pre-institute","destination":"swift-molecules","metadata_unread":"","governs":"","description":""},
+            {"path":"swift-atoms/.github","origin":"swift-atoms/.github","organization":"swift-atoms","layer":"atoms","head":"000000000000000000000000000000000000000d","dirty":false,"class":"none","destination":"","metadata_unread":"","governs":"swift-atoms,swift-molecules","description":""},
+            {"path":"swift-molecules/.github","origin":"swift-molecules/.github","organization":"swift-molecules","layer":"molecules","head":"000000000000000000000000000000000000000e","dirty":false,"class":"","destination":"","metadata_unread":"invented: unread","governs":"","description":""}
             ]
             """,
             .packages: """
@@ -89,6 +89,7 @@
                 reading.revisions.map(\.metadata.class) == [nil, .library, .preInstitute(destination: "swift-molecules"), Census.Repository.Class.none, nil]
             )
             #expect(reading.revisions.map(\.metadata.unread) == [nil, nil, nil, nil, "invented: unread"])
+            #expect(reading.revisions.map(\.description) == ["An invented atom.", nil, nil, nil, nil])
             #expect(reading.revisions.prefix(3).map(\.revision.repository.origin?.description) == ["swift-atoms/swift-alpha", "swift-molecules/swift-alpha-beta", nil])
             #expect(reading.revisions.map(\.revision.dirty) == [false, false, true, false, false])
             #expect(reading.revisions.map(\.revision.commit.rawValue.last) == ["a", "b", "c", "d", "e"])
@@ -221,7 +222,7 @@
         func `metadata that states no layer, no class or a destination out of place is refused`(_ column: Swift.String, _ value: Swift.String) throws {
             var text = Self.text
             text[.repositories] = #"""
-                [{"path":"swift-atoms/swift-alpha","origin":"swift-atoms/swift-alpha","organization":"swift-atoms","layer":"","head":"000000000000000000000000000000000000000a","dirty":false,"class":"","destination":"","metadata_unread":"","governs":""}]
+                [{"path":"swift-atoms/swift-alpha","origin":"swift-atoms/swift-alpha","organization":"swift-atoms","layer":"","head":"000000000000000000000000000000000000000a","dirty":false,"class":"","destination":"","metadata_unread":"","governs":"","description":""}]
                 """#.replacing(#""\#(column)":"""#, with: #""\#(column)":"\#(value)""#)
             for table in Census.Inventory.Table.allCases where table != .repositories { text[table] = "[]" }
             #expect(throws: Census.Inventory.Error.column(.repositories, row: 0, column)) {
@@ -232,7 +233,7 @@
         @Test func `pre-institute without a destination is refused`() throws {
             var text = Self.text
             text[.repositories] =
-                #"[{"path":"invented/swift-delta","origin":"","organization":"invented","layer":"","head":"000000000000000000000000000000000000000c","dirty":true,"class":"pre-institute","destination":"","metadata_unread":"","governs":""}]"#
+                #"[{"path":"invented/swift-delta","origin":"","organization":"invented","layer":"","head":"000000000000000000000000000000000000000c","dirty":true,"class":"pre-institute","destination":"","metadata_unread":"","governs":"","description":""}]"#
             for table in Census.Inventory.Table.allCases where table != .repositories { text[table] = "[]" }
             #expect(throws: Census.Inventory.Error.column(.repositories, row: 0, "destination")) {
                 try Census.Run.Reading(Census.Inventory.Tables(text: text), name: "invented", at: .init(secondsSinceUnixEpoch: 0))

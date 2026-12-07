@@ -64,20 +64,22 @@
 
         /// The catalogue: `{"packages": [...]}`, the lowest layer first and then by name.
         public init(catalogue: Census.Catalogue) {
-            self = .object([("packages", .array(catalogue.entries.map(JSON.init)))])
+            self = .object([("packages", .array(catalogue.entries.map { JSON($0) }))])
         }
 
-        /// One library of the catalogue: its `repository`, `name` and `layer`, the library `products` it vends, the
-        /// libraries it `takes` and those it is `taken` by.
-        public init(_ entry: Census.Catalogue.Entry) {
+        /// One library of the catalogue: its `repository`, `name` and `layer`, its `description` or null, the library
+        /// `products` it vends, the libraries it `takes` and those it is `taken` by; with `licence`, what is said of
+        /// its licence and where that licence is.
+        public init(_ entry: Census.Catalogue.Entry, licence: Census.Catalogue.Licence? = nil) {
             self = .object([
                 ("repository", .string(entry.repository.underlying)),
                 ("name", .string(entry.name)),
                 ("layer", .string(entry.layer.description)),
+                ("description", entry.description.map(JSON.string) ?? .null),
                 ("products", .array(entry.products.map(JSON.string))),
                 ("takes", .array(entry.takes.map { .string($0.underlying) })),
                 ("taken", .array(entry.taken.map { .string($0.underlying) })),
-            ])
+            ] + (licence.map { [("licence", JSON.object([("text", .string($0.text)), ("address", .string($0.address))]))] } ?? []))
         }
 
         /// How the catalogue's libraries stand: `{"packages": n, "work": n, "platforms": [...]}`, each platform with its
