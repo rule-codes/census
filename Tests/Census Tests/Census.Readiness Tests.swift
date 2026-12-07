@@ -16,6 +16,10 @@ import Time
         .init(repository: "invented/alpha", head: head, tool: tool, findings: findings, run: "", at: .init(secondsSinceUnixEpoch: 1))
     }
 
+    static var clean: [Census.Lint] {
+        Census.Lint.Tool.allCases.map { lint($0, 0) }
+    }
+
     static var green: [Census.Check] {
         Census.Check.Kind.allCases.map { check($0, .green) }
     }
@@ -23,7 +27,7 @@ import Time
     @Test func `a repository whose every gate holds at its head is ready`() {
         var checks = Self.green.filter { $0.kind != .windows && $0.kind != .allocations }
         checks += [Self.check(.windows, .excepted), Self.check(.allocations, .excepted)]
-        let readiness = Census.Readiness(repository: "invented/alpha", head: Self.head, checks: checks, lint: [Self.lint(.swiftLinter, 0)])
+        let readiness = Census.Readiness(repository: "invented/alpha", head: Self.head, checks: checks, lint: Self.clean)
         #expect(readiness.missing == [])
         #expect(readiness.isReady)
     }
@@ -50,12 +54,17 @@ import Time
         var checks = Self.green.filter { $0.kind != .macos && $0.kind != .linux }
         checks += [Self.check(.macos, .green, at: 1), Self.check(.macos, .notrun, at: 2)]
         checks += [Self.check(.linux, .green, at: 1), Self.check(.linux, .red, at: 2)]
-        let readiness = Census.Readiness(repository: "invented/alpha", head: Self.head, checks: checks, lint: [Self.lint(.swiftLinter, 0)])
+        let readiness = Census.Readiness(repository: "invented/alpha", head: Self.head, checks: checks, lint: Self.clean)
         #expect(readiness.missing == ["linux: red"])
     }
 
-    @Test func `a repository with no head or no lint is not ready`() {
+    @Test func `a repository with no head, or a lint tool that did not measure its head, is not ready`() {
         #expect(Census.Readiness(repository: "invented/alpha", head: nil, checks: Self.green, lint: []).missing == ["no head read"])
-        #expect(Census.Readiness(repository: "invented/alpha", head: Self.head, checks: Self.green, lint: []).missing == ["lint: not measured"])
+        #expect(
+            Census.Readiness(repository: "invented/alpha", head: Self.head, checks: Self.green, lint: [Self.lint(.swiftlint, 0)]).missing == [
+                "lint: swift-linter not measured", "lint: swift-format not measured",
+            ]
+        )
+        #expect(Census.Readiness(repository: "invented/alpha", head: Self.head, checks: Self.green, lint: Self.clean.map { _ in Self.lint(.swiftLinter, 0, head: Self.other) }).missing.count == 3)
     }
 }

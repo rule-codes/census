@@ -4,7 +4,7 @@ public import Tagged
 import Time
 
 extension Census {
-    /// Whether a repository is ready for its tag at one head: its lint finds no error or warning there, every platform
+    /// Whether a repository is ready for its tag at one head: every lint tool measured that head and found no error or warning there, every platform
     /// check of that head is green or excepted, `validate` is green and `allocations` green or excepted. What is
     /// missing names each gate that does not hold, such as `macos: red` or `windows: no check`.
     public struct Readiness: Hashable, Sendable {
@@ -38,15 +38,15 @@ extension Census.Readiness {
         }
         var missing: [String] = []
         let measured = lint.filter { $0.head == head && $0.measured }
-        if measured.isEmpty {
-            missing.append("lint: not measured")
-        } else {
-            let findings = measured.filter { $0.findings > 0 }
-            if !findings.isEmpty {
-                let total = findings.reduce(0) { $0 + Int(clamping: $1.findings) }
-                let tools = findings.map { "\($0.tool) \(Int(clamping: $0.findings))" }.joined(separator: ", ")
-                missing.append("lint: \(total) findings (\(tools))")
-            }
+        // WHY: a tool that did not measure the head says nothing of its findings, so the lint is 0 only when all did.
+        for tool in Census.Lint.Tool.allCases where !measured.contains(where: { $0.tool == tool }) {
+            missing.append("lint: \(tool) not measured")
+        }
+        let findings = measured.filter { $0.findings > 0 }
+        if !findings.isEmpty {
+            let total = findings.reduce(0) { $0 + Int(clamping: $1.findings) }
+            let tools = findings.map { "\($0.tool) \(Int(clamping: $0.findings))" }.joined(separator: ", ")
+            missing.append("lint: \(total) findings (\(tools))")
         }
         var states: [Census.Check.Kind: Census.Check.State] = [:]
         for check in checks.sorted(by: { $0.at.seconds < $1.at.seconds }) where check.head == head {

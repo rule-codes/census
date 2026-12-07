@@ -32,7 +32,7 @@
             }
             guard record.isObject else { throw .sweep("not an object") }
             let platform = Swift.String(record["platform"])
-            guard let kind = Census.Check.Kind(rawValue: platform) else { throw .sweep("no platform this census knows: \(platform)") }
+            guard let kind = Census.Check.Kind(rawValue: platform), kind.isPlatform else { throw .sweep("no platform this census knows: \(platform)") }
             let run = Swift.String(record["run"])
             guard !run.isEmpty else { throw .sweep("no run") }
             let at: Time.Instant

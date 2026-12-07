@@ -435,8 +435,8 @@
 
     extension Census.Laws {
         /// Every law of the allocation counts that `store` breaks: the gates are checks of their own kind; a sweep's
-        /// counts of a repository replace those held as a whole; an earlier sweep's leave them; and a count with no
-        /// public call leaves the repository none.
+        /// counts of a repository replace those held as a whole; an earlier sweep's leave them, even after a later
+        /// check that left none; and a count with no public call leaves the repository none.
         static func allocations<Database: ISO.`9075`.Database>(
             of store: Census.Store<Database>
         ) async throws(ISO.`9075`.Error) -> [Violation] {
@@ -501,6 +501,8 @@
 
             _ = try await store.record(sweep(at: 7_000, state: .excepted, calls: [], uncounted: []))
             expect("a count with no public call leaves none", try await store.allocations(repository: lambda), Census.Allocations(counts: [], uncounted: []))
+            _ = try await store.record(sweep(at: 6_500, state: .red, calls: [("Lambda.d()", 1, 0)], uncounted: []))
+            expect("an earlier sweep leaves none after a later check", try await store.allocations(repository: lambda).counts, [])
             return violations
         }
     }

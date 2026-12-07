@@ -10,7 +10,7 @@
 
     extension Census.Store {
         /// Puts the allocation counts of `sweep` in the place of those held, for each repository whose allocations it
-        /// checked or counted, when no count held of that repository is of a later sweep. So a count that fell away
+        /// checked or counted, when no count, and no `allocations` check, held of that repository is of a later sweep. So a count that fell away
         /// is gone, and a count of a repository with no public call leaves it none.
         static func replaceAllocations(
             of sweep: Census.Sweep,
@@ -25,7 +25,10 @@
                     .fetch.one(connection).flatMap { $0 }
                 let uncounted = try Census.Allocation.Uncounted.Record.where { $0.repository.eq(repository) }.select { $0.at.max() }
                     .fetch.one(connection).flatMap { $0 }
-                let latest = [counted, uncounted].compactMap { $0 }.map(\.seconds).max()
+                let checked = try Census.Check.Record.where { $0.repository.eq(repository) && $0.kind.eq(Census.Check.Kind.allocations.rawValue) }
+                    .select { $0.at.max() }
+                    .fetch.one(connection).flatMap { $0 }
+                let latest = [counted, uncounted, checked].compactMap { $0 }.map(\.seconds).max()
                 if let latest, latest > sweep.at.seconds { continue }
                 try #sql(
                     """
