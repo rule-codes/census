@@ -225,7 +225,6 @@ let package = Package(
         .target(
             name: "Census Site",
             dependencies: [
-                .product(name: "Cardinal", package: "cardinal"),
                 .product(name: "Operation", package: "operation"),
                 .target(name: "Census"),
                 .target(name: "Census API"),

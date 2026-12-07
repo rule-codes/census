@@ -1,6 +1,5 @@
 #if Site
     public import Byte
-    import Cardinal
     public import Census
     public import Census_API
     public import Census_HTML
@@ -204,12 +203,11 @@
                     if json { return Self.copy(JSON(entry)) }
                     let checks = try await pages.checks(repository: entry.repository, kind: nil, state: nil)
                     let lint = try await pages.lint(repository: entry.repository, tool: nil)
-                    let worklist = try await pages.worklist(run: nil, repository: entry.repository)
                     return Self.page(
                         in: setting,
                         title: entry.name,
                         copy: Census.Pages.address(entry: entry.repository, form: .json),
-                        content: Census.HTML.Entry(entry, checks: checks, lint: lint, work: Cardinal(Swift.UInt(worklist.items.count)))
+                        content: Census.HTML.Entry(entry, checks: checks, lint: lint)
                     )
                 },
                 status: { application in

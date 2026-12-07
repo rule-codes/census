@@ -1,5 +1,4 @@
 #if HTML
-    public import Cardinal
     public import Census
     import Census_API
     public import HTML
@@ -13,19 +12,11 @@
             let entry: Census.Catalogue.Entry
             let checks: Checks
             let lint: Lint
-            let work: Cardinal
 
-            /// `work` is how many items the work list holds for it.
-            public init(
-                _ entry: Census.Catalogue.Entry,
-                checks: [Census.Check],
-                lint: [Census.Lint],
-                work: Cardinal
-            ) {
+            public init(_ entry: Census.Catalogue.Entry, checks: [Census.Check], lint: [Census.Lint]) {
                 self.entry = entry
                 self.checks = Checks(checks)
                 self.lint = Lint(lint)
-                self.work = work
             }
         }
     }
@@ -59,9 +50,7 @@
                 " · "
                 HTML.a(href: .init(value: source + "#readme")) { "README" }
                 " · "
-                HTML.a(href: .init(value: Census.Pages.address(worklist: entry.repository))) {
-                    work == 1 ? "1 item of work" : "\(Swift.Int(clamping: work)) items of work"
-                }
+                HTML.a(href: .init(value: Census.Pages.address(worklist: entry.repository))) { "Work list" }
             }
             HTML.h2 { "Use it" }
             HTML.Site.Code(dependency)
