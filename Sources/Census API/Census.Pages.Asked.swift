@@ -10,12 +10,13 @@
         /// `/repositories/<owner>/<name>` that of one repository, `/repositories/findings` the findings,
         /// `/repositories/runs` the runs, `/repositories/checks` the latest checks, `/repositories/lint` the latest lint
         /// counts, `/repositories/rules` the lint counts by rule, `/repositories/sweeps` the sweeps,
-        /// `/repositories/harness` the latest results of the harness, and `/repositories/results` and
+        /// `/repositories/harness` the latest results of the harness, `/repositories/counts` the allocation counts,
+        /// `/repositories/ready` whether each repository is ready for its tag, and `/repositories/results` and
         /// `/repositories/days` the results and days of one repository. `?run=<number>` asks an earlier run, and
         /// `?rule=<rule>` on the findings one rule, spelled with hyphens (`layer-direction`). The checks take
         /// `?repository=<owner>/<name>`, `?kind=<kind>` and `?state=<state>`, and the lint counts `?repository=` and
         /// `?tool=<tool>`; the rules also `?rule=<rule>`; the sweeps `?kind=` and `?sweep=<number>`; the harness
-        /// `?repository=` and `?tool=<tool>`; the results and days `?repository=`, which they need, and `?kind=`. The
+        /// `?repository=` and `?tool=<tool>`; the counts and readiness `?repository=`; the results and days `?repository=`, which they need, and `?kind=`. The
         /// last segment with `.json` asks the JSON copy.
         public struct Asked: Swift.Sendable {
             public let call: Call
@@ -114,6 +115,12 @@
             case 1 where segments[0] == "harness":
                 let tool = query["tool"].flatMap { $0.isEmpty ? nil : $0 }
                 self.init(call: .harness(.init(repository: query["repository"].map { Census.Repository.ID($0) }, tool: tool)), form: form)
+
+            case 1 where segments[0] == "counts":
+                self.init(call: .counts(.init(repository: query["repository"].map { Census.Repository.ID($0) })), form: form)
+
+            case 1 where segments[0] == "ready":
+                self.init(call: .ready(.init(repository: query["repository"].map { Census.Repository.ID($0) })), form: form)
 
             case 1 where segments[0] == "traits":
                 guard let repository = query["repository"], !repository.isEmpty else { return nil }
@@ -252,6 +259,16 @@
             var parameters = ["repository=\(repository.underlying)"]
             if let run { parameters.append("run=\(run.underlying)") }
             return root + "/traits" + (form == .json ? ".json" : "") + "?" + parameters.joined(separator: "&")
+        }
+
+        /// The address of the allocation counts of `repository`, or of every repository.
+        public static func address(counts repository: Census.Repository.ID?, form: Form = .page) -> Swift.String {
+            root + "/counts" + (form == .json ? ".json" : "") + (repository.map { "?repository=\($0.underlying)" } ?? "")
+        }
+
+        /// The address of whether `repository`, or every repository, is ready for its tag.
+        public static func address(ready repository: Census.Repository.ID?, form: Form = .page) -> Swift.String {
+            root + "/ready" + (form == .json ? ".json" : "") + (repository.map { "?repository=\($0.underlying)" } ?? "")
         }
 
         /// The address of the latest lint counts of `repository`, or of every repository, for `tool`, or for every

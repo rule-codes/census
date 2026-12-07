@@ -2,7 +2,8 @@ public import Time
 
 extension Census {
     /// What one sweep recorded: one workflow run that built and tested every repository on one kind of build, and on
-    /// some Linux sweeps also counted each repository's lint findings, by tool and by rule.
+    /// some Linux sweeps also counted each repository's lint findings, by tool and by rule, and checked its two gates,
+    /// `allocations` and `validate`, with the allocation counts of its public calls.
     public struct Sweep: Hashable, Sendable {
         public let kind: Census.Check.Kind
         /// The address of the workflow run.
@@ -24,6 +25,11 @@ extension Census {
         public let lint: [Census.Lint]
         /// The count of each rule of each measured lint, by repository.
         public let rules: [Census.Lint.Count]
+        /// The checks of the two gates, `allocations` and `validate`, which are no result of the sweep's kind.
+        public let gates: [Census.Check]
+        /// Each public call counted, and each declaration not counted, of the repositories whose allocations it checked.
+        public let counts: [Census.Allocation.Count]
+        public let uncounted: [Census.Allocation.Uncounted]
 
         public init(
             kind: Census.Check.Kind,
@@ -37,7 +43,10 @@ extension Census {
             jobs: [Job] = [],
             results: [Census.Result],
             lint: [Census.Lint],
-            rules: [Census.Lint.Count] = []
+            rules: [Census.Lint.Count] = [],
+            gates: [Census.Check] = [],
+            counts: [Census.Allocation.Count] = [],
+            uncounted: [Census.Allocation.Uncounted] = []
         ) {
             self.kind = kind
             self.run = run
@@ -51,11 +60,14 @@ extension Census {
             self.results = results
             self.lint = lint
             self.rules = rules
+            self.gates = gates
+            self.counts = counts
+            self.uncounted = uncounted
         }
     }
 }
 
 extension Census.Sweep {
-    /// The checks its results make.
-    public var checks: [Census.Check] { results.map(\.check) }
+    /// The checks its results make, and the checks of its gates.
+    public var checks: [Census.Check] { results.map(\.check) + gates }
 }

@@ -400,6 +400,7 @@ let package = Package(
                 .product(name: "IETF RFC 9110", package: "ietf-rfc-9110"),
                 .product(name: "SQLite", package: "sqlite"),
                 .product(name: "Tagged", package: "tagged"),
+                .product(name: "Time", package: "time"),
             ]
         ),
         .testTarget(

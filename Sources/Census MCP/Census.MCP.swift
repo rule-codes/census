@@ -34,7 +34,11 @@
                     repository: whether the tool's change was kept, why, and the findings before and after; a kept \
                     change is in the repository only once it was applied there. census_traits is what each manifest of one repository asks of \
                     each dependency and what it has to: the traits behind each product it takes, and the traits it \
-                    names without need. census_results is every result of \
+                    names without need. census_counts is the latest allocation count of each repository: each \
+                    public call with its count, what it expects and whether it held, and each declaration not counted \
+                    with its reason. census_ready says whether each repository is ready for its tag at the head the \
+                    census read last, and names what is missing: lint findings, a platform check that is not green or \
+                    excepted, validate not green, allocations not green or excepted. census_results is every result of \
                     one repository in the last 14 days, with its reason, tests and test seconds; census_days its \
                     daily summaries over 90 days.
                     """,
@@ -163,6 +167,20 @@
                     return .results(.init(repository: .init(repository), kind: try Self.word(arguments, "kind", as: Census.Check.Kind.self)))
                 },
                 Self.tool(
+                    "census_counts",
+                    "The latest allocation count of each repository: each public call counted with its count, what it expects and whether it held, and each declaration not counted with its reason.",
+                    [repository]
+                ) { arguments throws(Refusal) in
+                    .counts(.init(repository: Self.text(arguments["repository"]).map { Census.Repository.ID($0) }))
+                },
+                Self.tool(
+                    "census_ready",
+                    "Whether each repository is ready for its tag at the head the census read last, and what is missing: lint findings, platform checks, validate and allocations.",
+                    [repository]
+                ) { arguments throws(Refusal) in
+                    .ready(.init(repository: Self.text(arguments["repository"]).map { Census.Repository.ID($0) }))
+                },
+                Self.tool(
                     "census_harness",
                     "The latest result of the harness in each repository for each tool: whether its change was kept, why, and the findings before and after.",
                     [repository, harnessTool]
@@ -272,6 +290,12 @@
 
             case .harness(let application):
                 JSON(harness: try await pages.harness(repository: application.input.repository, tool: application.input.tool))
+
+            case .counts(let application):
+                JSON(allocations: try await pages.counts(repository: application.input.repository))
+
+            case .ready(let application):
+                JSON(ready: try await pages.ready(repository: application.input.repository))
 
             case .traits(let application):
                 JSON(traits: try await pages.traits(run: application.input.run, repository: application.input.repository))

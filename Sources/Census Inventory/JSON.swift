@@ -53,6 +53,20 @@
             self = .object([("harness", .array(harness.map(JSON.init)))])
         }
 
+        /// The allocation counts: `{"counts": [...], "uncounted": [...]}`, by repository, target and call, and by
+        /// repository, reason, target and declaration.
+        public init(allocations: Census.Allocations) {
+            self = .object([
+                ("counts", .array(allocations.counts.map(JSON.init))),
+                ("uncounted", .array(allocations.uncounted.map(JSON.init))),
+            ])
+        }
+
+        /// Whether each repository is ready for its tag: `{"ready": [...]}`, by repository.
+        public init(ready: [Census.Readiness]) {
+            self = .object([("ready", .array(ready.map(JSON.init)))])
+        }
+
         /// The trait sets of one repository's manifests: `{"traits": [...]}`, one object per manifest and
         /// dependency with the traits it `named`, the products it takes that are `required` to have one of their
         /// traits named, and the traits it names but does not `need`.
@@ -201,6 +215,45 @@
             ])
         }
 
+        /// A counted call: `repository`, `head`, `target`, `call`, `count`, `expected`, `state` (`held` or `over`), `run`,
+        /// and `at`.
+        public init(_ count: Census.Allocation.Count) {
+            self.init([
+                ("repository", .text(count.repository.underlying)),
+                ("head", .text(count.head.rawValue)),
+                ("target", .text(count.target)),
+                ("call", .text(count.call)),
+                ("count", .number(Int(clamping: count.count))),
+                ("expected", .number(Int(clamping: count.expected))),
+                ("state", .text(count.held ? "held" : "over")),
+                ("run", .text(count.run)),
+                ("at", .number(Int(clamping: count.at.seconds))),
+            ])
+        }
+
+        /// A declaration not counted: `repository`, `head`, `target`, `declaration`, `reason`, `run`, and `at`.
+        public init(_ uncounted: Census.Allocation.Uncounted) {
+            self.init([
+                ("repository", .text(uncounted.repository.underlying)),
+                ("head", .text(uncounted.head.rawValue)),
+                ("target", .text(uncounted.target)),
+                ("declaration", .text(uncounted.declaration)),
+                ("reason", .text(uncounted.reason)),
+                ("run", .text(uncounted.run)),
+                ("at", .number(Int(clamping: uncounted.at.seconds))),
+            ])
+        }
+
+        /// A repository's readiness: `repository`, `head` (absent when none is read), `ready`, and what is `missing`.
+        public init(_ readiness: Census.Readiness) {
+            self = .object([
+                ("repository", .string(readiness.repository.underlying)),
+                ("head", readiness.head.map { .string($0.rawValue) } ?? .null),
+                ("ready", .bool(readiness.isReady)),
+                ("missing", .array(readiness.missing.map(JSON.string))),
+            ])
+        }
+
         /// A count by rule: `repository`, `head`, `tool`, `rule`, `severity`, `findings`, `run`, and `at`.
         public init(_ count: Census.Lint.Count) {
             self.init([
@@ -344,7 +397,8 @@
         /// The record of the sweep `work` describes, as the census reads it (``Census/Sweep/init(parsing:organization:)``):
         /// its `platform`, `run`, `started`, `finished`, `partial`, `rule`, `swift` and `image`, its `jobs`, the
         /// `counts` of its outcomes by state, the `heads` it read, its `parts` with their timings and their jobs'
-        /// times, its `results` (``Census/Sweep/Work/outcomes``) and its `lint`. The toolchain is the first part's
+        /// times, its `results` (``Census/Sweep/Work/outcomes``), its `lint`, and its two gates, `allocations` and
+        /// `validate`, one object per repository each, by name. The toolchain is the first part's
         /// that names one. A job whose name ends in a part's id in parentheses, `sweep / Part (linux-1)`, is that
         /// part's job.
         public init(record work: Census.Sweep.Work) {
@@ -385,6 +439,8 @@
                 ("parts", .array(parts)),
                 ("results", .array(outcomes)),
                 ("lint", .init(lint: work.lint)),
+                ("allocations", .array(work.allocations.sorted { Swift.String($0["name"]) < Swift.String($1["name"]) })),
+                ("validate", .array(work.validate.sorted { Swift.String($0["name"]) < Swift.String($1["name"]) })),
             ])
         }
 

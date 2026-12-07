@@ -128,6 +128,26 @@
                         content: Census.HTML.Traits(traits)
                     )
                 },
+                counts: { application in
+                    let allocations = try await application.run(on: pages)
+                    let input = application.input
+                    if json { return Self.copy(JSON(allocations: allocations)) }
+                    return Self.page(
+                        title: input.repository.map { "Allocation counts of \($0.underlying)" } ?? "Allocation counts",
+                        copy: Census.Pages.address(counts: input.repository, form: .json),
+                        content: Census.HTML.Counts(allocations)
+                    )
+                },
+                ready: { application in
+                    let ready = try await application.run(on: pages)
+                    let input = application.input
+                    if json { return Self.copy(JSON(ready: ready)) }
+                    return Self.page(
+                        title: input.repository.map { "Readiness of \($0.underlying)" } ?? "Readiness",
+                        copy: Census.Pages.address(ready: input.repository, form: .json),
+                        content: Census.HTML.Ready(ready)
+                    )
+                },
                 results: { application in
                     let results = try await application.run(on: pages)
                     let input = application.input

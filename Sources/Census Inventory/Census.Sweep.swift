@@ -17,7 +17,11 @@
         /// `reason`, or one read from its state and detail, its `tests`, `test_seconds` and `seconds`. A lint result
         /// gives each tool a count when the tool measured it: a record that names `unmeasured_tools` measured each
         /// tool it counts and does not name there; an older one measured every tool or none, as its `measured`
-        /// says. Its `rules` count each rule and severity of a measured tool. A platform this census does not know,
+        /// says. Its `rules` count each rule and severity of a measured tool. Each of its `allocations` and
+        /// `validate` is the check of that gate of one repository at its `sha`, with its `state` and `detail`; an
+        /// allocation's `lines` are those `rule codes allocations --count --json` printed: a line with `call` is a
+        /// counted call, with its `target`, `count`, `expected` and `verdict` (`held` or `over`), and a line with
+        /// `declaration` is one not counted, with its `target` and `reason`. A platform this census does not know,
         /// a missing `run`, and a `finished` that is no RFC 3339 time are errors.
         public init(parsing bytes: [Swift.UInt8], organization: GitHub.Owner.Login) throws(Census.Inventory.Error) {
             let record: JSON
@@ -114,6 +118,57 @@
                     )
                 }
             }
+            var gates: [Census.Check] = []
+            var counts: [Census.Allocation.Count] = []
+            var uncounted: [Census.Allocation.Uncounted] = []
+            for (gate, key) in [(Census.Check.Kind.allocations, "allocations"), (.validate, "validate")] {
+                for result in record[key].array ?? [] {
+                    guard
+                        let repository = repository(result),
+                        let head = Git.Object.ID(rawValue: Swift.String(result["sha"])),
+                        let state = Census.Check.State(rawValue: Swift.String(result["state"]))
+                    else { continue }
+                    gates.append(
+                        .init(repository: repository, head: head, kind: gate, state: state, detail: Swift.String(result["detail"]), run: run, at: at)
+                    )
+                    guard gate == .allocations else { continue }
+                    for line in result["lines"].array ?? [] {
+                        let target = Swift.String(line["target"])
+                        let call = Swift.String(line["call"])
+                        let declaration = Swift.String(line["declaration"])
+                        if !call.isEmpty, let count = Self.cardinal(line["count"]), let expected = Self.cardinal(line["expected"]) {
+                            let verdict = Swift.String(line["verdict"])
+                            let word = verdict.isEmpty ? Swift.String(line["state"]) : verdict
+                            counts.append(
+                                .init(
+                                    repository: repository,
+                                    head: head,
+                                    target: target,
+                                    call: call,
+                                    count: count,
+                                    expected: expected,
+                                    held: word.isEmpty ? (expected == 0 ? count == 0 : count <= expected) : word == "held",
+                                    run: run,
+                                    at: at
+                                )
+                            )
+                        } else if !declaration.isEmpty {
+                            let reason = Swift.String(line["reason"])
+                            uncounted.append(
+                                .init(
+                                    repository: repository,
+                                    head: head,
+                                    target: target,
+                                    declaration: declaration,
+                                    reason: reason.isEmpty ? "unknown" : reason,
+                                    run: run,
+                                    at: at
+                                )
+                            )
+                        }
+                    }
+                }
+            }
             self.init(
                 kind: kind,
                 run: run,
@@ -126,7 +181,10 @@
                 jobs: Self.jobs(record),
                 results: results,
                 lint: lint,
-                rules: rules
+                rules: rules,
+                gates: gates,
+                counts: counts,
+                uncounted: uncounted
             )
         }
 

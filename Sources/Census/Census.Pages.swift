@@ -2,7 +2,7 @@ public import Interface
 
 extension Census {
     /// What a client may ask of the census: the work list, the findings, the runs, the latest checks and lint
-    /// counts of the sweeps, the lint by rule, the sweeps themselves, the latest results of the harness, the trait sets of a repository's manifests, and each repository's results and days. Each
+    /// counts of the sweeps, the lint by rule, the sweeps themselves, the latest results of the harness, the allocation counts, whether each repository is ready for its tag, the trait sets of a repository's manifests, and each repository's results and days. Each
     /// question is a public reading page, served as a page, as its JSON copy and as an MCP tool, all from this one
     /// declaration.
     @Interface(inputConformances: ["Swift.Equatable", "Swift.Sendable"])
@@ -46,6 +46,14 @@ extension Census {
             /// what it has to: the traits it names, the traits that gate a product it takes, and the traits it names
             /// without need.
             func traits(run: Census.Run.ID?, repository: Census.Repository.ID) async throws(Census.Absence) -> [Census.Traits.Derived]
+            /// The latest allocation count of each repository, of every repository or of `repository` alone: each public
+            /// call counted, with its count, what it expects and whether it held, and each declaration not counted with
+            /// its reason.
+            func counts(repository: Census.Repository.ID?) async throws(Census.Absence) -> Census.Allocations
+            /// Whether each repository, or `repository` alone, is ready for its tag at the head the census read last:
+            /// its lint finds nothing there, every platform check is green or excepted, `validate` is green and
+            /// `allocations` green or excepted; with what is missing.
+            func ready(repository: Census.Repository.ID?) async throws(Census.Absence) -> [Census.Readiness]
             /// Every result of `repository` in the sweeps of the last 14 days, newest first, of every kind or of `kind`.
             func results(repository: Census.Repository.ID, kind: Census.Check.Kind?) async throws(Census.Absence) -> [Census.Result]
             /// The daily summaries of `repository` over the last 90 days, newest first, of every kind or of `kind`.

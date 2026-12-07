@@ -57,7 +57,8 @@ extension Census.Server.CLI.Record {
             abstract: "Write the record of a sweep and its platform's state from what the sweep's jobs left behind.",
             discussion: """
                 --work holds plan.json and heads.json, and what each part wrote: results-*.jsonl, timing-*.json and \
-                toolchain-*.json, and lint-*.jsonl from the lint. --sweeps is a checkout of the branch sweeps. The \
+                toolchain-*.json, lint-*.jsonl from the lint, and allocations-*.jsonl and validate-*.jsonl from the two \
+                gates, one line per repository. --sweeps is a checkout of the branch sweeps. The \
                 record is written to records/<platform>/<time>-<run>.json there, under <platform>-probe for --probe, and \
                 state/<platform>.json takes the sweep's heads, its green repositories and what it linted; a probe changes \
                 no state, and a --partial sweep keeps the heads of the last whole one. --run is the address of the \
@@ -121,7 +122,9 @@ extension Census.Server.CLI.Record {
                 timings: try await each("timing-", ".json"),
                 toolchains: try await each("toolchain-", ".json"),
                 jobs: await Self.jobs(of: run),
-                lint: try await each("lint-", ".jsonl")
+                lint: try await each("lint-", ".jsonl"),
+                allocations: try await each("allocations-", ".jsonl"),
+                validate: try await each("validate-", ".jsonl")
             )
             let file = "records/\(sweep.kind)/\(Self.stamp(now))-\(run.split(separator: "/").last.map(Swift.String.init) ?? "run").json"
             let record = JSON(record: sweep)

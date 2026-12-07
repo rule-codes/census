@@ -1,3 +1,21 @@
+TABLE "allocationCounts"
+  "repository" TEXT NOT NULL
+  "head" TEXT NOT NULL
+  "target" TEXT NOT NULL
+  "call" TEXT NOT NULL
+  "count" INT NOT NULL
+  "expected" INT NOT NULL
+  "held" BOOL NOT NULL
+  "run" TEXT NOT NULL
+  "at" TIMESTAMP NOT NULL
+TABLE "allocationUncounted"
+  "repository" TEXT NOT NULL
+  "head" TEXT NOT NULL
+  "target" TEXT NOT NULL
+  "declaration" TEXT NOT NULL
+  "reason" TEXT NOT NULL
+  "run" TEXT NOT NULL
+  "at" TIMESTAMP NOT NULL
 TABLE "checks"
   "repository" TEXT NOT NULL
   "head" TEXT NOT NULL

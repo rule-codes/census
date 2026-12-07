@@ -1,0 +1,61 @@
+import Cardinal
+import Census
+import Git
+import Testing
+import Time
+
+@Suite struct `Census.Readiness Tests` {
+    static let head = Git.Object.ID(rawValue: Swift.String(repeating: "a", count: 40))!
+    static let other = Git.Object.ID(rawValue: Swift.String(repeating: "b", count: 40))!
+
+    static func check(_ kind: Census.Check.Kind, _ state: Census.Check.State, head: Git.Object.ID = head, at: Int64 = 1) -> Census.Check {
+        .init(repository: "invented/alpha", head: head, kind: kind, state: state, detail: "", run: "", at: .init(secondsSinceUnixEpoch: at))
+    }
+
+    static func lint(_ tool: Census.Lint.Tool, _ findings: Cardinal, head: Git.Object.ID = head) -> Census.Lint {
+        .init(repository: "invented/alpha", head: head, tool: tool, findings: findings, run: "", at: .init(secondsSinceUnixEpoch: 1))
+    }
+
+    static var green: [Census.Check] {
+        Census.Check.Kind.allCases.map { check($0, .green) }
+    }
+
+    @Test func `a repository whose every gate holds at its head is ready`() {
+        var checks = Self.green.filter { $0.kind != .windows && $0.kind != .allocations }
+        checks += [Self.check(.windows, .excepted), Self.check(.allocations, .excepted)]
+        let readiness = Census.Readiness(repository: "invented/alpha", head: Self.head, checks: checks, lint: [Self.lint(.swiftLinter, 0)])
+        #expect(readiness.missing == [])
+        #expect(readiness.isReady)
+    }
+
+    @Test func `what is missing names each gate that does not hold`() {
+        var checks = Self.green.filter { ![.macos, .windows, .validate, .allocations].contains($0.kind) }
+        checks += [Self.check(.macos, .red), Self.check(.validate, .excepted), Self.check(.allocations, .green, head: Self.other)]
+        let readiness = Census.Readiness(
+            repository: "invented/alpha",
+            head: Self.head,
+            checks: checks,
+            lint: [Self.lint(.swiftLinter, 2), Self.lint(.swiftlint, 1), Self.lint(.swiftFormat, 0)]
+        )
+        #expect(
+            readiness.missing == [
+                "lint: 3 findings (swift-linter 2, swiftlint 1)", "macos: red", "windows: no check", "allocations: no check",
+                "validate: excepted",
+            ]
+        )
+        #expect(!readiness.isReady)
+    }
+
+    @Test func `a verdict of the head outlasts a later check that is none, and a later verdict wins`() {
+        var checks = Self.green.filter { $0.kind != .macos && $0.kind != .linux }
+        checks += [Self.check(.macos, .green, at: 1), Self.check(.macos, .notrun, at: 2)]
+        checks += [Self.check(.linux, .green, at: 1), Self.check(.linux, .red, at: 2)]
+        let readiness = Census.Readiness(repository: "invented/alpha", head: Self.head, checks: checks, lint: [Self.lint(.swiftLinter, 0)])
+        #expect(readiness.missing == ["linux: red"])
+    }
+
+    @Test func `a repository with no head or no lint is not ready`() {
+        #expect(Census.Readiness(repository: "invented/alpha", head: nil, checks: Self.green, lint: []).missing == ["no head read"])
+        #expect(Census.Readiness(repository: "invented/alpha", head: Self.head, checks: Self.green, lint: []).missing == ["lint: not measured"])
+    }
+}

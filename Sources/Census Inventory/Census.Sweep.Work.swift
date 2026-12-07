@@ -36,6 +36,11 @@
             public var jobs: [GitHub.Workflow.Run.Job]
             /// One object per repository the lint read: `name`, `sha`, `measured`, `findings` and more.
             public var lint: [JSON]
+            /// One object per repository whose allocations were counted: `name`, `sha`, `state`, `detail`, and the
+            /// `lines` `rule codes allocations --count --json` printed.
+            public var allocations: [JSON]
+            /// One object per repository `package validate` checked: `name`, `sha`, `state` and `detail`.
+            public var validate: [JSON]
 
             public init(
                 platform: Swift.String,
@@ -51,7 +56,9 @@
                 timings: [JSON] = [],
                 toolchains: [JSON] = [],
                 jobs: [GitHub.Workflow.Run.Job] = [],
-                lint: [JSON] = []
+                lint: [JSON] = [],
+                allocations: [JSON] = [],
+                validate: [JSON] = []
             ) {
                 self.platform = platform
                 self.probe = probe
@@ -67,6 +74,8 @@
                 self.toolchains = toolchains
                 self.jobs = jobs
                 self.lint = lint
+                self.allocations = allocations
+                self.validate = validate
             }
         }
     }

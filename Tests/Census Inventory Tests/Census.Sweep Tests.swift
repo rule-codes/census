@@ -132,6 +132,48 @@
             )
         }
 
+        /// A Linux release record with the two gates: alpha's allocations counted (one call held, one over, one
+        /// declaration not counted), beta's excepted with no public call, and validate green and red.
+        static let recordWithGates = #"""
+            {
+              "platform": "linux-release",
+              "run": "https://invented.example/runs/12",
+              "finished": "2026-01-02T04:05:06Z",
+              "results": [
+                {"name": "alpha", "sha": "000000000000000000000000000000000000000a", "state": "green", "detail": "its tests pass"}
+              ],
+              "allocations": [
+                {"name": "alpha", "sha": "000000000000000000000000000000000000000a", "state": "red", "detail": "a count did not hold",
+                 "lines": [
+                   {"target": "Alpha", "call": "Alpha.init()", "count": 0, "expected": 0, "verdict": "held", "written": "generated"},
+                   {"target": "Alpha", "call": "Alpha.grow(_:)", "count": 3, "expected": 1, "verdict": "over", "written": "by hand"},
+                   {"target": "Alpha", "declaration": "Alpha.map(_:)", "reason": "generic"},
+                   {"package": "alpha", "state": "red", "counted": 2, "over": 1, "not counted": 1}
+                 ]},
+                {"name": "beta", "sha": "000000000000000000000000000000000000000b", "state": "excepted", "detail": "no public call", "lines": []}
+              ],
+              "validate": [
+                {"name": "alpha", "sha": "000000000000000000000000000000000000000a", "state": "green", "detail": ""},
+                {"name": "beta", "sha": "000000000000000000000000000000000000000b", "state": "red", "detail": "README-family-unset"}
+              ]
+            }
+            """#
+
+        @Test func `a record holds the checks of its gates and its allocation counts`() throws {
+            let sweep = try Self.parsed(Self.recordWithGates)
+            #expect(sweep.kind == .linuxRelease)
+            #expect(sweep.results.count == 1)
+            #expect(sweep.gates.map(\.kind) == [.allocations, .allocations, .validate, .validate])
+            #expect(sweep.gates.map(\.state) == [.red, .excepted, .green, .red])
+            #expect(sweep.checks.count == 5)
+            #expect(sweep.counts.map(\.call) == ["Alpha.init()", "Alpha.grow(_:)"])
+            #expect(sweep.counts.map(\.held) == [true, false])
+            #expect(sweep.counts.map(\.count) == [0, 3])
+            #expect(sweep.counts.allSatisfy { $0.repository == "rule-codes/alpha" && $0.target == "Alpha" })
+            #expect(sweep.uncounted.map(\.declaration) == ["Alpha.map(_:)"])
+            #expect(sweep.uncounted.map(\.reason) == ["generic"])
+        }
+
         @Test func `a reason is read from a result's state and detail`() {
             #expect(Census.Result.Reason(state: .green, detail: "its tests pass") == nil)
             #expect(Census.Result.Reason(state: .red, detail: "a test fails: ✘ Test x failed") == .test)

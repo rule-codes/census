@@ -111,6 +111,7 @@
             expect("pruning keeps every lint count", try await store.lint(), lint)
             violations += try await parts(of: store)
             violations += try await history(of: store)
+            violations += try await allocations(of: store)
             return violations
         }
 
@@ -428,6 +429,78 @@
             } else {
                 violations.append(.init(law: "a sweep is kept for good", expected: first.run, actual: "none"))
             }
+            return violations
+        }
+    }
+
+    extension Census.Laws {
+        /// Every law of the allocation counts that `store` breaks: the gates are checks of their own kind; a sweep's
+        /// counts of a repository replace those held as a whole; an earlier sweep's leave them; and a count with no
+        /// public call leaves the repository none.
+        static func allocations<Database: ISO.`9075`.Database>(
+            of store: Census.Store<Database>
+        ) async throws(ISO.`9075`.Error) -> [Violation] {
+            var violations: [Violation] = []
+            func expect<Value: Equatable>(_ law: String, _ actual: Value, _ expected: Value) {
+                if actual != expected { violations.append(.init(law: law, expected: "\(expected)", actual: "\(actual)")) }
+            }
+            let lambda: Census.Repository.ID = "rule-codes/lambda"
+            let head = Git.Object.ID.invented(301)
+            func sweep(at seconds: Int64, state: Census.Check.State, calls: [(String, Cardinal, Cardinal)], uncounted: [(String, String)]) -> Census.Sweep {
+                let at = Time.Instant(secondsSinceUnixEpoch: seconds)
+                let run = "https://invented.example/allocations/\(seconds)"
+                return .init(
+                    kind: .linuxRelease,
+                    run: run,
+                    at: at,
+                    results: [],
+                    lint: [],
+                    gates: [
+                        .init(repository: lambda, head: head, kind: .allocations, state: state, detail: "invented", run: run, at: at),
+                        .init(repository: lambda, head: head, kind: .validate, state: .green, detail: "", run: run, at: at),
+                    ],
+                    counts: calls.map { call, count, expected in
+                        .init(
+                            repository: lambda,
+                            head: head,
+                            target: "Lambda",
+                            call: call,
+                            count: count,
+                            expected: expected,
+                            held: count <= expected,
+                            run: run,
+                            at: at
+                        )
+                    },
+                    uncounted: uncounted.map { declaration, reason in
+                        .init(repository: lambda, head: head, target: "Lambda", declaration: declaration, reason: reason, run: run, at: at)
+                    }
+                )
+            }
+            let first = sweep(at: 5_000, state: .red, calls: [("Lambda.b()", 2, 1), ("Lambda.a()", 0, 0)], uncounted: [("Lambda.map(_:)", "generic")])
+            _ = try await store.record(first)
+            expect(
+                "the gates are checks of their own kind",
+                try await store.checks(repository: lambda).map { "\($0.kind.description) \($0.state.description)" },
+                ["allocations red", "validate green"]
+            )
+            expect(
+                "a sweep's counts are held, by target and call",
+                try await store.allocations(repository: lambda).counts.map { "\($0.call) \($0.held)" },
+                ["Lambda.a() true", "Lambda.b() false"]
+            )
+            expect("a sweep's declarations not counted are held", try await store.allocations(repository: lambda).uncounted.map(\.reason), ["generic"])
+
+            let second = sweep(at: 6_000, state: .green, calls: [("Lambda.a()", 0, 0)], uncounted: [])
+            _ = try await store.record(second)
+            expect("a later sweep's counts replace those held as a whole", try await store.allocations(repository: lambda).counts.map(\.call), ["Lambda.a()"])
+            expect("a later sweep's counts leave no declaration it counted", try await store.allocations(repository: lambda).uncounted, [])
+
+            _ = try await store.record(sweep(at: 5_500, state: .red, calls: [("Lambda.c()", 5, 0)], uncounted: []))
+            expect("an earlier sweep leaves the counts held", try await store.allocations(repository: lambda).counts.map(\.call), ["Lambda.a()"])
+
+            _ = try await store.record(sweep(at: 7_000, state: .excepted, calls: [], uncounted: []))
+            expect("a count with no public call leaves none", try await store.allocations(repository: lambda), Census.Allocations(counts: [], uncounted: []))
             return violations
         }
     }

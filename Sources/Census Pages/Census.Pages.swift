@@ -109,6 +109,40 @@
                         throw .unreadable
                     }
                 },
+                counts: { input throws(Census.Absence) in
+                    if let repository = input.repository, Self.hides(hidden, repository) { throw .notFound }
+                    let shown = try await Self.shown(on: database, hiding: hidden)
+                    do throws(ISO.`9075`.Error) {
+                        let held = try await Census.Store(database).allocations(repository: input.repository)
+                        return Census.Allocations(
+                            counts: held.counts.filter { shown.contains($0.repository.underlying.lowercased()) },
+                            uncounted: held.uncounted.filter { shown.contains($0.repository.underlying.lowercased()) }
+                        )
+                    } catch {
+                        throw .unreadable
+                    }
+                },
+                ready: { input throws(Census.Absence) in
+                    if let repository = input.repository, Self.hides(hidden, repository) { throw .notFound }
+                    let repositories: [Census.Repository.ID]
+                    do throws(ISO.`9075`.Error) {
+                        repositories = try await Census.Store(database).repositories(in: nil)
+                    } catch {
+                        throw .unreadable
+                    }
+                    let asked = repositories
+                        .filter { !Self.hides(hidden, $0) }
+                        .filter { repository in
+                            input.repository.map { $0.underlying.lowercased() == repository.underlying.lowercased() } ?? true
+                        }
+                        .sorted { $0.underlying.lowercased().utf8.lexicographicallyPrecedes($1.underlying.lowercased().utf8) }
+                    if input.repository != nil, asked.isEmpty { throw .notFound }
+                    do throws(ISO.`9075`.Error) {
+                        return try await Census.Store(database).readiness(of: asked)
+                    } catch {
+                        throw .unreadable
+                    }
+                },
                 results: { input throws(Census.Absence) in
                     if Self.hides(hidden, input.repository) { throw .notFound }
                     do throws(ISO.`9075`.Error) {

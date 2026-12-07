@@ -16,6 +16,7 @@
     import SQLite
     import Tagged
     import Testing
+    import Time
 
     /// Every page is the use case's answer, written as its JSON copy or drawn as HTML; a hidden repository's packages
     /// are on no page.
@@ -193,6 +194,51 @@
                 #expect(await Self.get(Census.Pages.address(sweeps: nil, sweep: 999), from: site)?.status == .notFound)
                 #expect(await Self.get(Census.Pages.address(results: Self.other), from: site)?.status == .ok)
                 #expect(await Self.get(Census.Pages.address(days: Self.other, form: .json), from: site)?.status == .ok)
+            }
+
+            @Test func `the allocation counts and the readiness are pages, copies and tools`() async throws {
+                let (site, pages) = try await Self.site()
+                let database = try SQLite.Database()
+                let store = Census.Store(database)
+                try await store.install()
+                _ = try await store.ingest(.unsound)
+                let at = Time.Instant(secondsSinceUnixEpoch: 2_000)
+                let run = "https://invented.example/runs/gates"
+                _ = try await store.record(
+                    Census.Sweep(
+                        kind: .linuxRelease,
+                        run: run,
+                        at: at,
+                        results: [],
+                        lint: [],
+                        gates: [.init(repository: Self.held, head: .invented(7), kind: .allocations, state: .red, detail: "", run: run, at: at)],
+                        counts: [
+                            .init(repository: Self.held, head: .invented(7), target: "T", call: "T.a()", count: 2, expected: 1, held: false, run: run, at: at),
+                            .init(repository: Self.retired, head: .invented(9), target: "R", call: "R.a()", count: 0, expected: 0, held: true, run: run, at: at),
+                        ],
+                        uncounted: [.init(repository: Self.held, head: .invented(7), target: "T", declaration: "T.map(_:)", reason: "generic", run: run, at: at)]
+                    )
+                )
+                let gated = Census.Pages(database, hiding: [])
+                let counts = try await gated.counts(repository: nil)
+                #expect(counts.counts.map(\.call) == ["T.a()"])
+                #expect(counts.uncounted.map(\.reason) == ["generic"])
+                let gatedSite = Census.Site(pages: gated)
+                let copy = await Self.get(Census.Pages.address(counts: nil, form: .json), from: gatedSite)
+                #expect(Self.text(copy) == JSON(allocations: counts).serialize())
+                let page = await Self.get(Census.Pages.address(counts: Self.held), from: gatedSite)
+                #expect(page?.status == .ok)
+                #expect(Self.text(page).contains("generic"))
+                let ready = try await gated.ready(repository: nil)
+                #expect(!ready.isEmpty)
+                #expect(ready.allSatisfy { !$0.isReady })
+                #expect(Self.text(await Self.get(Census.Pages.address(ready: nil, form: .json), from: gatedSite)) == JSON(ready: ready).serialize())
+                #expect(await Self.get(Census.Pages.address(ready: Self.held), from: gatedSite)?.status == .ok)
+                #expect(await Self.get(Census.Pages.address(ready: Self.retired), from: gatedSite)?.status == .notFound)
+                #expect(try await Census.MCP.answer(.ready(.init(repository: Self.held)), from: gated) == JSON(ready: try await gated.ready(repository: Self.held)))
+                let names = Census.MCP.server(pages, version: "invented").tools.map(\.definition.name)
+                #expect(names.contains("census_counts") && names.contains("census_ready"))
+                #expect(await Self.get(Census.Pages.address(counts: nil), from: site)?.status == .ok)
             }
 
             @Test func `an address asks what it names, and a word outside a vocabulary asks nothing`() {
