@@ -1,5 +1,6 @@
 #if Site && MCP && ISO_9075
     import Byte
+    import Cardinal
     import Census
     import Census_API
     import Census_Inventory
@@ -43,20 +44,53 @@
             let (site, _) = try await Self.site()
             let request = IETF.RFC.`9110`.Message.Request<[Byte]>(method: .get, target: .init(unchecked: "/repositories"))
             let own = await site.answer(request)
-            #expect(Self.text(own).contains("<a class=\"site-mark\" href=\"/repositories\">census</a>"))
+            #expect(Self.text(own).contains("<a class=\"site-mark\" href=\"/packages\">census</a>"))
             #expect(Self.text(own).contains("<main class=\"site-main site-wide\">"))
             #expect(own?.headers[.cacheControl].first?.rawValue == "public, max-age=60")
             var setting = HTML.Site.Setting(mark: .init("example", to: "/"))
-            setting.frame.navigation = [.init("Packages", to: "/repositories")]
+            setting.frame.navigation = [.init("Packages", to: "/packages")]
             let guest = await site.answer(request, in: setting)
             #expect(Self.text(guest).contains("<a class=\"site-mark\" href=\"/\">example</a>"))
-            #expect(Self.text(guest).contains("<a aria-current=\"page\" href=\"/repositories\">Packages</a>"))
+            #expect(Self.text(guest).contains("<a aria-current=\"page\" href=\"/packages\">Packages</a>"))
             #expect(Self.text(guest).contains("<title>Work list · example</title>"))
             #expect(guest?.headers[.cacheControl].first?.rawValue == "public, max-age=60")
             setting.frame.person = .member(.init(name: "Ada", account: .init("Account", to: "/account"), exit: .init("Sign out", action: "/sign-out")))
             let member = await site.answer(request, in: setting)
             #expect(Self.text(member).contains("<span>Ada</span>"))
             #expect(member?.headers[.cacheControl].first?.rawValue == "no-store")
+        }
+
+        @Test func `the catalogue, a library and the status are pages, copies and tools; a hidden library is in none`() async throws {
+            let (site, pages) = try await Self.site()
+            let catalogue = try await pages.catalogue(layer: nil, name: nil)
+            let first = try #require(catalogue.entries.first)
+            #expect(Self.text(await Self.get("/packages.json", from: site)) == JSON(catalogue: catalogue).serialize())
+            let page = Self.text(await Self.get("/packages", from: site))
+            #expect(page.contains("<h1>Packages</h1>"))
+            #expect(page.contains("<form method=\"get\" action=\"/packages\">"))
+            #expect(page.contains("<a href=\"/packages/\(first.repository.underlying)\">\(first.name)</a>"))
+            #expect(!page.contains("<script src"))
+            let named = Self.text(await Self.get("/packages?name=\(first.name)", from: site))
+            #expect(named.contains("value=\"\(first.name)\""))
+            #expect(Self.text(await Self.get("/packages?name=no-such-library", from: site)).contains("No package matches."))
+            #expect(await Self.get("/packages?layer=control", from: site) == nil)
+            let one = await Self.get("/packages/\(first.repository.underlying)", from: site)
+            #expect(one?.status == .ok)
+            #expect(Self.text(one).contains("<h1>\(first.name)</h1>"))
+            #expect(Self.text(one).contains("https://github.com/\(first.repository.underlying)"))
+            #expect(Self.text(await Self.get("/packages/\(first.repository.underlying).json", from: site)) == JSON(first).serialize())
+            #expect(await Self.get("/packages/invented/no-such-library", from: site)?.status == .notFound)
+            let status = try await pages.status()
+            #expect(Int(clamping: status.packages) == catalogue.entries.count)
+            #expect(Self.text(await Self.get("/packages/status.json", from: site)) == JSON(status: status).serialize())
+            #expect(Self.text(await Self.get("/packages/status", from: site)).contains("<h1>Status</h1>"))
+
+            let (hiding, hidden) = try await Self.site(hiding: [first.repository])
+            let without = try await hidden.catalogue(layer: nil, name: nil)
+            #expect(without.entries.map(\.repository) == catalogue.entries.map(\.repository).filter { $0 != first.repository })
+            #expect(without.entries.allSatisfy { !$0.takes.contains(first.repository) && !$0.taken.contains(first.repository) })
+            #expect(await Self.get("/packages/\(first.repository.underlying)", from: hiding)?.status == .notFound)
+            #expect(Int(clamping: try await hidden.status().packages) == without.entries.count)
         }
 
         @Test func `the work list's copy is the use case's work list`() async throws {

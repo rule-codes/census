@@ -108,6 +108,28 @@
                     }
                     return .findings(.init(run: try Self.run(arguments), rule: named))
                 },
+                Self.tool(
+                    "census_catalogue",
+                    "The fleet's libraries, the lowest layer first: each with its layer, the products it vends, the libraries it takes and those that take it.",
+                    [
+                        ("layer", .object([("type", "string"), ("enum", .array(Census.Layer.ascending.map { .string($0.description) })), ("description", "One layer; every layer when not given.")])),
+                        ("name", .object([("type", "string"), ("description", "Text a library's name holds; every library when not given.")])),
+                    ]
+                ) { arguments throws(Refusal) in
+                    .catalogue(.init(layer: try Self.word(arguments, "layer", as: Census.Layer.self), name: Self.text(arguments["name"])))
+                },
+                Self.tool(
+                    "census_package",
+                    "One library of the catalogue: its layer, the products it vends, the libraries it takes and those that take it.",
+                    [("repository", .object([("type", "string"), ("description", "The library, as owner/name.")]))]
+                ) { arguments throws(Refusal) in
+                    guard let repository = Self.text(arguments["repository"]) else { throw .unreadable("repository is not given") }
+                    return .entry(.init(repository: Census.Repository.ID(repository)))
+                },
+                Self.tool("census_status", "How the catalogue's libraries stand at their latest checks, platform by platform, and how many items the work list holds.", []) {
+                    _ throws(Refusal) in
+                    .status(.init())
+                },
                 Self.tool("census_runs", "The runs stored, oldest first.", []) { _ throws(Refusal) in
                     .runs(.init())
                 },
@@ -263,6 +285,14 @@
                 JSON(findings: try await pages.findings(run: application.input.run, rule: application.input.rule))
 
             case .runs: JSON(runs: try await pages.runs())
+
+            case .catalogue(let application):
+                JSON(catalogue: try await pages.catalogue(layer: application.input.layer, name: application.input.name))
+
+            case .entry(let application):
+                JSON(try await pages.entry(repository: application.input.repository))
+
+            case .status: JSON(status: try await pages.status())
 
             case .checks(let application):
                 JSON(

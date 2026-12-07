@@ -1,5 +1,6 @@
 #if Site
     public import Byte
+    import Cardinal
     public import Census
     public import Census_API
     public import Census_HTML
@@ -185,6 +186,36 @@
                         copy: Census.Pages.address(days: input.repository, kind: input.kind, form: .json),
                         content: Census.HTML.Days(days)
                     )
+                },
+                catalogue: { application in
+                    let catalogue = try await application.run(on: pages)
+                    let input = application.input
+                    if json { return Self.copy(JSON(catalogue: catalogue)) }
+                    let whole = input.layer == nil && input.name == nil ? catalogue : try await pages.catalogue(layer: nil, name: nil)
+                    return Self.page(
+                        in: setting,
+                        title: "Packages",
+                        copy: Census.Pages.address(catalogue: input.layer, name: input.name, form: .json),
+                        content: Census.HTML.Catalogue(catalogue, of: whole, layer: input.layer, name: input.name)
+                    )
+                },
+                entry: { application in
+                    let entry = try await application.run(on: pages)
+                    if json { return Self.copy(JSON(entry)) }
+                    let checks = try await pages.checks(repository: entry.repository, kind: nil, state: nil)
+                    let lint = try await pages.lint(repository: entry.repository, tool: nil)
+                    let worklist = try await pages.worklist(run: nil, repository: entry.repository)
+                    return Self.page(
+                        in: setting,
+                        title: entry.name,
+                        copy: Census.Pages.address(entry: entry.repository, form: .json),
+                        content: Census.HTML.Entry(entry, checks: checks, lint: lint, work: Cardinal(Swift.UInt(worklist.items.count)))
+                    )
+                },
+                status: { application in
+                    let status = try await application.run(on: pages)
+                    if json { return Self.copy(JSON(status: status)) }
+                    return Self.page(in: setting, title: "Status", copy: Census.Pages.address(status: .json), content: Census.HTML.Status(status))
                 }
             )
             do {

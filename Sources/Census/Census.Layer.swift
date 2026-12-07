@@ -11,6 +11,11 @@ extension Census {
     }
 }
 
+extension Census.Layer: CustomStringConvertible {
+    /// The word as the metadata and an address spell it.
+    public var description: String { rawValue }
+}
+
 extension Census.Layer {
     /// The four layers libraries live in, lowest first.
     public static let ascending: [Self] = [.atoms, .molecules, .standards, .compositions]

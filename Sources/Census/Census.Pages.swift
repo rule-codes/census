@@ -58,6 +58,13 @@ extension Census {
             func results(repository: Census.Repository.ID, kind: Census.Check.Kind?) async throws(Census.Absence) -> [Census.Result]
             /// The daily summaries of `repository` over the last 90 days, newest first, of every kind or of `kind`.
             func days(repository: Census.Repository.ID, kind: Census.Check.Kind?) async throws(Census.Absence) -> [Census.Result.Day]
+            /// The catalogue of the latest run: its libraries, the lowest layer first; with `layer` those that stand
+            /// where it stands, and with `name` those whose name holds it.
+            func catalogue(layer: Census.Layer?, name: Swift.String?) async throws(Census.Absence) -> Census.Catalogue
+            /// The catalogue's entry of `repository`: its layer, its products, what it takes and what takes it.
+            func entry(repository: Census.Repository.ID) async throws(Census.Absence) -> Census.Catalogue.Entry
+            /// How the catalogue's libraries stand at their latest checks, platform by platform.
+            func status() async throws(Census.Absence) -> Census.Status
         }
     }
 }

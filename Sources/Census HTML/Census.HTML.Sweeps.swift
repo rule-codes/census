@@ -21,13 +21,13 @@
                 func seconds(_ value: Swift.Int64?) -> Swift.String { value.map { Swift.String($0) } ?? "" }
                 table = Table(
                     heads: [
-                        "Sweep", "Kind", "Finished (seconds since 1970)", "Partial", "Results", "Green", "Red", "Runner seconds",
+                        "Sweep", "Kind", "Finished", "Partial", "Results", "Green", "Red", "Runner seconds",
                         "Wait seconds", "Swift", "Image", "Rule", "Run",
                     ],
                     rows: sweeps.sweeps.map { sweep in
                         Row(
                             cells: [
-                                Swift.String(sweep.id.underlying), sweep.kind.description, Swift.String(sweep.at.seconds),
+                                Swift.String(sweep.id.underlying), sweep.kind.description, Census.HTML.moment(sweep.at),
                                 sweep.partial ? "partial" : "whole", Swift.String(Swift.Int(clamping: sweep.results)),
                                 Swift.String(Swift.Int(clamping: sweep.green)), Swift.String(Swift.Int(clamping: sweep.red)),
                                 seconds(sweep.ran), seconds(sweep.waited), sweep.swift, sweep.image, sweep.rule, sweep.run,

@@ -25,8 +25,8 @@
     }
 
     extension Census.HTML {
-        /// The census served by itself: the plain theme, and a frame that names the census and leads to its work list.
-        public static let setting = HTML.Site.Setting(mark: .init("census", to: Census.Pages.address(worklist: nil)))
+        /// The census served by itself: the plain theme, and a frame that names the census and leads to its catalogue.
+        public static let setting = HTML.Site.Setting(mark: .init("census", to: Census.Pages.address(catalogue: nil)))
     }
 
     extension Census.HTML.Document: HTML.View {
@@ -36,8 +36,12 @@
                 title: "\(title) · \(setting.frame.mark.label)",
                 language: IETF.RFC.`5646`.Tag(language: .en)
             ) {
-                HTML.Site.Frame.View(setting.frame, width: .wide, current: Census.Pages.address(worklist: nil)) {
+                HTML.Site.Frame.View(setting.frame, width: .wide, current: Census.Pages.address(catalogue: nil)) {
                     HTML.nav {
+                        HTML.a(href: .init(value: Census.Pages.address(catalogue: nil))) { "Packages" }
+                        " · "
+                        HTML.a(href: .init(value: Census.Pages.address(status: .page))) { "Status" }
+                        " · "
                         HTML.a(href: .init(value: Census.Pages.address(worklist: nil))) { "Work list" }
                         " · "
                         HTML.a(href: .init(value: Census.Pages.address(findings: nil))) { "Findings" }

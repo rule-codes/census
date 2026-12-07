@@ -19,12 +19,12 @@
                     .joined(separator: ", ") + ", in the last 14 days."
                 func number(_ value: Cardinal?) -> Swift.String { value.map { Swift.String(Swift.Int(clamping: $0)) } ?? "" }
                 table = Table(
-                    heads: ["Repository", "Kind", "State", "Reason", "Finished (seconds since 1970)", "Tests", "Test seconds", "Seconds", "Head", "Detail"],
+                    heads: ["Repository", "Kind", "State", "Reason", "Finished", "Tests", "Test seconds", "Seconds", "Head", "Detail"],
                     rows: results.map { result in
                         Row(
                             cells: [
                                 result.repository.underlying, result.kind.description, result.state.description,
-                                result.reason?.description ?? "", Swift.String(result.at.seconds), number(result.tests),
+                                result.reason?.description ?? "", Census.HTML.moment(result.at), number(result.tests),
                                 number(result.testSeconds), number(result.seconds), result.head.description, result.detail,
                             ],
                             link: (0, Census.Pages.address(worklist: result.repository))

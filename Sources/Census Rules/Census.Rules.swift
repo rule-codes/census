@@ -114,6 +114,22 @@
     }
 
     extension Census.Rules {
+        /// The catalogue of `run`, or of the latest run when none is named: its placed libraries with what each takes,
+        /// what takes it and the library products it vends; empty when no run is stored.
+        public func catalogue(in run: Census.Run.ID? = nil) async throws(ISO.`9075`.Error) -> Census.Catalogue {
+            try await database.read { connection throws(ISO.`9075`.Error) in
+                let asked = if let run { run } else { try Self.latest(on: connection) }
+                guard let asked else { return Census.Catalogue([]) }
+                var products: [Census.Package.ID: [String]] = [:]
+                for row in try Census.Catalogue.products(of: asked).fetch.all(connection) {
+                    products[Census.Package.ID(row.package), default: []].append(row.name)
+                }
+                return Census.Catalogue(try Self.graph(of: asked, on: connection), products: products)
+            }
+        }
+    }
+
+    extension Census.Rules {
         /// Every kind package of `run`, or of the latest run when none is named, and where it stands; nothing when no
         /// run is stored.
         public func kinds(in run: Census.Run.ID? = nil) async throws(ISO.`9075`.Error) -> [Census.Kind] {

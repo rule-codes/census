@@ -14,10 +14,10 @@
             public init(_ runs: [Census.Run]) {
                 summary = Swift.String(runs.count) + " runs, the newest first."
                 table = Table(
-                    heads: ["Run", "Name", "Read at (seconds since 1970)"],
+                    heads: ["Run", "Name", "Read at"],
                     rows: runs.reversed().map { run in
                         Row(
-                            cells: [Swift.String(run.id.underlying), run.name, Swift.String(run.at.seconds)],
+                            cells: [Swift.String(run.id.underlying), run.name, Census.HTML.moment(run.at)],
                             link: (0, Census.Pages.address(worklist: nil, run: run.id))
                         )
                     }

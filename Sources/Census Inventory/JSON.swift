@@ -62,6 +62,47 @@
             ])
         }
 
+        /// The catalogue: `{"packages": [...]}`, the lowest layer first and then by name.
+        public init(catalogue: Census.Catalogue) {
+            self = .object([("packages", .array(catalogue.entries.map(JSON.init)))])
+        }
+
+        /// One library of the catalogue: its `repository`, `name` and `layer`, the library `products` it vends, the
+        /// libraries it `takes` and those it is `taken` by.
+        public init(_ entry: Census.Catalogue.Entry) {
+            self = .object([
+                ("repository", .string(entry.repository.underlying)),
+                ("name", .string(entry.name)),
+                ("layer", .string(entry.layer.description)),
+                ("products", .array(entry.products.map(JSON.string))),
+                ("takes", .array(entry.takes.map { .string($0.underlying) })),
+                ("taken", .array(entry.taken.map { .string($0.underlying) })),
+            ])
+        }
+
+        /// How the catalogue's libraries stand: `{"packages": n, "work": n, "platforms": [...]}`, each platform with its
+        /// `kind` and how many repositories are `green`, `red`, `excepted` and `unchecked`.
+        public init(status: Census.Status) {
+            self = .object([
+                ("packages", .number(Int(clamping: status.packages))),
+                ("work", .number(Int(clamping: status.work))),
+                (
+                    "platforms",
+                    .array(
+                        status.platforms.map { platform in
+                            .object([
+                                ("kind", .string(platform.kind.description)),
+                                ("green", .number(Int(clamping: platform.green))),
+                                ("red", .number(Int(clamping: platform.red))),
+                                ("excepted", .number(Int(clamping: platform.excepted))),
+                                ("unchecked", .number(Int(clamping: platform.unchecked))),
+                            ])
+                        }
+                    )
+                ),
+            ])
+        }
+
         /// Whether each repository is ready for its tag: `{"ready": [...]}`, by repository.
         public init(ready: [Census.Readiness]) {
             self = .object([("ready", .array(ready.map(JSON.init)))])

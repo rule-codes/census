@@ -30,8 +30,13 @@
     }
 
     extension Census.Pages {
-        /// Where the census's pages are served.
+        /// Where the census's pages of work are served: the work list, the findings, the runs, the checks and the rest.
         public static let root = "/repositories"
+
+        /// Where the catalogue is served: `/packages` the libraries, with `?layer=<layer>` those of one layer and
+        /// `?name=<text>` those whose name holds the text; `/packages/<owner>/<name>` one library; `/packages/status`
+        /// how the libraries stand.
+        public static let catalogue = "/packages"
     }
 
     extension Census.Pages.Asked {
@@ -46,9 +51,32 @@
                 path.removeLast(".json".count)
                 form = .json
             }
+            let query = parts.count == 2 ? Self.query(Swift.String(parts[1])) : [:]
+            let catalogue = Census.Pages.catalogue
+            if path == catalogue || path.hasPrefix(catalogue + "/") {
+                let segments = path.dropFirst(catalogue.count).split(separator: "/").map(Swift.String.init)
+                switch segments.count {
+                case 0:
+                    var layer: Census.Layer?
+                    if let text = query["layer"], !text.isEmpty {
+                        guard let named = Census.Layer(rawValue: text), named.rank != nil else { return nil }
+                        layer = named
+                    }
+                    self.init(call: .catalogue(.init(layer: layer, name: query["name"].flatMap { $0.isEmpty ? nil : $0 })), form: form)
+
+                case 1 where segments[0] == "status":
+                    self.init(call: .status(.init()), form: form)
+
+                case 2:
+                    self.init(call: .entry(.init(repository: Census.Repository.ID("\(segments[0])/\(segments[1])"))), form: form)
+
+                default:
+                    return nil
+                }
+                return
+            }
             guard path == root || path.hasPrefix(root + "/") else { return nil }
             let segments = path.dropFirst(root.count).split(separator: "/").map(Swift.String.init)
-            let query = parts.count == 2 ? Self.query(Swift.String(parts[1])) : [:]
             var run: Census.Run.ID?
             if let text = query["run"] {
                 guard let number = Swift.Int(text), number > 0 else { return nil }
@@ -223,6 +251,24 @@
             if let run { parameters.append("run=\(run.underlying)") }
             if let rule { parameters.append("rule=\(slug(rule))") }
             return root + "/findings" + (form == .json ? ".json" : "") + (parameters.isEmpty ? "" : "?" + parameters.joined(separator: "&"))
+        }
+
+        /// The address of the catalogue, of every layer or of `layer`, of every name or of those that hold `name`.
+        public static func address(catalogue layer: Census.Layer?, name: Swift.String? = nil, form: Form = .page) -> Swift.String {
+            var parameters: [Swift.String] = []
+            if let layer { parameters.append("layer=\(layer.description)") }
+            if let name, !name.isEmpty { parameters.append("name=\(Asked.encoded(name))") }
+            return catalogue + (form == .json ? ".json" : "") + (parameters.isEmpty ? "" : "?" + parameters.joined(separator: "&"))
+        }
+
+        /// The address of the catalogue's entry of `repository`.
+        public static func address(entry repository: Census.Repository.ID, form: Form = .page) -> Swift.String {
+            catalogue + "/" + repository.underlying + (form == .json ? ".json" : "")
+        }
+
+        /// The address of how the catalogue's libraries stand.
+        public static func address(status form: Form) -> Swift.String {
+            catalogue + "/status" + (form == .json ? ".json" : "")
         }
 
         /// The address of the runs.
