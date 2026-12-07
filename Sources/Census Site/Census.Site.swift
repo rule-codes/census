@@ -6,6 +6,7 @@
     import Census_Inventory
     import HTML
     public import HTML_CSS
+    public import HTML_Site
     import JSON
     import Operation
     public import IETF_RFC_9110
@@ -221,7 +222,13 @@
                 status: { application in
                     let status = try await application.run(on: pages)
                     if json { return Self.copy(JSON(status: status)) }
-                    return Self.page(in: setting, title: "Status", copy: Census.Pages.address(status: .json), content: Census.HTML.Status(status))
+                    return Self.page(
+                        in: setting,
+                        title: "Status",
+                        copy: Census.Pages.address(status: .json),
+                        current: Census.Pages.address(status: .page),
+                        content: Census.HTML.Status(status)
+                    )
                 }
             )
             do {
@@ -242,10 +249,16 @@
             answer(.ok, type: "application/json", bytes: [Byte](utf8: json.serialize()))
         }
 
-        static func page(in setting: HTML.Site.Setting, title: Swift.String, copy: Swift.String, content: some HTML.View & Sendable) -> Answer {
-            let document = Census.HTML.Document(title: title, copy: copy, setting: setting, content: content)
+        static func page(
+            in setting: HTML.Site.Setting,
+            title: Swift.String,
+            copy: Swift.String,
+            current: Swift.String = Census.Pages.address(catalogue: nil),
+            content: some HTML.View & Sendable
+        ) -> Answer {
+            let document = Census.HTML.Document(title: title, copy: copy, setting: setting, current: current, content: content)
             let bytes = Swift.Array(ContiguousArray<Byte>(document, configuration: nil))
-            guard case .member = setting.frame.person else { return answer(.ok, type: "text/html; charset=utf-8", bytes: bytes) }
+            guard case .member = setting.frame.sidebar.person else { return answer(.ok, type: "text/html; charset=utf-8", bytes: bytes) }
             return answer(.ok, type: "text/html; charset=utf-8", bytes: bytes, storing: "no-store")
         }
 

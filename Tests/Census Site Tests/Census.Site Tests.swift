@@ -11,6 +11,7 @@
     import Census_Test_Support
     import Git
     import HTML_CSS
+    import HTML_Site
     import JSON
     import MCP
     import Operation
@@ -47,16 +48,17 @@
             #expect(Self.text(own).contains("<a class=\"site-mark\" href=\"/packages\">census</a>"))
             #expect(Self.text(own).contains("<main class=\"site-main site-wide\">"))
             #expect(own?.headers[.cacheControl].first?.rawValue == "public, max-age=60")
-            var setting = HTML.Site.Setting(mark: .init("example", to: "/"))
-            setting.frame.navigation = [.init("Packages", to: "/packages")]
+            var setting = HTML.Site.Setting(mark: .init("example", to: "/"), labels: Census.HTML.setting.frame.sidebar.labels)
+            setting.frame.sidebar.rows = [.init(.init("Packages", to: "/packages"), glyph: HTML.Site.Glyph.side)]
             let guest = await site.answer(request, in: setting)
             #expect(Self.text(guest).contains("<a class=\"site-mark\" href=\"/\">example</a>"))
-            #expect(Self.text(guest).contains("<a aria-current=\"page\" href=\"/packages\">Packages</a>"))
+            #expect(Self.text(guest).contains("<a class=\"site-row site-on\" aria-current=\"page\" href=\"/packages\">"))
+            #expect(Self.text(guest).contains("<nav class=\"site-chips\"><a aria-current=\"page\" href=\"/packages\">Packages</a>"))
             #expect(Self.text(guest).contains("<title>Work list · example</title>"))
             #expect(guest?.headers[.cacheControl].first?.rawValue == "public, max-age=60")
-            setting.frame.person = .member(.init(name: "Ada", account: .init("Account", to: "/account"), exit: .init("Sign out", action: "/sign-out")))
+            setting.frame.sidebar.person = .member(.init(name: "Ada", account: .init("Account", to: "/account"), exit: .init("Sign out", action: "/sign-out")))
             let member = await site.answer(request, in: setting)
-            #expect(Self.text(member).contains("<span>Ada</span>"))
+            #expect(Self.text(member).contains("<b>Ada</b>"))
             #expect(member?.headers[.cacheControl].first?.rawValue == "no-store")
         }
 
