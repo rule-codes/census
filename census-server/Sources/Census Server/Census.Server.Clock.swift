@@ -1,5 +1,5 @@
 public import Census
-import Kernel_Core
+import ISO_9945_Kernel_Time
 public import Time
 
 extension Census.Server {
@@ -10,6 +10,6 @@ extension Census.Server {
 extension Census.Server.Clock {
     /// Now, to the second.
     public static func now() -> Time.Instant {
-        .init(secondsSinceUnixEpoch: POSIX.Kernel.Time.realtime().seconds)
+        .init(secondsSinceUnixEpoch: Time.Instant.realtime().seconds)
     }
 }

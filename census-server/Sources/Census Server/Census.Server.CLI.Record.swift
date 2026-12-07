@@ -13,7 +13,7 @@ import IETF_RFC_3339
 import JSON
 import Kernel_Core
 import Tagged
-import Thread_Pool
+import Thread
 import Time
 
 extension Census.Server.CLI {

@@ -7,7 +7,7 @@ public import Command
 import File_System
 import JSON
 import Tagged
-import Thread_Pool
+import Thread
 import Time
 
 extension Census.Server.CLI {
@@ -190,8 +190,8 @@ extension Census.Server.CLI.Read {
         } catch {
             throw .configuration("\(option) \(text) is not a path: \(error)")
         }
-        do throws(Either<Kernel.Thread.Pool.Error, File.System.Read.Full.Error>) {
-            return try await Kernel.Thread.Pool.shared.run { () throws(File.System.Read.Full.Error) in
+        do throws(Either<Thread.Pool.Error, File.System.Read.Full.Error>) {
+            return try await Thread.Pool.shared.run { () throws(File.System.Read.Full.Error) in
                 try File(path).read.bytes().map(\.bitPattern)
             }
         } catch {
@@ -207,8 +207,8 @@ extension Census.Server.CLI.Read {
         } catch {
             throw .configuration("\(text) is not a path: \(error)")
         }
-        do throws(Either<Kernel.Thread.Pool.Error, File.System.Write.Atomic.Error>) {
-            try await Kernel.Thread.Pool.shared.run { () throws(File.System.Write.Atomic.Error) in
+        do throws(Either<Thread.Pool.Error, File.System.Write.Atomic.Error>) {
+            try await Thread.Pool.shared.run { () throws(File.System.Write.Atomic.Error) in
                 try File(path).write.atomic(contentsOf: bytes.lazy.map { Byte(bitPattern: $0) })
             }
         } catch {

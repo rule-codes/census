@@ -3,7 +3,7 @@ public import Census
 import Census_Inventory
 public import Census_Reader
 public import File_System
-import Thread_Pool
+import Thread
 public import Time
 
 extension Census.Server {
@@ -54,8 +54,8 @@ extension Census.Server.Source {
             }
 
         case .tables(let directory):
-            do throws(Either<Kernel.Thread.Pool.Error, Census.Inventory.Error>) {
-                return try await Kernel.Thread.Pool.shared.run { () throws(Census.Inventory.Error) in
+            do throws(Either<Thread.Pool.Error, Census.Inventory.Error>) {
+                return try await Thread.Pool.shared.run { () throws(Census.Inventory.Error) in
                     try Census.Run.Reading(Census.Inventory.Tables(directory: directory), name: name, at: at)
                 }
             } catch {

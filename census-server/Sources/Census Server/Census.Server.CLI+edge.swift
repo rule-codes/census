@@ -5,7 +5,7 @@ import Command
 import Console
 import Environment
 import File_System
-import Thread_Pool
+import Thread
 
 /// What every subcommand does at the edge: it reads the environment, resolves a path, and says what went wrong.
 extension Census.Server.CLI {
@@ -84,8 +84,8 @@ extension Census.Server.CLI {
             } catch {
                 throw .filesystem("--roster \(file) is not a path: \(error)")
             }
-            do throws(Either<Kernel.Thread.Pool.Error, Census.Reader.Error>) {
-                return named + (try await Kernel.Thread.Pool.shared.run { () throws(Census.Reader.Error) in try Census.Reader.Roster(file: path) })
+            do throws(Either<Thread.Pool.Error, Census.Reader.Error>) {
+                return named + (try await Thread.Pool.shared.run { () throws(Census.Reader.Error) in try Census.Reader.Roster(file: path) })
             } catch {
                 switch error {
                 case .left(let pool): throw .filesystem("cannot read the roster \(file): \(pool)")
