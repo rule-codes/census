@@ -184,13 +184,13 @@
                     // WHY: the work list takes seconds to read; its length is kept with the run it was read at.
                     let latest = try await Self.runs(on: database).map(\.id).max { $0.underlying < $1.underlying }
                     let work: Cardinal
-                    if let latest, let kept = works.value(of: latest) {
+                    if let latest, let kept = await works.value(of: latest) {
                         work = kept
                     } else {
                         let (findings, heights) = try await Self.worklist(on: database, in: nil, hiding: hidden)
                         let signals = try await Self.signals(on: database, of: nil, hiding: hidden)
                         work = Cardinal(Swift.UInt(Census.Worklist(findings, signals: signals, heights: heights).items.count))
-                        if let latest { works.keep(work, of: latest) }
+                        if let latest { await works.keep(work, of: latest) }
                     }
                     return Census.Status(packages: Cardinal(Swift.UInt(catalogue.entries.count)), checks: checks, work: work)
                 }
@@ -212,7 +212,7 @@
             keeping kept: Kept<Census.Catalogue>
         ) async throws(Census.Absence) -> Census.Catalogue {
             guard let latest = try await runs(on: database).map(\.id).max(by: { $0.underlying < $1.underlying }) else { return Census.Catalogue([]) }
-            if let catalogue = kept.value(of: latest) { return catalogue }
+            if let catalogue = await kept.value(of: latest) { return catalogue }
             let catalogue: Census.Catalogue
             do throws(ISO.`9075`.Error) {
                 catalogue = try await Census.Rules(database).catalogue(in: latest)
@@ -220,7 +220,7 @@
                 throw .unreadable
             }
             let shown = catalogue.without { hides(hidden, $0) }
-            kept.keep(shown, of: latest)
+            await kept.keep(shown, of: latest)
             return shown
         }
 

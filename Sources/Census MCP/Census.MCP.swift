@@ -40,7 +40,9 @@
                     census read last, and names what is missing: lint findings, a platform check that is not green or \
                     excepted, validate not green, allocations not green or excepted. census_results is every result of \
                     one repository in the last 14 days, with its reason, tests and test seconds; census_days its \
-                    daily summaries over 90 days.
+                    daily summaries over 90 days. census_catalogue is the fleet's libraries, the lowest layer first, each \
+                    with its layer, its products, what it takes and what takes it; census_package is one of them; \
+                    census_status is what the latest checks found, kind by kind.
                     """,
                 tools: tools(pages)
             )

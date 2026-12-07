@@ -10,12 +10,17 @@
         /// depends on and what depends on it, and its latest checks and lint counts.
         public struct Entry: Sendable {
             let entry: Census.Catalogue.Entry
-            let checks: Checks
+            let checks: Table
             let lint: Lint
 
             public init(_ entry: Census.Catalogue.Entry, checks: [Census.Check], lint: [Census.Lint]) {
                 self.entry = entry
-                self.checks = Checks(checks)
+                self.checks = Table(
+                    heads: ["Check", "State", "Since", "Detail"],
+                    rows: checks.map { check in
+                        Row(cells: [check.kind.description, check.state.description, Census.HTML.moment(check.since), check.detail], link: nil)
+                    }
+                )
                 self.lint = Lint(lint)
             }
         }
