@@ -1,32 +1,28 @@
 #if Store && Rules
     public import Census
-    public import Git
-    public import GitHub
+    import Git
+    import GitHub
     import Package
     import Package_Manager_Model
     import Path
-    public import Tagged
+    import Tagged
     import Text
     import Time
     import Version
 
     extension Census.Run.Reading {
-        /// An invented fleet that breaks no rule: three organizations that each state their layer, two atoms, a molecule
-        /// over them, a composition over the first atom and the molecule with a nested benchmark package, two more
-        /// compositions, and a product outside the layers. Each composition needs its layer: `swift-gamma` imports a platform
-        /// framework where its own model is declared, `swift-mu` takes a package outside the fleet, and `swift-eta-theta`
-        /// takes `swift-mu`. Its kinds are packages for a reason: `swift-alpha-beta`
-        /// depends on an atom that depends on its parent, and `swift-eta-theta` on a composition, a layer above its
-        /// parent's. `Alpha.Kappa` is a kind held in its parent's package. The product and the nested package do what a
-        /// rule forbids a layer's root package: the rules do not ask them. It also holds what each rule must leave alone:
-        /// an internal type and a test target's type at a path another package declares, a `Test Support` target, and a
-        /// manifest that does not evaluate outside the layers. This is the fleet in today's form, ``Census/Laws/Form/organizations``.
-        public static var sound: Self { sound(in: .organizations) }
-
-        /// ``sound`` as `form` hosts and names it: the same fleet, which breaks no rule in either form.
-        public static func sound(in form: Census.Laws.Form) -> Self {
-            var alpha = form.library(
-                .atoms,
+        /// An invented fleet in rule-codes that breaks no rule: three atoms, `alpha`, `alpha-beta` over it and `eta`, a
+        /// composition over the first two with a nested benchmark package, two more compositions, and a product of no
+        /// library's class. Each composition needs its class: `gamma` imports a platform framework where its own model
+        /// is declared, `mu` takes a package outside the fleet, and `eta-theta` takes `mu`. Its kinds are packages for a
+        /// reason: `alpha-beta` depends on an atom that depends on its parent, and `eta-theta`, a kind of an atom, on a
+        /// composition. `Alpha.Kappa` is a kind held in its parent's package. The product and the nested package do what
+        /// a rule forbids a library's root package: the rules do not ask them. It also holds what each rule must leave
+        /// alone: an internal type and a test target's type at a path another package declares, a `Test Support`
+        /// target, and a manifest that does not evaluate outside the libraries.
+        public static var sound: Self {
+            var alpha = Census.Laws.library(
+                .atom,
                 "alpha",
                 products: ["Alpha", "Alpha Test Support"],
                 targets: ["Alpha", "Alpha Test Support"],
@@ -34,48 +30,48 @@
             )
             alpha.declarations.append(
                 .init(
-                    package: form.package(.atoms, "alpha"),
+                    package: Census.Laws.package("alpha"),
                     target: "Alpha Test Support",
                     path: "Gamma",
                     file: "Sources/Alpha Test Support/Gamma.swift"
                 )
             )
-            var beta = form.library(
-                .molecules,
+            var beta = Census.Laws.library(
+                .atom,
                 "alpha-beta",
-                dependencies: [form.slug(.atoms, "alpha"), form.slug(.atoms, "eta")],
+                dependencies: [Census.Laws.slug("alpha"), Census.Laws.slug("eta")],
                 products: ["Alpha Beta"],
                 targets: ["Alpha Beta"],
                 types: ["Alpha.Beta"]
             )
             beta.declarations += [
                 .init(
-                    package: form.package(.molecules, "alpha-beta"),
+                    package: Census.Laws.package("alpha-beta"),
                     target: "Alpha Beta",
                     path: "Gamma",
                     access: .internal,
                     file: "Sources/Alpha Beta/Gamma.swift"
                 ),
                 .init(
-                    package: form.package(.molecules, "alpha-beta"),
+                    package: Census.Laws.package("alpha-beta"),
                     target: "Alpha Beta Tests",
                     path: "Gamma",
                     file: "Tests/Alpha Beta Tests/Gamma.swift"
                 ),
             ]
-            var gamma = form.library(
-                .compositions,
+            var gamma = Census.Laws.library(
+                .composition,
                 "gamma",
-                dependencies: [form.slug(.atoms, "alpha"), form.slug(.molecules, "alpha-beta")],
+                dependencies: [Census.Laws.slug("alpha"), Census.Laws.slug("alpha-beta")],
                 products: ["Gamma", "Gamma Words"],
                 targets: ["Gamma", "Gamma Words"],
                 types: ["Gamma"]
             )
-            gamma.imports.append(.init(package: form.package(.compositions, "gamma"), target: "Gamma", module: "AppKit"))
+            gamma.imports.append(.init(package: Census.Laws.package("gamma"), target: "Gamma", module: "AppKit"))
             var delta = Census.Revision.Facts.invented(
                 organization: "invented",
                 name: "delta",
-                dependencies: [form.slug(.compositions, "gamma")],
+                dependencies: [Census.Laws.slug("gamma")],
                 products: ["Other"],
                 targets: ["Delta", "Delta Core"],
                 types: ["Delta", "Gamma"]
@@ -84,7 +80,7 @@
                 .init(package: "invented/delta", name: "delta-tool", kind: .executable, targets: ["Delta"])
             )
             delta.failures.append(.init(package: "invented/delta/Broken", reason: "invented: the manifest does not evaluate"))
-            let benchmarks: Census.Package.ID = .init("\(form.package(.compositions, "gamma"))/Benchmarks")
+            let benchmarks: Census.Package.ID = .init("\(Census.Laws.package("gamma"))/Benchmarks")
             gamma.packages.append(.init(id: benchmarks, name: "Benchmarks", isNested: true, tools: .init(major: 6, minor: 4, patch: 0)))
             gamma.products.append(.init(package: benchmarks, name: "Benchmarks", targets: ["Benchmarks Shared"]))
             gamma.targets.append(.init(package: benchmarks, name: "Benchmarks Shared", path: "Benchmarks/Sources/Benchmarks Shared"))
@@ -96,26 +92,26 @@
                     file: "Benchmarks/Sources/Benchmarks Shared/Alpha.swift"
                 )
             )
-            let eta = form.library(
-                .atoms,
+            let eta = Census.Laws.library(
+                .atom,
                 "eta",
-                dependencies: [form.slug(.atoms, "alpha")],
+                dependencies: [Census.Laws.slug("alpha")],
                 products: ["Eta"],
                 targets: ["Eta"],
                 types: ["Eta"]
             )
-            let mu = form.library(
-                .compositions,
+            let mu = Census.Laws.library(
+                .composition,
                 "mu",
                 dependencies: [.init(owner: "invented", name: "outside")],
                 products: ["Mu"],
                 targets: ["Mu"],
                 types: ["Mu"]
             )
-            let theta = form.library(
-                .compositions,
+            let theta = Census.Laws.library(
+                .composition,
                 "eta-theta",
-                dependencies: [form.slug(.atoms, "eta"), form.slug(.compositions, "mu")],
+                dependencies: [Census.Laws.slug("eta"), Census.Laws.slug("mu")],
                 products: ["Eta Theta"],
                 targets: ["Eta Theta"],
                 types: ["Eta.Theta"]
@@ -123,75 +119,71 @@
             return .init(
                 name: "sound",
                 at: .init(secondsSinceUnixEpoch: 1_795_000_000),
-                revisions: [alpha, beta, gamma, delta, eta, mu, theta] + form.governing(at: .invented(1))
+                revisions: [alpha, beta, gamma, delta, eta, mu, theta]
             )
         }
 
         /// The sound fleet's first three repositories at later commits, and four more, breaking every rule at least once.
-        /// ``Unsound/findings`` lists what the rules must find in it. `swift-alpha`, `swift-alpha-beta` and `swift-gamma`
-        /// take each other round a cycle, and the molecule takes the composition, a layer up; `swift-gamma` declares a path
-        /// the molecule claims, and holds a manifest that does not evaluate and one under `Tests` that is a fixture;
-        /// `swift-alpha-delta` is a kind that folds; `swift-alpha-gamma` is glue; `swift-gamma` takes an atom alone, so it is
-        /// placed too high. It also holds what the rules must leave
-        /// alone: `swift-alpha`, `swift-alpha-beta`, `swift-zeta` and `swift-kappa` also break the one-package rules that
-        /// are `institute lint`'s (strata, products, secondary dependencies), which census does not ask.
-        public static var unsound: Self { unsound(in: .organizations) }
-
-        /// ``unsound`` as `form` hosts and names it: the same fleet, which breaks the same rules in either form.
-        public static func unsound(in form: Census.Laws.Form) -> Self {
+        /// ``Unsound/findings`` lists what the rules must find in it with ``Unsound/placements``. `alpha`, `alpha-beta` and
+        /// `gamma` take each other round a cycle; `gamma` declares a path `alpha-beta` claims, and holds a manifest that
+        /// does not evaluate and one under `Tests` that is a fixture; `alpha-delta` is a kind that folds; `alpha-gamma`
+        /// is glue; `gamma` takes an atom alone, so it could be an atom; `zeta` depends on the private `secret`. It also
+        /// holds what the rules must leave alone: `alpha`, `alpha-beta`, `zeta` and `kappa` also break the one-package
+        /// rules that are `rule codes lint`'s (strata, products, secondary dependencies), which census does not ask.
+        public static var unsound: Self {
             let commit = Git.Object.ID.invented(2)
-            let alpha = form.library(
-                .atoms,
+            let alpha = Census.Laws.library(
+                .atom,
                 "alpha",
                 commit: commit,
-                dependencies: [form.slug(.molecules, "alpha-beta")],
+                dependencies: [Census.Laws.slug("alpha-beta")],
                 products: ["Alpha"],
                 targets: ["Alpha", "Alpha Core"],
                 types: ["Alpha"]
             )
-            let beta = form.library(
-                .molecules,
+            let beta = Census.Laws.library(
+                .atom,
                 "alpha-beta",
                 commit: commit,
-                dependencies: [form.slug(.atoms, "alpha"), form.slug(.compositions, "gamma")],
+                dependencies: [Census.Laws.slug("alpha"), Census.Laws.slug("gamma")],
                 products: ["Beta"],
                 targets: ["Beta", "Beta Shared"],
                 types: ["Alpha.Beta"]
             )
-            var gamma = form.library(
-                .compositions,
+            var gamma = Census.Laws.library(
+                .composition,
                 "gamma",
                 commit: commit,
-                dependencies: [form.slug(.atoms, "alpha")],
+                dependencies: [Census.Laws.slug("alpha")],
                 products: ["Gamma"],
                 targets: ["Gamma"],
                 types: ["Gamma", "Alpha.Beta"]
             )
             gamma.failures += [
-                .init(package: .init("\(form.package(.compositions, "gamma"))/Broken"), reason: "invented: the manifest does not evaluate"),
-                .init(package: .init("\(form.package(.compositions, "gamma"))/Tests/Fixture"), reason: "invented: a fixture that does not evaluate"),
+                .init(package: .init("\(Census.Laws.package("gamma"))/Broken"), reason: "invented: the manifest does not evaluate"),
+                .init(package: .init("\(Census.Laws.package("gamma"))/Tests/Fixture"), reason: "invented: a fixture that does not evaluate"),
             ]
-            let alphaDelta = form.library(
-                .molecules,
+            let alphaDelta = Census.Laws.library(
+                .atom,
                 "alpha-delta",
                 commit: commit,
-                dependencies: [form.slug(.atoms, "alpha")],
+                dependencies: [Census.Laws.slug("alpha")],
                 products: ["Alpha Delta"],
                 targets: ["Alpha Delta"],
                 types: ["Alpha.Delta"]
             )
-            var alphaGamma = form.library(
-                .compositions,
+            var alphaGamma = Census.Laws.library(
+                .composition,
                 "alpha-gamma",
                 commit: commit,
-                dependencies: [form.slug(.atoms, "alpha"), form.slug(.compositions, "gamma")],
+                dependencies: [Census.Laws.slug("alpha"), Census.Laws.slug("gamma")],
                 products: ["Alpha Gamma"],
                 targets: ["Alpha Gamma"],
                 types: []
             )
             alphaGamma.members.append(
                 .init(
-                    package: form.package(.compositions, "alpha-gamma"),
+                    package: Census.Laws.package("alpha-gamma"),
                     target: "Alpha Gamma",
                     owner: "Alpha",
                     isInExtension: true,
@@ -199,29 +191,29 @@
                     file: "Sources/Alpha Gamma/Alpha+Gamma.swift"
                 )
             )
-            var zeta = form.library(
-                .molecules,
+            var zeta = Census.Laws.library(
+                .atom,
                 "zeta",
                 commit: commit,
-                dependencies: [form.slug(.atoms, "alpha")],
+                dependencies: [Census.Laws.slug("alpha"), Census.Laws.slug("secret")],
                 products: ["Zeta", "Zed"],
                 targets: ["Zeta", "Zeta Extra", "Zeta Inner"],
                 types: ["Zeta"]
             )
-            let package: Census.Package.ID = form.package(.molecules, "zeta")
+            let package: Census.Package.ID = Census.Laws.package("zeta")
             zeta.requirements += [
                 .init(package: package, target: "Zeta", kind: .target, name: "Zeta Inner"),
-                .init(package: package, target: "Zeta Inner", name: "Tau", provider: .init(form.identity(.atoms, "tau"))),
-                .init(package: package, target: "Zeta Extra", name: "Alpha", provider: .init(form.identity(.atoms, "alpha"))),
-                .init(package: package, target: "Zeta Extra", name: "Tau", provider: .init(form.identity(.atoms, "tau"))),
-                .init(package: package, target: "Zeta Extra", name: "Pi", provider: .init(form.identity(.atoms, "pi"))),
-                .init(package: package, target: "Zeta Extra", name: "Rho", provider: .init(form.identity(.atoms, "rho")), traits: ["Rho"]),
+                .init(package: package, target: "Zeta Inner", name: "Tau", provider: .init(Census.Laws.identity("tau"))),
+                .init(package: package, target: "Zeta Extra", name: "Alpha", provider: .init(Census.Laws.identity("alpha"))),
+                .init(package: package, target: "Zeta Extra", name: "Tau", provider: .init(Census.Laws.identity("tau"))),
+                .init(package: package, target: "Zeta Extra", name: "Pi", provider: .init(Census.Laws.identity("pi"))),
+                .init(package: package, target: "Zeta Extra", name: "Rho", provider: .init(Census.Laws.identity("rho")), traits: ["Rho"]),
             ]
-            let kappa = form.library(
-                .molecules,
+            let kappa = Census.Laws.library(
+                .atom,
                 "kappa",
                 commit: commit,
-                dependencies: [form.slug(.molecules, "zeta")],
+                dependencies: [Census.Laws.slug("zeta")],
                 products: ["Kappa"],
                 targets: ["Kappa", "Kappa Small Primitive", "Kappa Dublin Core"],
                 types: ["Kappa", "Kappa.Small"]
@@ -229,22 +221,8 @@
             return .init(
                 name: "unsound",
                 at: .init(secondsSinceUnixEpoch: 1_795_086_400),
-                revisions: [alpha, beta, gamma, alphaDelta, alphaGamma, zeta, kappa] + form.governing(at: commit)
+                revisions: [alpha, beta, gamma, alphaDelta, alphaGamma, zeta, kappa]
             )
-        }
-
-        /// The `.github` repositories of the invented fleets' three organizations, each stating its layer.
-        public static func organizations(at commit: Git.Object.ID) -> [Census.Revision.Facts] {
-            Census.Laws.Form.organizations.governing(at: commit)
-        }
-
-        /// The reading with `organization`'s own `.github` repository stating `layer`, in place of the one it holds.
-        public func governed(by organization: GitHub.Owner.Login, layer: Census.Layer?) -> Self {
-            var reading = self
-            let github = Census.Revision.Facts.governing(organization, layer: layer)
-            reading.revisions.removeAll { $0.revision.repository.id == github.revision.repository.id }
-            reading.revisions.append(github)
-            return reading
         }
     }
 #endif

@@ -10,6 +10,8 @@
         public struct Record: Equatable, Sendable {
             public let source: Int
             public let target: Int
+            /// 1 when one target dependency that makes the edge names no trait condition, and 0 when every one does.
+            public let ungated: Int
         }
     }
 
@@ -21,7 +23,7 @@
     extension Census.Edge {
         /// The edge a row holds.
         public init(_ record: Record) {
-            self.init(source: .init(record.source), target: .init(record.target))
+            self.init(source: .init(record.source), target: .init(record.target), gated: record.ungated == 0)
         }
     }
 #endif

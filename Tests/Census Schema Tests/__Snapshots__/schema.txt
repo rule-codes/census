@@ -41,10 +41,6 @@ TABLE "failures"
   "package" TEXT NOT NULL
   "reason" TEXT NOT NULL
   "isFixture" BOOL NOT NULL
-TABLE "governed"
-  "revision" INT NOT NULL
-  "place" INT NOT NULL
-  "organization" TEXT NOT NULL
 TABLE "harnessResults"
   "repository" TEXT NOT NULL
   "tool" TEXT NOT NULL
@@ -128,7 +124,6 @@ TABLE "placements"
   "visibility" TEXT NOT NULL
   "archived" BOOL NOT NULL
   "class" TEXT
-  "destination" TEXT
   "at" TIMESTAMP NOT NULL
 TABLE "products"
   "revision" INT NOT NULL
@@ -140,9 +135,7 @@ TABLE "products"
 TABLE "repositoryRevisions"
   "id" INT NOT NULL
   "repository" TEXT NOT NULL
-  "layer" TEXT
   "class" TEXT
-  "destination" TEXT
   "unread" TEXT
   "concept" TEXT NOT NULL
   "head" TEXT NOT NULL

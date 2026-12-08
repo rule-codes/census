@@ -170,13 +170,10 @@
                     ("path", .text(revision.repository.id.underlying)),
                     ("origin", .text(revision.repository.origin?.description ?? "")),
                     ("organization", .text(revision.repository.organization.underlying)),
-                    ("layer", .init(word: metadata.layer)),
                     ("head", .init(word: revision.commit)),
                     ("dirty", .flag(revision.dirty)),
-                    ("class", .init(word: metadata.class.map(Census.Repository.Word.init))),
-                    ("destination", .text(metadata.class?.destination?.underlying ?? "")),
+                    ("class", .init(word: metadata.class)),
                     ("metadata_unread", .text(metadata.unread ?? "")),
-                    ("governs", joined(metadata.governs.map(\.underlying))),
                     ("description", .text(facts.description ?? "")),
                 ])
             }

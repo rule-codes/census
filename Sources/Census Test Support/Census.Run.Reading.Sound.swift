@@ -1,6 +1,7 @@
 #if Store && Rules
     import Cardinal
     public import Census
+    import GitHub
     import Tagged
 
     extension Census.Run.Reading {
@@ -9,20 +10,21 @@
     }
 
     extension Census.Run.Reading.Sound {
-        /// The kind packages of ``Census/Run/Reading/sound`` and where each stands: none can fold.
-        public static var kinds: [Census.Kind] { kinds(in: .organizations) }
-
-        /// The kind packages of ``Census/Run/Reading/sound(in:)`` and where each stands, by package in the order of their bytes.
-        public static func kinds(in form: Census.Laws.Form) -> [Census.Kind] {
-            let kinds: [Census.Kind] = [
-                .init(package: form.package(.compositions, "eta-theta"), parent: form.package(.atoms, "eta"), standing: .layer),
-                .init(package: form.package(.molecules, "alpha-beta"), parent: form.package(.atoms, "alpha"), standing: .cycle),
+        /// The kind packages of ``Census/Run/Reading/sound`` and where each stands, by package in the order of their
+        /// bytes: none can fold.
+        public static var kinds: [Census.Kind] {
+            [
+                .init(package: Census.Laws.package("alpha-beta"), parent: Census.Laws.package("alpha"), standing: .cycle),
+                .init(package: Census.Laws.package("eta-theta"), parent: Census.Laws.package("eta"), standing: .class),
             ]
-            switch form {
-            case .organizations: return kinds
-            case .one, .both: return kinds.reversed()
-            }
         }
 
+        /// Where the repositories of ``Census/Run/Reading/sound`` are held: every library public, so no package
+        /// depends on a private one.
+        public static var placements: [Census.Placement] {
+            ["alpha", "alpha-beta", "gamma", "eta", "mu", "eta-theta"].map { words in
+                .init(repository: Census.Laws.slug(words), visibility: .public, archived: false, class: .atom)
+            }
+        }
     }
 #endif

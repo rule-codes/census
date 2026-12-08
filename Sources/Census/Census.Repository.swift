@@ -18,6 +18,6 @@ extension Census {
 }
 
 extension Census.Repository {
-    /// A repository's path under the root the inventory walked, such as `swift-atoms/swift-alpha` or `rule-codes/alpha`.
+    /// A repository's path under the root the inventory walked, such as `rule-codes/alpha`.
     public typealias ID = Tagged<Census.Repository, String>
 }

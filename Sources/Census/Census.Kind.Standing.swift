@@ -5,7 +5,8 @@ extension Census.Kind {
         case fold
         /// Another of its dependencies reaches its parent, so its parent cannot take that dependency.
         case cycle
-        /// Another of its dependencies is in a layer above its parent's, and none reaches its parent.
-        case layer
+        /// Its parent is an atom and another of its dependencies is no atom, and none reaches its parent: an atom is
+        /// built from atoms alone, so its parent cannot take that dependency and stay one.
+        case `class`
     }
 }

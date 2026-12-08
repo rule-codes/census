@@ -67,7 +67,7 @@ extension Census.Revision.Facts {
     /// The version of what a reader reads from a revision and what the store derives from it. A clean revision is
     /// stored once per version, so a change to a fact, to how one is read, or to a column derived at ingest bumps it,
     /// and the next run reads every repository again.
-    public static let version: Version = 6
+    public static let version: Version = 7
 
     /// The version of a reader, as ``version`` states it.
     public typealias Version = Tagged<Census.Revision.Facts, Int>

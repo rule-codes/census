@@ -34,7 +34,7 @@
 
         /// The invented fleet's repositories of the one organization.
         static var fleet: Census.Run.Reading {
-            var reading = Census.Run.Reading.sound(in: .one)
+            var reading = Census.Run.Reading.sound
             reading.revisions.removeAll { !$0.revision.repository.id.underlying.hasPrefix("rule-codes/") }
             return reading
         }
@@ -159,8 +159,13 @@
             let refresh = Self.refresh(over: database)
             let other = Census.Inventory.Document(reader: .init(Census.Revision.Facts.version.underlying + 1), tables: .init(Self.fleet))
             await #expect(throws: Census.Refresh.Failure.self) { try await refresh.received(Census.Inventory.Document.bytes(of: other)) }
+            let elsewhere = Census.Run.Reading(
+                name: "elsewhere",
+                at: .init(secondsSinceUnixEpoch: 1_795_000_000),
+                revisions: [.invented(organization: "invented", name: "alpha", class: .atom, products: ["Alpha"], targets: ["Alpha"], types: [])]
+            )
             await #expect(throws: Census.Refresh.Failure.self) {
-                try await refresh.received(Census.Inventory.Document.bytes(of: .init(.sound(in: .organizations))))
+                try await refresh.received(Census.Inventory.Document.bytes(of: .init(elsewhere)))
             }
             await #expect(throws: Census.Refresh.Failure.self) { try await refresh.received(Array("not json".utf8)) }
             await #expect(throws: Census.Refresh.Failure.self) { try await refresh.received(Array(#"{"reader":\#(Census.Revision.Facts.version.underlying)}"#.utf8)) }

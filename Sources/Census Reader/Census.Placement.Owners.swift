@@ -7,7 +7,7 @@
     extension Census.Placement.Owners {
         /// The owners the text of a `.github/metadata.yaml` states under `places:`: a mapping whose `organizations` and
         /// `accounts` each hold a list of logins. Every other key is another reader's. Text that states no `places:`
-        /// states no owner; text the Institute's YAML package refuses, and a `places:` of another shape, is an error
+        /// states no owner; text rule.codes' YAML package refuses, and a `places:` of another shape, is an error
         /// that says why.
         public init(yaml text: Swift.String) throws(Census.Reader.Error) {
             let graph: YAML.Representation.Graph

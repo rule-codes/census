@@ -146,17 +146,17 @@
     }
 
     extension Census.Rules {
-        /// What every rule finds in `run`, or in the latest run when none is named, where its kinds stand, and how high
-        /// each package of its graph stands: read in one transaction, so the answers are of one run and one state of the
+        /// What every rule finds in `run`, or in the latest run when none is named, where its kinds stand, and the depth
+        /// of each package of its graph: read in one transaction, so the answers are of one run and one state of the
         /// database. Nothing when no run is stored.
         public func worklist(
             in run: Census.Run.ID? = nil
-        ) async throws(ISO.`9075`.Error) -> (findings: [Census.Finding], kinds: [Census.Kind], heights: [Census.Package.ID: Swift.Int]) {
+        ) async throws(ISO.`9075`.Error) -> (findings: [Census.Finding], kinds: [Census.Kind], depths: [Census.Package.ID: Swift.Int]) {
             try await database.read { connection throws(ISO.`9075`.Error) in
                 let asked = if let run { run } else { try Self.latest(on: connection) }
                 guard let asked else { return ([], [], [:]) }
                 let graph = try Self.graph(of: asked, on: connection)
-                return (try Self.findings(of: Census.Rule.allCases, in: asked, on: connection), graph.kinds, graph.heights)
+                return (try Self.findings(of: Census.Rule.allCases, in: asked, on: connection), graph.kinds, graph.depths)
             }
         }
     }

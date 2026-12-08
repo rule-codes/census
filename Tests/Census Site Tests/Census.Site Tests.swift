@@ -74,7 +74,7 @@
             let pages = Census.Pages(database, hiding: [])
             let licence = Census.Catalogue.Licence(text: "Free under an invented licence.", address: "/licence", label: "The licence")
             let site = Census.Site(pages: pages, licence: licence)
-            let first = try #require(try await pages.catalogue(layer: nil, name: nil).entries.first)
+            let first = try #require(try await pages.catalogue(stated: nil, name: nil).entries.first)
             #expect(first.description == "An invented line.")
             let page = Self.text(await Self.get("/packages/\(first.repository.underlying)", from: site))
             #expect(page.contains("An invented line."))
@@ -90,7 +90,7 @@
 
         @Test func `the catalogue, a library and the status are pages, copies and tools; a hidden library is in none`() async throws {
             let (site, pages) = try await Self.site()
-            let catalogue = try await pages.catalogue(layer: nil, name: nil)
+            let catalogue = try await pages.catalogue(stated: nil, name: nil)
             let first = try #require(catalogue.entries.first)
             #expect(Self.text(await Self.get("/packages.json", from: site)) == JSON(catalogue: catalogue).serialize())
             let page = Self.text(await Self.get("/packages", from: site))
@@ -101,7 +101,8 @@
             let named = Self.text(await Self.get("/packages?name=\(first.name)", from: site))
             #expect(named.contains("value=\"\(first.name)\""))
             #expect(Self.text(await Self.get("/packages?name=no-such-library", from: site)).contains("No package matches."))
-            #expect(await Self.get("/packages?layer=control", from: site) == nil)
+            #expect(await Self.get("/packages?class=control", from: site) == nil)
+            #expect(Self.text(await Self.get("/packages?class=atom", from: site)).contains("<h2>Atoms</h2>"))
             let one = await Self.get("/packages/\(first.repository.underlying)", from: site)
             #expect(one?.status == .ok)
             #expect(Self.text(one).contains("<h1>\(first.name)</h1>"))
@@ -114,7 +115,7 @@
             #expect(Self.text(await Self.get("/packages/status", from: site)).contains("<h1>Status</h1>"))
 
             let (hiding, hidden) = try await Self.site(hiding: [first.repository])
-            let without = try await hidden.catalogue(layer: nil, name: nil)
+            let without = try await hidden.catalogue(stated: nil, name: nil)
             #expect(without.entries.map(\.repository) == catalogue.entries.map(\.repository).filter { $0 != first.repository })
             #expect(without.entries.allSatisfy { !$0.takes.contains(first.repository) && !$0.taken.contains(first.repository) })
             #expect(await Self.get("/packages/\(first.repository.underlying)", from: hiding)?.status == .notFound)
@@ -126,13 +127,16 @@
             let answer = await Self.get("/repositories.json", from: site)
             #expect(answer?.status == .ok)
             let worklist = try await pages.worklist(run: nil, repository: nil)
-            #expect(Set(worklist.items) == Set(Census.Run.Reading.Unsound.findings.map(Census.Worklist.Item.init)))
+            #expect(
+                Set(worklist.items)
+                    == Set(Census.Run.Reading.Unsound.findings.filter { $0.rule != .privateDependency }.map(Census.Worklist.Item.init))
+            )
             #expect(Self.text(answer) == JSON(worklist).serialize())
         }
 
         @Test func `the findings' and the runs' copies are the use case's`() async throws {
             let (site, pages) = try await Self.site()
-            let rule = Census.Rule.layerDirection
+            let rule = Census.Rule.classPlacement
             let findings = await Self.get(Census.Pages.address(findings: rule, form: .json), from: site)
             #expect(Self.text(findings) == JSON(findings: try await pages.findings(run: nil, rule: rule)).serialize())
             let runs = await Self.get(Census.Pages.address(runs: .json), from: site)
@@ -435,6 +439,23 @@
                 #expect(`Census.Site Tests`.text(owned) == JSON(placement: [Self.kept]).serialize())
             }
 
+            @Test func `a placed library shows its depth in the latest run, and a repository the run places no library of none`() async throws {
+                let database = try SQLite.Database()
+                let store = Census.Store(database)
+                try await store.install()
+                _ = try await store.ingest(.unsound)
+                let alpha = Census.Placement(repository: .init("rule-codes/alpha")!, visibility: .public, archived: false, class: .atom)
+                let kappa = Census.Placement(repository: .init("rule-codes/kappa")!, visibility: .public, archived: false, class: .atom)
+                _ = try await store.place(.init(owners: ["rule-codes", "invented"], placements: [alpha, kappa, Self.open], at: .init(secondsSinceUnixEpoch: 1)))
+                let pages = Census.Pages(database, hiding: [])
+                let placed = try await pages.placement(owner: nil, repository: nil)
+                #expect(placed == [Self.open, alpha.at(depth: 0), kappa.at(depth: 2)])
+                let copy = `Census.Site Tests`.text(await `Census.Site Tests`.get(Census.Pages.address(placement: nil, form: .json), from: Census.Site(pages: pages)))
+                #expect(copy.contains(#""repository":"rule-codes/kappa","owner":"rule-codes","visibility":"public","archived":false,"class":"atom","depth":2"#))
+                let page = `Census.Site Tests`.text(await `Census.Site Tests`.get(Census.Pages.address(placement: nil), from: Census.Site(pages: pages)))
+                #expect(page.contains("Depth"))
+            }
+
             @Test func `an answerer that shows every visibility answers the private repositories`() async throws {
                 let (site, pages) = try await Self.site(showing: [.public, .private, .internal])
                 #expect(try await pages.placement(owner: nil, repository: nil) == [Self.closed, Self.open, Self.inside, Self.kept, Self.secret])
@@ -462,7 +483,7 @@
                 let store = Census.Store(database)
                 try await store.install()
                 _ = try await store.place(Self.listing)
-                let moved = Census.Placement(repository: .init("invented/moved")!, visibility: .public, archived: false, class: .library)
+                let moved = Census.Placement(repository: .init("invented/moved")!, visibility: .public, archived: false, class: .atom)
                 #expect(try await store.place(.init(owners: ["invented"], placements: [moved], at: .init(secondsSinceUnixEpoch: 2_000))) == 1)
                 #expect(try await store.placements().map(\.repository.description) == ["invented/moved", "someone/inside", "someone/kept", "someone/secret"])
                 #expect(throws: Census.Inventory.Error.self) {

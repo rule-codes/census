@@ -1,28 +1,15 @@
 import Census
-import GitHub
-import Package_Manager_Model
-import Tagged
 import Testing
-import Text
-import Version
 
 @Suite struct `Census.Repository.Class Tests` {
-    @Test(arguments: Census.Repository.Word.allCases.filter { $0 != .preInstitute })
-    func `a class is named by one word, and has no destination`(_ name: Census.Repository.Word) throws {
-        let stated = try #require(Census.Repository.Class(name))
-        #expect(Census.Repository.Word(stated) == name)
-        #expect(stated.destination == nil)
-        #expect(Census.Repository.Class(name, destination: "swift-atoms") == nil)
+    @Test(arguments: Census.Repository.Class.allCases)
+    func `a class is named by one word`(_ stated: Census.Repository.Class) {
+        #expect(Census.Repository.Class(rawValue: stated.description) == stated)
     }
 
-    @Test func `pre-institute is stated with its destination, and only with it`() {
-        #expect(Census.Repository.Class(.preInstitute, destination: "swift-atoms") == .preInstitute(destination: "swift-atoms"))
-        #expect(Census.Repository.Class(.preInstitute, destination: "swift-atoms")?.destination == "swift-atoms")
-        #expect(Census.Repository.Class(.preInstitute) == nil)
-    }
-
-    @Test func `the four layers ascend, and the control organization is in none`() {
-        #expect(Census.Layer.ascending == [.atoms, .molecules, .standards, .compositions])
-        #expect(Census.Layer.allCases.filter { !Census.Layer.ascending.contains($0) } == [.control])
+    @Test func `the libraries are the classes a library states, and no word says where one sits`() {
+        #expect(Census.Repository.Class.libraries == [.atom, .standard, .composition, .extensions, .preRuleCodes])
+        #expect(Census.Repository.Class(rawValue: "library") == nil)
+        #expect(Census.Repository.Class.preRuleCodes.description == "pre-institute")
     }
 }

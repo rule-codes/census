@@ -53,7 +53,7 @@ extension Census.Declaration.Path {
     /// `swift-ietf-rfc-3986` does; `swift-x-standard` claims `X.Standard` and not `X`. A name without `swift-` claims
     /// what the name with it claims: `x-y` claims `X.Y`, and `ietf-rfc-3986` claims `IETF.RFC.3986`, so a standards
     /// package, whose name starts with its authority, claims the path under the authority. Components are compared whole,
-    /// never as letters of the joined path, as `institute lint`'s `claimed path owner` reads a claim. A name that
+    /// never as letters of the joined path, as the lint's `claimed path owner` reads a claim. A name that
     /// claims the empty concept claims nothing.
     public func isClaimed(by repository: Census.Repository.ID) -> Bool {
         let claimed = Package::Package.Concept(repository).text

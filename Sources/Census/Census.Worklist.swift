@@ -18,24 +18,24 @@ extension Census.Worklist {
     /// item of its own when that dependency is red on the same kind of build, and reds of one kind of build with the
     /// same first error are one item, on the lowest of their packages, naming the others.
     ///
-    /// The items stand by package, lowest first by `heights`, then packages without a height; packages of one height
+    /// The items stand by package, lowest first by `depths`, then packages without a depth; packages of one depth
     /// by name. A package's items stand by rule in the order the rules are declared, then by signal in the order the
     /// signals are declared, then by detail. Text is compared by its UTF-8 bytes, as ``Census/Rule/ordered(_:)``
-    /// does. A package without a height of its own stands at the height of its repository's root package.
+    /// does. A package without a depth of its own stands at the depth of its repository's root package.
     public init(
         _ findings: [Census.Finding],
         signals: [Census.Signal.Found] = [],
-        heights: [Census.Package.ID: Int] = [:]
+        depths: [Census.Package.ID: Int] = [:]
     ) {
         func precedes(_ first: String, _ second: String) -> Bool {
             first.utf8.lexicographicallyPrecedes(second.utf8)
         }
-        func height(_ package: Census.Package.ID) -> Int? {
-            if let height = heights[package] { return height }
+        func depth(_ package: Census.Package.ID) -> Int? {
+            if let depth = depths[package] { return depth }
             let root = package.underlying.split(separator: "/").prefix(2).joined(separator: "/")
-            return heights[.init(root)]
+            return depths[.init(root)]
         }
-        let items = findings.map(Item.init) + Self.items(of: signals, height: height)
+        let items = findings.map(Item.init) + Self.items(of: signals, depth: depth)
         let rules = Dictionary(uniqueKeysWithValues: Census.Rule.allCases.enumerated().map { ($1, $0) })
         let kinds = Dictionary(uniqueKeysWithValues: Census.Signal.allCases.enumerated().map { ($1, $0) })
         func place(_ source: Item.Source) -> Int {
@@ -46,7 +46,7 @@ extension Census.Worklist {
         }
         let sorted = items.sorted { first, second in
             if first.package != second.package {
-                switch (height(first.package), height(second.package)) {
+                switch (depth(first.package), depth(second.package)) {
                 case (let one?, let other?) where one != other: return one < other
                 case (.some, nil): return true
                 case (nil, .some): return false
@@ -61,7 +61,7 @@ extension Census.Worklist {
 
     /// The items `signals` make: a repository not built for a dependency that is red on the same kind of build is
     /// left out, and reds of one kind with one detail are one item on the lowest of their packages.
-    static func items(of signals: [Census.Signal.Found], height: (Census.Package.ID) -> Int?) -> [Item] {
+    static func items(of signals: [Census.Signal.Found], depth: (Census.Package.ID) -> Int?) -> [Item] {
         func name(_ repository: Census.Repository.ID) -> String {
             String(repository.underlying.split(separator: "/").last ?? "").lowercased()
         }
@@ -89,8 +89,8 @@ extension Census.Worklist {
         }
         for key in order {
             let group = groups[key, default: []].sorted { first, second in
-                let one = height(.init(first.repository.underlying)) ?? .max
-                let other = height(.init(second.repository.underlying)) ?? .max
+                let one = depth(.init(first.repository.underlying)) ?? .max
+                let other = depth(.init(second.repository.underlying)) ?? .max
                 if one != other { return one < other }
                 return first.repository.underlying.utf8.lexicographicallyPrecedes(second.repository.underlying.utf8)
             }

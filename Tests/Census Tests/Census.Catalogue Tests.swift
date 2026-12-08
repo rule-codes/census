@@ -7,14 +7,15 @@ import Time
 @Suite struct `Census.Catalogue Tests` {
     static let catalogue: Census.Catalogue = {
         let nodes: [Census.Node] = [
-            .init(revision: 0, package: "invented/server", layer: .compositions),
-            .init(revision: 1, package: "invented/buffer", layer: .atoms),
-            .init(revision: 2, package: "invented/rfc-1", layer: .standards),
-            .init(revision: 3, package: "invented/array", layer: .molecules),
+            .init(revision: 0, package: "invented/server", class: .composition),
+            .init(revision: 1, package: "invented/buffer", class: .atom),
+            .init(revision: 2, package: "invented/rfc-1", class: .standard),
+            .init(revision: 3, package: "invented/array", class: .atom),
+            .init(revision: 4, package: "invented/glue", class: .composition),
         ]
         let edges: [Census.Edge] = [
             .init(source: 0, target: 2), .init(source: 0, target: 1), .init(source: 2, target: 1),
-            .init(source: 1, target: 1),
+            .init(source: 1, target: 1), .init(source: 4, target: 0, gated: true),
         ]
         return Census.Catalogue(
             .init(nodes: nodes, edges: edges, candidates: []),
@@ -23,11 +24,14 @@ import Time
         )
     }()
 
-    @Test func `the lowest layer comes first, then the name; atoms and molecules stand together`() {
-        #expect(Self.catalogue.entries.map(\.name) == ["array", "buffer", "rfc-1", "server"])
+    @Test func `the entries stand by class, then by name, each with its depth over every edge, gated or not`() {
+        #expect(Self.catalogue.entries.map(\.name) == ["array", "buffer", "rfc-1", "glue", "server"])
+        #expect(Self.catalogue.entries.map(\.depth) == [0, 0, 1, 3, 2])
     }
 
-    @Test func `an entry names what it takes, what takes it and its products, each in order`() {
+    @Test func `an entry names what it takes with no trait condition, what takes it so and its products, each in order`() {
+        #expect(Self.catalogue.entry(of: "invented/glue")?.takes == [])
+        #expect(Self.catalogue.entry(of: "invented/server")?.taken == [])
         let server = Self.catalogue.entry(of: "Invented/Server")
         #expect(server?.takes == ["invented/buffer", "invented/rfc-1"])
         #expect(server?.products == ["Client", "Server"])
@@ -37,15 +41,15 @@ import Time
         #expect(Self.catalogue.entry(of: "invented/buffer")?.takes == [])
     }
 
-    @Test func `a layer and a name each keep what they hold`() {
-        #expect(Self.catalogue.filtered(layer: .atoms).entries.map(\.name) == ["array", "buffer"])
+    @Test func `a class and a name each keep what they hold`() {
+        #expect(Self.catalogue.filtered(class: .atom).entries.map(\.name) == ["array", "buffer"])
         #expect(Self.catalogue.filtered(name: "RFC").entries.map(\.name) == ["rfc-1"])
-        #expect(Self.catalogue.filtered(layer: .standards, name: "buffer").entries.isEmpty)
+        #expect(Self.catalogue.filtered(class: .standard, name: "buffer").entries.isEmpty)
     }
 
     @Test func `a hidden repository is no entry and in no entry's lists`() {
         let shown = Self.catalogue.without { $0 == "invented/buffer" }
-        #expect(shown.entries.map(\.name) == ["array", "rfc-1", "server"])
+        #expect(shown.entries.map(\.name) == ["array", "rfc-1", "glue", "server"])
         #expect(shown.entry(of: "invented/server")?.takes == ["invented/rfc-1"])
     }
 

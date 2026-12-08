@@ -1,17 +1,14 @@
 import Tagged
 
 extension Census {
-    /// A fleet rule: one that needs to see more than one package, or the fleet's layers, to decide.
+    /// A fleet rule: one that needs to see more than one package, or where repositories are held, to decide.
     public enum Rule: String, CaseIterable, Hashable, Sendable {
-        /// A package takes a library in a higher layer: one of its regular targets takes a product of it, with a trait
-        /// condition or without.
-        case layerDirection = "layer direction"
         /// A library's root package lies on a cycle of packages whose edges no trait gates.
         case packageCycle = "package cycle"
         /// A nested path, with the requirements of the extension that declares it, is declared by the root packages of
-        /// more than one library, and not by one alone whose name claims it. A top-level type is `institute lint`'s.
+        /// more than one library, and not by one alone whose name claims it. A top-level type is `rule codes lint`'s.
         case duplicatePath = "duplicate path"
-        /// A package `swift-x-y` that declares `X.Y` and takes `swift-x` can be a part of `swift-x`, once the kinds
+        /// A package `x-y` that declares `X.Y` and takes `x` can be a part of `x`, once the kinds
         /// that fold before it have.
         case kindPackage = "kind package"
         /// A package declares public members and no public type, typealias or macro but enums without cases: it
@@ -19,10 +16,9 @@ extension Census {
         case gluePackage = "glue package"
         /// A manifest of a library did not evaluate.
         case unreadManifest = "unread manifest"
-        /// A composition needs nothing above the atoms: it takes no library above them and no package outside the
-        /// fleet, and no platform framework is imported where its own model is declared. A library of class `extensions`
-        /// stays at the layer it states, and is not asked.
-        case layerPlacement = "layer placement"
+        /// A library of class `composition` could be an `atom`: it takes no library that is no atom and no package
+        /// outside the fleet, and no platform framework is imported where its own model is declared.
+        case classPlacement = "class placement"
         /// A manifest takes a product of a dependency, a target of that product is wholly behind traits of the
         /// dependency, and the manifest asks for none of them, directly or through a trait they enable: without one
         /// the module is empty.
@@ -32,6 +28,9 @@ extension Census {
         /// no dependency of the dependency, and no package the manifest depends on, at any depth, asks for it: one
         /// build turns on what any of them asks (R7).
         case unneededTrait = "unneeded trait"
+        /// A package of a public repository depends on a repository that `census place` holds as private: nobody
+        /// outside can resolve it.
+        case privateDependency = "private dependency"
     }
 }
 

@@ -5,12 +5,12 @@
     import Tagged
 
     extension Census.Node {
-        /// A row of ``Census/Graph/nodes(of:)``. It names no table: a library's layer is derived per run.
+        /// A row of ``Census/Graph/nodes(of:)``. It names no table: which libraries a run places is derived per run.
         @Selection
         public struct Record: Equatable, Sendable {
             public let revision: Int
             public let package: String
-            public let layer: String
+            public let `class`: String
         }
     }
 
@@ -20,10 +20,10 @@
     }
 
     extension Census.Node {
-        /// The node a row holds; none when the row names a layer this build does not know.
+        /// The node a row holds; none when the row names a class this build does not know.
         public init?(_ record: Record) {
-            guard let layer = Census.Layer(rawValue: record.layer) else { return nil }
-            self.init(revision: .init(record.revision), package: .init(record.package), layer: layer)
+            guard let stated = Census.Repository.Class(rawValue: record.class) else { return nil }
+            self.init(revision: .init(record.revision), package: .init(record.package), class: stated)
         }
     }
 #endif

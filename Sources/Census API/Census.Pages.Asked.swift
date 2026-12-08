@@ -15,7 +15,7 @@
         /// `/repositories/ready` whether each repository is ready for its tag, and `/repositories/results` and
         /// `/repositories/days` the results and days of one repository, and `/repositories/placement` where each repository is
         /// held, with `?owner=<login>` those of one owner. `?run=<number>` asks an earlier run, and
-        /// `?rule=<rule>` on the findings one rule, spelled with hyphens (`layer-direction`). The checks take
+        /// `?rule=<rule>` on the findings one rule, spelled with hyphens (`package-cycle`). The checks take
         /// `?repository=<owner>/<name>`, `?kind=<kind>` and `?state=<state>`, and the lint counts `?repository=` and
         /// `?tool=<tool>`; the rules also `?rule=<rule>`; the sweeps `?kind=` and `?sweep=<number>`; the harness
         /// `?repository=` and `?tool=<tool>`; the counts and readiness `?repository=`; the results and days `?repository=`, which they need, and `?kind=`. The
@@ -35,7 +35,7 @@
         /// Where the census's pages of work are served: the work list, the findings, the runs, the checks and the rest.
         public static let root = "/repositories"
 
-        /// Where the catalogue is served: `/packages` the libraries, with `?layer=<layer>` those of one layer and
+        /// Where the catalogue is served: `/packages` the libraries, with `?class=<class>` those of one class and
         /// `?name=<text>` those whose name holds the text; `/packages/<owner>/<name>` one library; `/packages/status`
         /// how the libraries stand.
         public static let catalogue = "/packages"
@@ -59,12 +59,13 @@
                 let segments = path.dropFirst(catalogue.count).split(separator: "/").map(Swift.String.init)
                 switch segments.count {
                 case 0:
-                    var layer: Census.Layer?
-                    if let text = query["layer"], !text.isEmpty {
-                        guard let named = Census.Layer(rawValue: text), named.rank != nil else { return nil }
-                        layer = named
+                    var stated: Census.Repository.Class?
+                    if let text = query["class"], !text.isEmpty {
+                        guard let named = Census.Repository.Class(rawValue: text), Census.Repository.Class.libraries.contains(named)
+                        else { return nil }
+                        stated = named
                     }
-                    self.init(call: .catalogue(.init(layer: layer, name: query["name"].flatMap { $0.isEmpty ? nil : $0 })), form: form)
+                    self.init(call: .catalogue(.init(stated: stated, name: query["name"].flatMap { $0.isEmpty ? nil : $0 })), form: form)
 
                 case 1 where segments[0] == "status":
                     self.init(call: .status(.init()), form: form)
@@ -268,10 +269,10 @@
             return root + "/findings" + (form == .json ? ".json" : "") + (parameters.isEmpty ? "" : "?" + parameters.joined(separator: "&"))
         }
 
-        /// The address of the catalogue, of every layer or of `layer`, of every name or of those that hold `name`.
-        public static func address(catalogue layer: Census.Layer?, name: Swift.String? = nil, form: Form = .page) -> Swift.String {
+        /// The address of the catalogue, of every class or of `class`, of every name or of those that hold `name`.
+        public static func address(catalogue stated: Census.Repository.Class?, name: Swift.String? = nil, form: Form = .page) -> Swift.String {
             var parameters: [Swift.String] = []
-            if let layer { parameters.append("layer=\(layer.description)") }
+            if let stated { parameters.append("class=\(stated.description)") }
             if let name, !name.isEmpty { parameters.append("name=\(Asked.encoded(name))") }
             return catalogue + (form == .json ? ".json" : "") + (parameters.isEmpty ? "" : "?" + parameters.joined(separator: "&"))
         }

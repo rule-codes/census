@@ -11,29 +11,14 @@
     import Time
 
     extension Census.Revision.Facts {
-        /// An invented organization's own `.github` repository at `commit`: it states `layer` for the organization's
-        /// repositories that state none, or states none, and holds no package.
-        public static func governing(
-            _ organization: GitHub.Owner.Login,
-            layer: Census.Layer?,
-            commit: Git.Object.ID = .invented(1)
-        ) -> Self {
-            let slug = GitHub.Repository.Slug(owner: organization, name: ".github")
-            return .init(
-                revision: .init(repository: .init(id: .init(slug.description), origin: slug, organization: organization), commit: commit),
-                metadata: .init(layer: layer)
-            )
-        }
-
-        /// An invented repository `<organization>/<name>` at `commit`, stating `layer` and `class` when one is given, with one row of
-        /// every kind of fact, holding one package with a library named for each of
+        /// An invented repository `<organization>/<name>` at `commit`, stating `class` when one is given, with one row
+        /// of every kind of fact, holding one package with a library named for each of
         /// `products`, a regular target for each of `targets`, a test target, a dependency on each of `dependencies`
         /// (as `owner/name`), and a public struct at each of `types` in its first target.
         public static func invented(
             organization: GitHub.Owner.Login,
             name: GitHub.Repository.Name,
             commit: Git.Object.ID = .invented(1),
-            layer: Census.Layer? = nil,
             class: Census.Repository.Class? = nil,
             dependencies: [GitHub.Repository.Slug] = [],
             products: [Package::Package.Product.Name],
@@ -46,7 +31,7 @@
                     repository: .init(id: .init(slug.description), origin: slug, organization: organization),
                     commit: commit
                 ),
-                metadata: .init(layer: layer, class: `class`)
+                metadata: .init(class: `class`)
             )
             facts.hold(
                 .init(id: .init(slug.description), name: .init(name.underlying), tools: .init(major: 6, minor: 4, patch: 0)),

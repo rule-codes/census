@@ -109,7 +109,6 @@
             var requirements: [Census.Requirement.Record] = []
             var imports: [Census.Import.Record] = []
             var failures: [Census.Failure.Record] = []
-            var governed: [Census.Revision.Governed] = []
             var seen: Set<Int> = []
             for facts in reading.revisions {
                 let key = Key(facts.revision)
@@ -138,7 +137,6 @@
                     let key = Census.Revision.Exposed(package: $0.package, target: $0.name)
                     return .init($0, revision: revision, exposed: exposed.contains(key), members: Cardinal(members[key] ?? 0))
                 }
-                governed += facts.metadata.governs.enumerated().map { .init($1, at: Cardinal(UInt($0)), revision: revision) }
                 declarations += facts.declarations
                     .filter { $0.access == .public }
                     .map { .init($0, revision: revision, repository: facts.revision.repository.id) }
@@ -165,7 +163,6 @@
             try insert(requirements, on: connection)
             try insert(imports, on: connection)
             try insert(failures, on: connection)
-            try insert(governed, on: connection)
             return .init(run: run.id, stored: Cardinal(UInt(revisions.count)), known: Cardinal(UInt(joined.count - revisions.count)))
         }
 
@@ -321,7 +318,6 @@
                 try orphaned(Census.Declaration.Record.self, listed).execute(connection)
                 try orphaned(Census.Import.Record.self, listed).execute(connection)
                 try orphaned(Census.Failure.Record.self, listed).execute(connection)
-                try orphaned(Census.Revision.Governed.self, listed).execute(connection)
                 try proceed()
                 try #sql(
                     """

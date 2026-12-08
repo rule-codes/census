@@ -7,18 +7,18 @@ import Version
 
 @Suite struct `Census.Package.Fixture Tests` {
     @Test(arguments: [
-        "swift-atoms/swift-alpha/Tests", "swift-atoms/swift-alpha/Tests/Fixtures/Beta", "swift-atoms/swift-alpha/Examples/Tests/Beta",
+        "invented/swift-alpha/Tests", "invented/swift-alpha/Tests/Fixtures/Beta", "invented/swift-alpha/Examples/Tests/Beta",
     ])
     func `a package under a Tests directory of its repository is a fixture`(_ path: String) {
-        #expect(Census.Package.isFixture(.init(path), of: "swift-atoms/swift-alpha"))
+        #expect(Census.Package.isFixture(.init(path), of: "invented/swift-alpha"))
     }
 
     @Test(arguments: [
-        "swift-atoms/swift-alpha", "swift-atoms/swift-alpha/Benchmarks", "swift-atoms/swift-alpha/Tests Support",
-        "swift-atoms/swift-alpha/TestsFixtures/Beta",
+        "invented/swift-alpha", "invented/swift-alpha/Benchmarks", "invented/swift-alpha/Tests Support",
+        "invented/swift-alpha/TestsFixtures/Beta",
     ])
     func `a root package, and one nested elsewhere, is none`(_ path: String) {
-        #expect(!Census.Package.isFixture(.init(path), of: "swift-atoms/swift-alpha"))
+        #expect(!Census.Package.isFixture(.init(path), of: "invented/swift-alpha"))
     }
 
     @Test func `a repository's own path does not make its packages fixtures`() {

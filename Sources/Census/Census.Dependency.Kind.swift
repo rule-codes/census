@@ -1,7 +1,7 @@
 extension Census.Dependency {
     /// Where a manifest says a dependency comes from.
     ///
-    /// A stand-in: swift-standards/swift-spm-standard has `Package.Dependency.Source.Kind` (`path`, `url`, `registry`)
+    /// A stand-in: rule.codes' SwiftPM standard has `Package.Dependency.Source.Kind` (`path`, `url`, `registry`)
     /// as an internal type of its coder, and tells a local repository from a remote one only inside
     /// `Package.Dependency.Evaluation.Source`. When that kind is public and has the fourth case, this is it.
     public enum Kind: String, CaseIterable, Hashable, Sendable {

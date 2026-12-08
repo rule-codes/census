@@ -40,11 +40,7 @@
                 guard let archived = Bool(row["archived"]) else { throw .placement("\(repository) does not say whether it is archived") }
                 var stated: Census.Repository.Class?
                 if !row["class"].isNull {
-                    let destination = row["destination"].isNull ? nil : GitHub.Owner.Login(Swift.String(row["destination"]))
-                    guard
-                        let word = Census.Repository.Word(rawValue: Swift.String(row["class"])),
-                        let named = Census.Repository.Class(word, destination: destination)
-                    else {
+                    guard let named = Census.Repository.Class(rawValue: Swift.String(row["class"])) else {
                         throw .placement("\(repository) states a class this census does not know")
                     }
                     stated = named

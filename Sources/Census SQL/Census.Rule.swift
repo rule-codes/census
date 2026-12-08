@@ -3,6 +3,7 @@
     public import SQL
     import SQL_Macros
     public import Tagged
+    import GitHub
 
     extension Census.Rule {
         /// The one query that answers `rule` over the revisions `run` read: a row per finding, in no order; none for a
@@ -15,50 +16,31 @@
             in run: Census.Run.ID
         ) -> Census.Finding.Statement? {
             switch rule {
-            case .layerDirection: layerDirection(in: run)
             case .packageCycle, .kindPackage, .unnamedTrait, .unneededTrait: nil
             case .duplicatePath: duplicatePath(in: run)
             case .gluePackage: gluePackage(in: run)
             case .unreadManifest: unreadManifest(in: run)
-            case .layerPlacement: layerPlacement(in: run)
+            case .classPlacement: classPlacement(in: run)
+            case .privateDependency: privateDependency(in: run)
             }
         }
 
-        /// The run's revisions that a layer places, as two common table expressions, without the `WITH`.
-        ///
-        /// `layers` is the layer each organization states: the one its own `.github` repository's revision in the run
-        /// states. `placed` is every revision of the run that is a library with one of the four layers, with its class.
-        /// A library's layer is the one its own revision states; when it states none, a repository that states `library`,
-        /// `extensions` or no class has
-        /// its organization's layer, and one that states `pre-institute` has its destination's. A repository of any other
-        /// class, one whose metadata could not be read, and one that states a layer outside the four, is placed nowhere:
-        /// it is stored, and no rule judges it or a dependency on it. A layer is so derived per run and stored on no
-        /// package: it is a fact of the revision that states it, so a run that read an earlier revision keeps its
-        /// answer, and a run that read no statement for a repository does not place it.
+        /// The run's libraries, as a common table expression without the `WITH`: `placed` is every revision of the run
+        /// whose metadata was read and states a class of ``Census/Repository/Class/libraries``. A repository of any
+        /// other class, one that states none, and one whose metadata could not be read, is placed nowhere: it is
+        /// stored, and no rule judges it or a dependency on it. The class is a fact of the revision that states it, so a
+        /// run that read an earlier revision keeps its answer.
         static func placed(in run: Census.Run.ID) -> ISO.`9075`.Fragment {
-            let libraries = [Census.Repository.Word.library, .preInstitute, .extensions]
-                .map { name -> ISO.`9075`.Fragment in "\(bind: name.description)" }
+            let libraries = Census.Repository.Class.libraries
+                .map { stated -> ISO.`9075`.Fragment in "\(bind: stated.rawValue)" }
                 .joined(separator: ", ")
-            let four = Census.Layer.ascending.map { layer -> ISO.`9075`.Fragment in "\(bind: layer.rawValue)" }.joined(separator: ", ")
             return """
-                "layers" AS (
-                    SELECT m."organization" AS "organization", MIN(g."layer") AS "layer"
-                    FROM \(Census.Revision.Record.self) g
-                    JOIN \(Census.Run.Member.self) m ON m."revision" = g."id" AND m."run" = \(bind: run.underlying)
-                    WHERE g."layer" IN (\(four)) AND m."origin" = m."organization" || '/.github'
-                    GROUP BY m."organization"
-                ),
                 "placed" AS (
                     SELECT r."id" AS "id", m."origin" AS "origin", r."repository" AS "repository", r."concept" AS "concept",
-                        COALESCE(r."layer", l."layer") AS "layer", r."class" AS "class"
+                        r."class" AS "class"
                     FROM \(Census.Revision.Record.self) r
                     JOIN \(Census.Run.Member.self) m ON m."revision" = r."id" AND m."run" = \(bind: run.underlying)
-                    LEFT JOIN "layers" l ON l."organization" = CASE
-                        WHEN r."class" = \(bind: Census.Repository.Word.preInstitute.rawValue) THEN LOWER(r."destination")
-                        ELSE m."organization"
-                    END
-                    WHERE r."unread" IS NULL AND (r."class" IS NULL OR r."class" IN (\(libraries)))
-                        AND COALESCE(r."layer", l."layer") IN (\(four))
+                    WHERE r."unread" IS NULL AND r."class" IN (\(libraries))
                 )
                 """
         }
@@ -66,7 +48,7 @@
         /// Whether the placed library aliased `alias` states a class other than `extensions`.
         static func unextended(_ alias: String) -> ISO.`9075`.Fragment {
             """
-            (\(raw: alias)."class" IS NULL OR \(raw: alias)."class" <> \(bind: Census.Repository.Word.extensions.rawValue))
+            \(raw: alias)."class" <> \(bind: Census.Repository.Class.extensions.rawValue)
             """
         }
 
@@ -77,18 +59,6 @@
             JOIN \(Census.Package.Record.self) o
                 ON o."revision" = \(raw: alias)."revision" AND o."package" = \(raw: alias)."package" AND NOT o."isNested"
             """
-        }
-
-        /// A layer's rank as SQL, from the layer column of the table aliased `alias`: ``Census/Layer/rank``, so atoms and
-        /// molecules are one layer.
-        static func rank(_ alias: String) -> ISO.`9075`.Fragment {
-            let cases =
-                Census.Layer.ascending
-                .compactMap { layer -> ISO.`9075`.Fragment? in
-                    layer.rank.map { rank in "WHEN \(bind: layer.rawValue) THEN \(bind: rank)" }
-                }
-                .joined(separator: " ")
-            return "CASE \(raw: alias).\(quote: "layer") \(cases) END"
         }
 
         /// The targets whose declarations are a library's: regular, shipped by a library product, and not
@@ -181,24 +151,8 @@
             """
         }
 
-        /// A package takes a library in a higher layer, by ``takes``, gated or not.
-        static func layerDirection(in run: Census.Run.ID) -> Census.Finding.Statement {
-            #sql(
-                """
-                WITH \(placed(in: run)), \(takes)
-                SELECT DISTINCT \(bind: Census.Rule.layerDirection.rawValue) AS "rule", e."package" AS "package",
-                    e."identity" AS "detail"
-                FROM "takes" e
-                JOIN "placed" r ON r."id" = e."source"
-                JOIN "placed" t ON t."id" = e."target"
-                WHERE \(rank("r")) < \(rank("t"))
-                """,
-                as: Census.Finding.Record.self
-            )
-        }
-
         /// A key is a nested path with the requirements of the extension that declares it; a top-level type's owner is
-        /// `institute lint`'s `top level type owner`. The packages that declare a key and
+        /// `rule codes lint`'s `top level type owner`. The packages that declare a key and
         /// those of them that claim it are counted in one pass, by two windows. Asked as
         /// `"path" IN (… GROUP BY "path" HAVING COUNT(*) > 1)`, PostgreSQL 16 grouped the declared paths again for every
         /// declared path: 5.4 s over a fleet of 775 packages, against 0.06 s by a window.
@@ -254,21 +208,20 @@
             )
         }
 
-        /// A composition placed too high: the root package of a library in the compositions layer that ships a target and
-        /// needs nothing above the atoms. It needs a higher layer when it takes, by ``takes``, a library of the standards
-        /// or the compositions. It needs a package outside the fleet when a regular target of it that is not
+        /// A composition that could be an atom: the root package of a library of class `composition` that ships a
+        /// target and needs nothing beyond the atoms. It needs more when it takes, by ``takes``, gated or not, a library
+        /// of another class than `atom`. It needs a package outside the fleet when a regular target of it that is not
         /// `… Test Support` takes a product of a dependency that names a repository and is no placed library; what only a
         /// macro target takes, as swift-syntax, is no such need, and a path or registry dependency names no repository. It
         /// needs a platform framework when a target ``shipped(_:)`` names imports one of
         /// ``Census/Import/frameworks`` that is no module the target takes as a dependency (the fleet's own `Kernel`
         /// shares its name with a framework), unless the package has a primary target, one with the concept its repository's
         /// name claims, and the import is in another target: that target is platform glue beside a model that needs no
-        /// platform, and glue is a target at whatever layer its package sits. A library of class `extensions` stays at the
-        /// layer it states, and is not asked. The detail is the layer it can sit in. The
-        /// packages that take a higher layer are found once, in `high`, which is materialized, and joined away. Asked
-        /// per composition inside a `NOT EXISTS`, or joined without `MATERIALIZED`, PostgreSQL 16 built ``takes`` again
-        /// for every composition: 298 s over a fleet of 771 packages, against 20 s.
-        static func layerPlacement(in run: Census.Run.ID) -> Census.Finding.Statement {
+        /// platform. The detail is the class it can have. The packages that take more than atoms are found once, in
+        /// `high`, which is materialized, and joined away. Asked per composition inside a `NOT EXISTS`, or joined without
+        /// `MATERIALIZED`, PostgreSQL 16 built ``takes`` again for every composition: 298 s over a fleet of 771
+        /// packages, against 20 s.
+        static func classPlacement(in run: Census.Run.ID) -> Census.Finding.Statement {
             let frameworks = Census.Import.frameworks.sorted()
                 .map { name -> ISO.`9075`.Fragment in "\(bind: name)" }
                 .joined(separator: ", ")
@@ -279,15 +232,14 @@
                     SELECT DISTINCT e."source" AS "revision", e."package" AS "package"
                     FROM "takes" e
                     JOIN "placed" t ON t."id" = e."target"
-                    WHERE \(rank("t")) > 0
+                    WHERE t."class" <> \(bind: Census.Repository.Class.atom.rawValue)
                 )
-                SELECT \(bind: Census.Rule.layerPlacement.rawValue) AS "rule", o."package" AS "package",
-                    \(bind: Census.Layer.atoms.rawValue) AS "detail"
+                SELECT \(bind: Census.Rule.classPlacement.rawValue) AS "rule", o."package" AS "package",
+                    \(bind: Census.Repository.Class.atom.rawValue) AS "detail"
                 FROM \(Census.Package.Record.self) o
                 JOIN "placed" r ON r."id" = o."revision"
                 LEFT JOIN "high" h ON h."revision" = o."revision" AND h."package" = o."package"
-                WHERE NOT o."isNested" AND r."layer" = \(bind: Census.Layer.compositions.rawValue) AND h."package" IS NULL
-                    AND \(unextended("r"))
+                WHERE NOT o."isNested" AND r."class" = \(bind: Census.Repository.Class.composition.rawValue) AND h."package" IS NULL
                     AND EXISTS (
                         SELECT 1 FROM \(Census.Target.Record.self) g
                         WHERE g."revision" = o."revision" AND g."package" = o."package" AND \(shipped("g"))
@@ -324,6 +276,31 @@
                                 )
                             )
                     )
+                """,
+                as: Census.Finding.Record.self
+            )
+        }
+
+        /// A package of a public repository the run read, root or nested and never a test fixture, that declares a
+        /// dependency on a repository the placements hold as not public: private or internal. Every declared
+        /// dependency counts, one that only tests take too: a clone of the package cannot resolve it. A repository is
+        /// public or not as the latest `census place` listed it; one it did not list is neither, and is not asked. The
+        /// detail is the dependency's repository.
+        static func privateDependency(in run: Census.Run.ID) -> Census.Finding.Statement {
+            #sql(
+                """
+                SELECT DISTINCT \(bind: Census.Rule.privateDependency.rawValue) AS "rule", d."package" AS "package",
+                    d."repository" AS "detail"
+                FROM \(Census.Dependency.Record.self) d
+                JOIN \(Census.Run.Member.self) m ON m."revision" = d."revision" AND m."run" = \(bind: run.underlying)
+                JOIN \(Census.Package.Record.self) o
+                    ON o."revision" = d."revision" AND o."package" = d."package" AND NOT o."isFixture"
+                JOIN \(Census.Placement.Record.self) s
+                    ON s."owner" || '/' || LOWER(s."name") = m."origin"
+                    AND s."visibility" = \(bind: GitHub.Repository.Visibility.public.rawValue)
+                JOIN \(Census.Placement.Record.self) t
+                    ON t."owner" || '/' || LOWER(t."name") = d."repository"
+                    AND t."visibility" <> \(bind: GitHub.Repository.Visibility.public.rawValue)
                 """,
                 as: Census.Finding.Record.self
             )

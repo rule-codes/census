@@ -200,12 +200,12 @@
                     let catalogue = try await application.run(on: pages)
                     let input = application.input
                     if json { return Self.copy(JSON(catalogue: catalogue)) }
-                    let whole = input.layer == nil && input.name == nil ? catalogue : try await pages.catalogue(layer: nil, name: nil)
+                    let whole = input.stated == nil && input.name == nil ? catalogue : try await pages.catalogue(stated: nil, name: nil)
                     return Self.page(
                         in: setting,
                         title: "Packages",
-                        copy: Census.Pages.address(catalogue: input.layer, name: input.name, form: .json),
-                        content: Census.HTML.Catalogue(catalogue, of: whole, layer: input.layer, name: input.name)
+                        copy: Census.Pages.address(catalogue: input.stated, name: input.name, form: .json),
+                        content: Census.HTML.Catalogue(catalogue, of: whole, class: input.stated, name: input.name)
                     )
                 },
                 entry: { application in

@@ -5,7 +5,7 @@ import Testing
 
 @Suite struct `Package.Concept+Census Tests` {
     @Test func `a repository and the product named for it claim one concept`() {
-        let repository = Package.Concept("swift-molecules/swift-alpha-beta" as Census.Repository.ID)
+        let repository = Package.Concept("invented/swift-alpha-beta" as Census.Repository.ID)
         #expect(repository == Package.Concept("Alpha Beta" as Package::Package.Product.Name))
         #expect(repository.text == "alphabeta")
     }
@@ -16,11 +16,11 @@ import Testing
 
     @Test func `a name without the prefix claims what the name with it claims`() {
         let pairs: [(Census.Repository.ID, Census.Repository.ID)] = [
-            ("swift-atoms/swift-alpha", "rule-codes/alpha"),
-            ("swift-molecules/swift-alpha-beta", "rule-codes/alpha-beta"),
-            ("swift-standards/swift-authority-abc-1234", "rule-codes/authority-abc-1234"),
-            ("swift-standards/swift-authority-12345", "rule-codes/authority-12345"),
-            ("swift-standards/swift-authority-systems-64", "rule-codes/authority-systems-64"),
+            ("invented/swift-alpha", "rule-codes/alpha"),
+            ("invented/swift-alpha-beta", "rule-codes/alpha-beta"),
+            ("invented/swift-authority-abc-1234", "rule-codes/authority-abc-1234"),
+            ("invented/swift-authority-12345", "rule-codes/authority-12345"),
+            ("invented/swift-authority-systems-64", "rule-codes/authority-systems-64"),
         ]
         for (present, moved) in pairs { #expect(Package.Concept(present) == Package.Concept(moved)) }
         #expect(Package.Concept("rule-codes/alpha" as Census.Repository.ID).text == "alpha")

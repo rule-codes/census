@@ -63,19 +63,20 @@
             ])
         }
 
-        /// The catalogue: `{"packages": [...]}`, the lowest layer first and then by name.
+        /// The catalogue: `{"packages": [...]}`, by class and then by name.
         public init(catalogue: Census.Catalogue) {
             self = .object([("packages", .array(catalogue.entries.map { JSON($0) }))])
         }
 
-        /// One library of the catalogue: its `repository`, `name` and `layer`, its `description` or null, the library
+        /// One library of the catalogue: its `repository`, `name`, `class` and `depth`, its `description` or null, the library
         /// `products` it vends, the libraries it `takes` and those it is `taken` by; with `licence`, what is said of
         /// its licence and where that licence is.
         public init(_ entry: Census.Catalogue.Entry, licence: Census.Catalogue.Licence? = nil) {
             self = .object([
                 ("repository", .string(entry.repository.underlying)),
                 ("name", .string(entry.name)),
-                ("layer", .string(entry.layer.description)),
+                ("class", .string(entry.class.description)),
+                ("depth", .number(entry.depth)),
                 ("description", entry.description.map(JSON.string) ?? .null),
                 ("products", .array(entry.products.map(JSON.string))),
                 ("takes", .array(entry.takes.map { .string($0.underlying) })),
@@ -201,7 +202,7 @@
             ])
         }
 
-        /// A kind package: `package`, `parent`, `standing`, which is fold, cycle or layer, and, for one that folds,
+        /// A kind package: `package`, `parent`, `standing`, which is fold, cycle or class, and, for one that folds,
         /// the `round` in which it does.
         public init(_ kind: Census.Kind) {
             var fields: [(Swift.String, Census.Inventory.Field)] = [
@@ -214,17 +215,18 @@
         }
 
         /// Where a repository is held: `repository` as `owner/name`, `owner`, `visibility` (public, private or
-        /// internal), whether it is `archived`, its `class` and, with `pre-institute`, its `destination`; null when it
-        /// states none.
+        /// internal), whether it is `archived`, its `class`, null when it states none, and its `depth` in the latest run,
+        /// left out when it has none.
         public init(_ placement: Census.Placement) {
-            self.init([
+            var fields: [(Swift.String, Census.Inventory.Field)] = [
                 ("repository", .text(placement.repository.description)),
                 ("owner", .text(placement.repository.owner.underlying)),
                 ("visibility", .init(word: placement.visibility)),
                 ("archived", .flag(placement.archived)),
-                ("class", placement.class.map { .init(word: Census.Repository.Word($0)) } ?? .absent),
-                ("destination", placement.class?.destination.map { .text($0.underlying) } ?? .absent),
-            ])
+                ("class", placement.class.map { .init(word: $0) } ?? .absent),
+            ]
+            if let depth = placement.depth { fields.append(("depth", .number(depth))) }
+            self.init(fields)
         }
 
         /// A listing as a document: the `owners` it lists in full, `at` in seconds since the Unix epoch, and its

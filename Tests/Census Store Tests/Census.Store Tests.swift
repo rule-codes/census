@@ -36,31 +36,13 @@
             #expect(try await store.runs() == [.init(id: 1, name: "both", at: .init(secondsSinceUnixEpoch: 0)), .init(id: 2, name: "both", at: .init(secondsSinceUnixEpoch: 0))])
         }
 
-        @Test func `the organizations a revision governs are stored in the order it states them`() async throws {
-            let database = try SQLite.Database()
-            let store = Census.Store(database)
-            try await store.install()
-            var control = Census.Revision.Facts.governing("swift-institute", layer: .control)
-            control.metadata.governs = ["swift-molecules", "swift-atoms"]
-            let reading = Census.Run.Reading(
-                name: "governed",
-                at: .init(secondsSinceUnixEpoch: 0),
-                revisions: [control, .governing("swift-atoms", layer: .atoms)]
-            )
-            _ = try await store.ingest(reading)
-            let rows = try await database.read { connection in try Census.Revision.Governed.fetch.all(connection) }
-            #expect(rows.map(\.organization) == ["swift-molecules", "swift-atoms"])
-            #expect(rows.map(\.place) == [0, 1])
-            #expect(Set(rows.map(\.revision)).count == 1)
-        }
-
         @Test func `a list is stored as a JSON array, which keeps a comma or a newline its items hold`() async throws {
             let database = try SQLite.Database()
             let store = Census.Store(database)
             try await store.install()
             var reading = Census.Run.Reading.sound
             reading.revisions[0].products.append(
-                .init(package: "swift-atoms/swift-alpha", name: "Listed", targets: ["Alpha, Beta", "Gamma\nDelta"])
+                .init(package: "invented/swift-alpha", name: "Listed", targets: ["Alpha, Beta", "Gamma\nDelta"])
             )
             _ = try await store.ingest(reading)
             let rows = try await database.read { connection in

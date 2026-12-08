@@ -15,9 +15,8 @@
             public let name: String
             public let visibility: String
             public let archived: Bool
-            /// The class the repository states, and the destination it states with `pre-institute`.
+            /// The class the repository states; none when it states none.
             public let `class`: String?
-            public let destination: String?
             /// When the listing that holds it was made.
             public let at: Time.Instant
 
@@ -26,24 +25,20 @@
                 name = placement.repository.name.underlying
                 visibility = placement.visibility.rawValue
                 archived = placement.archived
-                `class` = placement.class.map { Census.Repository.Word($0).description }
-                destination = placement.class?.destination?.underlying
+                `class` = placement.class?.rawValue
                 self.at = at
             }
         }
     }
 
     extension Census.Placement {
-        /// The placement a row holds; none when it names a visibility, a class or a destination this build does not
+        /// The placement a row holds, without a depth; none when it names a visibility or a class this build does not
         /// read.
         public init?(_ record: Record) {
             guard let visibility = GitHub.Repository.Visibility(rawValue: record.visibility) else { return nil }
             var stated: Census.Repository.Class?
             if let word = record.class {
-                guard
-                    let name = Census.Repository.Word(rawValue: word),
-                    let named = Census.Repository.Class(name, destination: record.destination.map { GitHub.Owner.Login($0) })
-                else { return nil }
+                guard let named = Census.Repository.Class(rawValue: word) else { return nil }
                 stated = named
             }
             self.init(

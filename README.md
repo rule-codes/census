@@ -5,7 +5,7 @@ A product of rule-codes (`class: product`).
 census is a database of facts about a fleet of Swift packages, and the fleet rules asked of it. A fact is what one
 revision of one repository declares: its packages, their dependencies, products and targets, and the types its
 targets declare. A fleet rule is a rule that one package cannot decide: it needs another package's facts, or the
-fleet's layers. A rule that one file or one package decides stays in `institute lint`.
+classes of the repositories it takes. A rule that one file or one package decides stays in `rule codes lint`.
 
 The root package is the census itself and names no database driver. The command is in the nested package
 `census-server`, which does.
@@ -52,19 +52,15 @@ not hold (what it answers: `{"reader": 3, "heads": {…}}`) and writes them as `
 `--documents` repositories each (10), for that census to store. Each document names its reading (`"reading"`), so
 the census stores the documents of one reading as one run.
 
-- `--cache` reads what is pushed. With `--control`, the fleet is that organization's repositories and what it
-  governs: when it has a `.github` repository, that is fetched first and its metadata's `governs:` list is read, and
-  every repository of the control organization, of those organizations and of each `--account` is listed on GitHub,
-  archived ones left out. One organization that holds the whole fleet needs no list: `--control rule-codes` reads
-  the repositories of rule-codes.
+- `--cache` reads what is pushed. With `--control`, the fleet is every repository of that organization and of each
+  `--account`, listed on GitHub, archived ones left out: `--control rule-codes` reads the repositories of rule-codes.
   The token is `GH_TOKEN`, or else what `gh auth token` prints; census holds it in memory and never prints it. A
   personal account is listed by `gh repo list`: the GitHub client has no request for it yet (rule-codes/github#2). A roster adds to that, or is
   the fleet alone: the `owner/name` arguments and the lines of `--roster` (an empty line and a line starting with `#`
   name nothing). Each repository is cloned into `<cache>/<owner>/<name>` at depth 1, or
   fetched and fast-forwarded there, and then the cache is read. Nothing outside the cache is written, and a clone the
   roster no longer names is left out of the run. `--remote` replaces `https://github.com/`. A repository that cannot
-  be fetched fails the command after the others were tried. A repository that states no layer has the one its
-  organization's own `.github` repository states, so a roster names that too. `census fetch` does the fetching alone and prints one line per
+  be fetched fails the command after the others were tried. `census fetch` does the fetching alone and prints one line per
   repository: `{"repository":…,"head":…,"change":"cloned"}`, or `forwarded`, or `unchanged`.
 - `--root` reads a directory of checkouts, for a machine that holds clones already. Give the directory that holds
   `<owner>/<name>`, so that a repository's path is its name. `--exclude <prefix>` leaves a directory out.
@@ -100,13 +96,12 @@ wrong exits 64. `census <command> --help` lists every option.
     {"rule":"kind package","package":"invented/alpha-beta","action":"fold the package into its parent","detail":"invented/alpha"}
 
 by package, then by rule, then by detail. Standard error gets a line per rule that found something, then
-`census: kinds: 46 packages: 14 fold, 22 cycle, 10 layer`, then `census: 659 items in 227 packages`. `--run` asks an
+`census: kinds: 46 packages: 14 fold, 22 cycle, 10 class`, then `census: 659 items in 227 packages`. `--run` asks an
 earlier run. An action is the rule's and the same for each of its findings (`Census.Rule.Action`); the detail says
 to what.
 
-Nothing a rule finds is stored, so an earlier run answers a rule written later. A run places a package in a layer
-only when its repository states `layer:`, or when the run read the organization's own `.github` repository and that
-states it; without either every rule answers nothing for that package.
+Nothing a rule finds is stored, so an earlier run answers a rule written later. A run judges a package only when
+its repository states the class of a library; without one every rule answers nothing for that package.
 
 ## Pages
 
@@ -114,7 +109,7 @@ What a client may ask is one contract, `Census.Pages`: the work list, the findin
 lint counts of the sweeps. `Census Pages` answers it over the store, leaving out every package, check and lint count of
 the repositories it is told to hide. `Census Site` serves each answer as a page under `/repositories` and as its JSON
 copy (the same path with `.json`): `/repositories`, `/repositories/<owner>/<name>`,
-`/repositories/findings?rule=layer-direction` and `/repositories/runs`, each with `?run=<number>` for an earlier run,
+`/repositories/findings?rule=package-cycle` and `/repositories/runs`, each with `?run=<number>` for an earlier run,
 and `/repositories/checks?repository=<owner>/<name>&kind=macos&state=red` and
 `/repositories/lint?repository=<owner>/<name>&tool=swift-linter`, each query optional. A check page answers, for each
 repository and kind, the latest check, and then filters it: `state=red` is the repositories whose latest check is red.
@@ -199,33 +194,23 @@ of at most 100 runs. A command on the Mac keeps every run.
 - **Only what a rule reads is stored.** A reading holds every fact of its sources, and the JSON tables keep them
   whole; the store keeps what the rules ask of. A rule that needs a fact the store does not keep comes with a
   migration that adds it and a bump of the reader version, so the next run reads every repository again.
-- **A repository states its layer and its class in metadata, and an organization the layer of the repositories
-  that state none.** A layer is the `layer:` key of a `.github/metadata.yaml`: `atoms`, `molecules`, `standards`,
-  `compositions` or `control`. A repository states its own in its own file, as every repository of one organization
-  that holds the whole fleet does; an organization states one in `<organization>/.github/.github/metadata.yaml`, as
-  an organization that holds one layer does. A repository's class is the `class:` key of its own
-  `.github/metadata.yaml`: `library`, `pre-institute` (with `destination: <organization>`, and only then),
-  `product`, `instance`, `host`, `house`, `film`, `statute`, `statute-composition` or `none`. All are facts of the
-  revision that holds the file. No list of organizations is held here.
-- **A package's layer is derived per run, never stored.** It is the layer its own repository states at the revision
-  the run read; when that states none, it is the layer that its organization's own `.github` repository states at
-  the revision the run read. So an earlier run keeps its answer when a layer is restated, and a run places no
-  package of a repository that states no layer when it did not read the organization's `.github` repository. The
-  repository's own layer goes first: what its organization states decides nothing for it then.
-- **The rules judge libraries of the four layers.** A repository that states `library`, or no class, is a library of
-  the layer it states, or else of its organization's; one that states `pre-institute` is a library of the layer it
-  states, or else of its destination's. A repository of any other class, a library whose layer is none of `atoms`,
-  `molecules`, `standards` and `compositions`, and one whose metadata could not be read, is stored and not judged,
-  and a dependency on it is no finding.
-- **A fleet is read in the form it has.** Today an organization holds one layer and a package's name starts with
-  `swift-`; after the move one organization, rule-codes, holds every layer and a name has no prefix. A run may hold
-  both at once. A rule finds the same in each form, of the same packages under other names.
-- **A nested package is judged for what it takes, not for what it is called.** `layer direction` asks every package
-  of a judged repository, nested or not. Every other rule asks root packages alone.
+- **A repository states its class in metadata.** A class is the `class:` key of the repository's own
+  `.github/metadata.yaml`: a library is an `atom`, a `standard`, a `composition`, `extensions` or `pre-institute` (on
+  its way to rule.codes); every other repository is `control`, `fork`, `product`, `instance`, `host`, `house`, `film`,
+  `statute`, `statute-composition` or `none`. It is a fact of the revision that holds the file. A metadata that states
+  only the retired `layer:` is read as the class that layer maps to, until every repository states its class.
+- **The rules judge libraries.** A repository of a library class is judged. A repository of any other class, one
+  that states no class, and one whose metadata could not be read, is stored and not judged, and a dependency on it is
+  no finding (but for `private dependency`, which asks the placement).
+- **A package's depth is derived per run, never stored.** It is 0 when the package takes no package of the run, and
+  otherwise one more than the deepest package it takes, over every edge, gated or not. Packages on a cycle share one
+  depth. No edge is judged for its direction.
+- **A nested package is judged for what it takes, not for what it is called.** `private dependency` asks every
+  package of a repository, nested or not. Every other rule asks root packages alone.
 - **A test fixture is never judged.** A package under a directory named `Tests` in its repository is stored, and no
   rule asks it.
-- **Metadata that cannot be read is said, not guessed.** A file the Institute's YAML package refuses, a word that is no
-  layer or no class, and a destination out of place leave the revision's metadata `unread`, with why.
+- **Metadata that cannot be read is said, not guessed.** A file rule.codes' YAML package refuses, and a word that is
+  no class, leave the revision's metadata `unread`, with why.
 - **One model.** The core's values are the only statement of a fact. The reader produces them, the store's records and
   the JSON tables are written from them, and text is made of them only there, once at each edge.
 - **The tables are read strictly.** A row that lacks a column, holds another kind of value there, or names a package or
@@ -244,15 +229,14 @@ of at most 100 runs. A command on the Mac keeps every run.
 
 | `Census.Rule` | Finds | Detail |
 | --- | --- | --- |
-| `layer direction` | a package of a library, root or nested, that takes, gated or not, a library in a higher layer | the dependency's identity |
 | `package cycle` | a library's root package on a cycle of ungated edges | the next package on the cycle: of the libraries it takes on the cycle, the first by its path's bytes |
 | `duplicate path` | a key, a nested path with the requirements of the extension that declares it, that the root packages of two or more libraries declare (a typealias counts, a macro does not): on each that does not claim it, and on each that does when two or more claim it | the path, with ` where <requirements>` when it has some |
 | `kind package` | a kind that folds | the parent |
 | `glue package` | a library whose root package declares a public member and no public type, typealias or macro but enums without cases | the concept its name claims |
 | `unread manifest` | a manifest of a library that did not evaluate, outside a test fixture | why |
-| `layer placement` | a composition that needs nothing above the atoms: its root package ships a target, takes no library of the standards or the compositions, gated or not, takes no package outside the fleet, and imports no platform framework where its own model is declared | the layer it can sit in, `atoms` |
+| `class placement` | a composition that needs nothing beyond the atoms: its root package ships a target, takes no library but atoms, gated or not, takes no package outside the fleet, and imports no platform framework where its own model is declared | the class it can have, `atom` |
+| `private dependency` | a package of a public repository, root or nested, not a test fixture, that declares a dependency on a repository that is not public, also when only its tests take it | the dependency's repository |
 
-- **Layers.** Atoms and molecules are one layer, rank 0; standards are 1 and compositions 2.
 - **An edge.** A package takes a library when a regular target of it, not `… Test Support`, takes a product of that
   library. It is gated when every such target dependency names a trait, ungated otherwise. What only tests take is no
   edge.
@@ -265,11 +249,11 @@ of at most 100 runs. A command on the Mac keeps every run.
   `swift-` is no part of the concept, so a name without it claims what the name with it claims: `x-y` claims `X.Y`,
   and `buffer` claims `Buffer`. A standards package's name starts with its authority, so `ietf-rfc-3986` claims
   `IETF.RFC.3986`, `iso-32000` claims `ISO.32000` and `microsoft-windows-32` claims `Microsoft.Windows.32`.
-- **A kind folds in rounds.** A kind is a library outside the standards layer, no glue, whose root package declares
+- **A kind folds in rounds.** A kind is a library of any class but `standard`, no glue, whose root package declares
   its own concept under the concept of a library it takes, its parent. `Census.Graph` judges the kinds in passes, in
   the order of their paths' bytes, on the ungated edges with the kinds folded so far merged into their parents: a
-  kind stands on `cycle` when another of its dependencies reaches its parent, else on `layer` when another is ranked
-  above it, else it folds in this pass's round. A kind that cannot fold, or is held in its parent, is no finding;
+  kind stands on `cycle` when another of its dependencies reaches its parent, else on `class` when its parent is an
+  atom and another is no atom, else it folds in this pass's round. A kind that cannot fold, or is held in its parent, is no finding;
   glue never stands as a package, and one with no public member is not found here.
 - **What a composition needs.** A package outside the fleet counts when a regular target, not `… Test Support`, takes
   a product of a dependency that names a repository the run does not place; what only a macro target takes, as
@@ -278,23 +262,23 @@ of at most 100 runs. A command on the Mac keeps every run.
   SDK. An import of one, unless the target takes a dependency of that module's name (the fleet's own `Kernel`), counts
   in the primary target, the shipped target with the concept its repository's name claims, and in every shipped target
   when the package has no primary target; in a target beside a primary target it is platform glue, which is a target
-  at whatever layer its package sits.
-- **What one package decides is `institute lint`'s.** Strata, a missing primary product, product names, untraited
-  secondary dependencies and a top-level type's owner are asked by the lint in every Institute repository's CI, so
-  census asks only what needs the fleet: seven rules.
+  of whatever class its package has.
+- **What one package decides is `rule codes lint`'s.** Strata, a missing primary product, product names, untraited
+  secondary dependencies and a top-level type's owner are asked by the lint, so census asks only what needs the
+  fleet.
 - **A rule states its cases itself.** There is no list of exceptions: a finding is fixed, or the rule is made exact.
 
 A dependency is matched to a repository by the `owner/name` its URL ends in; a path or registry dependency, and a
 dependency on a repository the run did not read, is no finding. So a manifest that still names a repository where it
 was, after the repository moved, names a repository the run did not read: the edge is seen again when the manifest
-names the new place. `public on private` is not a rule yet: visibility is
-not among the facts.
+names the new place. `private dependency` matches a dependency to a repository by the placement, as GitHub compares
+names.
 
 ## Targets
 
 | Target | Role | Holds |
 | --- | --- | --- |
-| `Census` | core | the values: `Repository`, `Placement` with its `Listing` and `Owners`, `Layer`, `Revision` with its `Metadata` and `Facts`, `Check`, `Lint`, `Sweep`, `Package`, `Product`, `Target`, `Declaration`, `Extension`, `Member`, `Import`, `Reference`, `Run`, `Run.Reading`, `Rule` and its `Action`, `Finding` and its `Count`, `Worklist`, `Kind` and its `Standing`, `Graph`, `Tally` |
+| `Census` | core | the values: `Repository`, `Placement` with its `Listing` and `Owners`, `Revision` with its `Metadata` and `Facts`, `Check`, `Lint`, `Sweep`, `Package`, `Product`, `Target`, `Declaration`, `Extension`, `Member`, `Import`, `Reference`, `Run`, `Run.Reading`, `Rule` and its `Action`, `Finding` and its `Count`, `Worklist`, `Kind` and its `Standing`, `Graph`, `Tally` |
 | `Census SQL` | rows and statements | a `Record` per table, `Rule.statement(for:in:)`, the one query of each rule a statement answers, and `Graph.nodes(of:)`, `edges(of:)` and `candidates(of:)`. It runs nothing |
 | `Census Schema` | the migrator | `Census_Schema.migrator(for:)`: one migration per version, as `#sql`, naming no row type |
 | `Census Store` | the store | `Census.Store` over any ISO 9075 database: `install`, `ingest`, `runs`, `tally`, `record` (a sweep), `checks`, `lint` |
@@ -319,17 +303,18 @@ database the caller opened.
 
 ## What is stored
 
+Schema version 12 drops the layer: a revision keeps the class it states, one that stated only a layer gets the
+class it maps to, `library` is no class, and `layer`, `destination` and the table `governed` are dropped.
 Schema version 11 adds `placements`: one row per repository, unique by owner (lowercased) and name, with its
-visibility, whether it is archived, and its class and destination; it names no run, so pruning leaves it.
+visibility, whether it is archived, and its class; it names no run, so pruning leaves it.
 Schema version 3 adds `checks` and `lint`, what the sweeps found, unique by repository, head and kind (or tool), and
 indexed on repository, kind (or tool) and `at` for the latest of each. They name no revision or run: pruning leaves
 them, and they are never pruned. Version 2: `repositoryRevisions`, `runs`, `runMembers`, and per revision `packages`, `packageDependencies`,
 `packageTraits`, `products`, `targets`, `targetDependencies`, `imports`, `declarations` (the tables' `types`, the
-public ones alone), `failures` and `governed`. A target holds how many public members it declares (its column `members`),
+public ones alone), `failures`. A target holds how many public members it declares (its column `members`),
 which the glue rule asks; the members themselves, member uses, extensions and written references are not stored
 (version 1 stored them, and no rule, page or command read them). A
-revision's row holds what its metadata states (`layer`, `class`, `destination`, `unread`) and the `reader` version
-that read it; `governed` holds its `governs:` list, which decides nothing yet. Where a checkout was hosted, its
+revision's row holds what its metadata states (`class`, `unread`) and the `reader` version that read it. Where a checkout was hosted, its
 `origin` and `organization`, is no fact of its commit: a run's member row holds it, lowercased as GitHub compares
 names, and the rules place a library through it. A list (parameters, defaults, generics, traits and the like) is the
 text of a JSON array. A declaration holds the `requirements` of the extension that declares it.
@@ -339,7 +324,7 @@ whether its repository's name claims its path; `exposed` on a target, whether a 
 `isFixture` on a package and on a failure. A target, a product, a trait and a dependency are unique by revision,
 package and name (identity).
 
-`Census.Revision.Facts.version` is the reader version, 3 since a repository's own layer places it. A clean revision is one repository at one head read by one
+`Census.Revision.Facts.version` is the reader version, 7 since a repository states a class and no layer. A clean revision is one repository at one head read by one
 version, so bump it in the commit that changes a fact, how one is read, or a column derived at ingest: the next run
 reads every repository again, and earlier runs keep the revisions they read.
 Resolved and unresolved references are a run's, not a revision's, and are not stored; a reading carries them so the
@@ -358,15 +343,14 @@ a debug build stored the run in a new SQLite file in 13 minutes and answered `ce
 was not stored in PostgreSQL.
 
 `Census.Inventory.Tables(directory:)` reads a run written by `Census.Reader.run`. A run written by
-`institute inventory`, or by census before these columns, lacks `class`, `destination`, `metadata_unread` and `governs`
-on repositories, `where_clause` on types, `parameter_names` and `parameter_defaults` on members and `member` on
-references, and holds each organization's layer on every row: add them, and keep `layer` on each `.github` row alone.
+census before these columns lacks `class` and `metadata_unread` on repositories, `where_clause` on types,
+`parameter_names` and `parameter_defaults` on members and `member` on references: add them.
 A dotted path is split at every dot but a type's last name; a member whose types do not count to its `parameters` is
 refused.
 
-## What the census takes from the Institute, and what it stands in for
+## What the census takes from rule.codes, and what it stands in for
 
-Nothing here is a second implementation of something an Institute package has. A fact's fields are Institute types
+Nothing here is a second implementation of something a rule.codes package has. A fact's fields are rule.codes types
 where one exists: `Package.Name`, `Product.Name`, `Target.Name` (swift-package); `Target.Kind`, `Product.Kind` and a
 dependency's `Identity` (swift-spm-standard); `Version.Tools`; `Text.Line.Number`; `Path`; `Cardinal`;
 `Git.Object.ID`; `GitHub.Repository.Slug`, read from a remote by its own `init?(remote:)`, and `GitHub.Owner.Login`;
@@ -379,14 +363,14 @@ Two things are stand-ins, each marked where it is declared with what must change
 
 | Stand-in | Goes when |
 | --- | --- |
-| `Census.Access` | the access-level enum of swift-molecules/swift-lint (`Lint.Visibility`) is in a target without SwiftSyntax |
-| `Census.Package.Dependency.Kind` | swift-standards/swift-spm-standard makes its dependency source kind public, with a local repository told from a remote one |
+| `Census.Access` | the access-level enum of rule-codes/lint (`Lint.Visibility`) is in a target without SwiftSyntax |
+| `Census.Package.Dependency.Kind` | rule.codes' SwiftPM standard makes its dependency source kind public, with a local repository told from a remote one |
 
 One reading of a remote is the census's own, in `Census Reader`: `GitHub.Repository.Slug.init?(mirror:)` reads a
 `file://` URL or an absolute path by its last two segments, for a cache whose `--remote` names a directory of mirrors
 laid out as GitHub lays out repositories. A remote on any other host than github.com names no repository.
 
-What the Institute lacks, and the census does without rather than build:
+What rule.codes lacks, and the census does without rather than build:
 
 - swift-git's `fetch` takes no depth, so a clone that is fetched grows by the commits pushed since; and nothing in
   `Git.Client` asks a remote which branch is its default, so a clone follows the branch it was made at.
@@ -397,10 +381,8 @@ What the Institute lacks, and the census does without rather than build:
 
 The root's tests run on SQLite in memory, a test-only dependency, in under a second after the build: `swift test`.
 The reader and the cache each have a test from end to end, on repositories made by `git init` in a temporary
-directory, in today's form and in one organization; they run `git` and `swift package dump-package` and reach no
-network. Each law of the rules that does not ask who states a layer is asked of three invented fleets
-(`Census.Laws.Form`): an organization per layer with `swift-` names, one organization with each repository's own
-layer and names without the prefix, and a fleet that holds both. The leaf's tests, and how to run the
+directory; they run `git` and `swift package dump-package` and reach no network. The laws of the rules are asked of
+invented fleets in one organization. The leaf's tests, and how to run the
 laws on PostgreSQL, are in `census-server/README.md`. Fixtures are invented: never copy a name from a real run into
 this repository.
 

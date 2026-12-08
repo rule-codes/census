@@ -19,6 +19,8 @@
         public struct Case: Sendable {
             public let law: String
             public let reading: Census.Run.Reading
+            /// Where repositories are held, as `census place` would list them, when the law says so.
+            public let placements: [Census.Placement]
             /// The rules asked.
             public let rules: [Census.Rule]
             public let expected: [Census.Finding]
@@ -32,6 +34,7 @@
             public init(
                 _ law: String,
                 _ reading: Census.Run.Reading,
+                placing placements: [Census.Placement] = [],
                 asking rules: [Census.Rule] = Census.Rule.allCases,
                 finds expected: [Census.Finding],
                 ordered: Bool = true,
@@ -40,6 +43,7 @@
             ) {
                 self.law = law
                 self.reading = reading
+                self.placements = placements
                 self.rules = rules
                 self.expected = expected
                 self.ordered = ordered
@@ -55,15 +59,21 @@
 
     extension Census.Laws {
         /// What `case` shows `database` breaking; nothing when it keeps the law. The schema must be installed. The fleet
-        /// is ingested and asked in one write that is rolled back, so the database keeps no row of it and every case
-        /// runs on the same database.
+        /// is ingested, its placements listed, and the rules asked in one write that is rolled back, so the database
+        /// keeps no row of it and every case runs on the same database.
         public static func violations<Database: ISO.`9075`.Database>(
             of case: Case,
             on database: Database
         ) async throws(ISO.`9075`.Error) -> [Violation] {
-            let (reading, rules) = (`case`.reading, `case`.rules)
+            let (reading, rules, placements) = (`case`.reading, `case`.rules, `case`.placements)
             let (findings, packages, kinds) = try await database.withRollback { connection throws(ISO.`9075`.Error) in
                 let ingestion = try Census.Store<Database>.ingest(reading, on: connection)
+                if !placements.isEmpty {
+                    let owners = placements.map(\.repository.owner).reduce(into: [GitHub.Owner.Login]()) { owners, owner in
+                        if !owners.contains(owner) { owners.append(owner) }
+                    }
+                    _ = try Census.Store<Database>.place(.init(owners: owners, placements: placements, at: reading.at), on: connection)
+                }
                 return (
                     try Census.Rules<Database>.findings(of: rules, in: ingestion.run, on: connection),
                     try Census.Store<Database>.tally(on: connection).packages,
@@ -86,37 +96,26 @@
     }
 
     extension Census.Laws.Case {
-        /// Every law of the rules, each over an invented fleet of its own. A law that does not ask who states a layer is
-        /// asked in each form a fleet has: as it is hosted and named today, in one organization, and in both at once.
+        /// Every law of the rules, each over an invented fleet of its own. What a law expects is said in any order: it is
+        /// asked in the order the rules give, each rule's findings in the rule's own order, and the kinds by package and
+        /// then by parent.
         public static var all: [Self] {
-            Census.Laws.Form.allCases.flatMap { form in laws(in: form).map { $0.restated(in: form) } }
-                + placement + classes + statements + [order] + traits
+            (fleets + nesting + shapes + edges + duplicates + glue + kinds + manifests + placement + spelling + classes
+                + [order] + privacy).map(\.normalized)
+                + traits
         }
 
-        /// The laws that hold however a fleet is hosted and named, over the fleets of `form`.
-        static func laws(in form: Census.Laws.Form) -> [Self] {
-            fleets(in: form) + nesting(in: form) + shapes(in: form) + edges(in: form) + duplicates(in: form) + glue(in: form)
-                + kinds(in: form) + manifests(in: form) + heights(in: form) + spelling(in: form)
-        }
-
-        /// The case as it is said of `form`: today's form is said as written. In another form the law names the form,
-        /// and what is expected comes in the order the packages' other names give: each rule's findings in the rule's
-        /// own order, and the kinds by package and then by parent.
-        func restated(in form: Census.Laws.Form) -> Self {
-            let suffix: String
-            switch form {
-            case .organizations: return self
-            case .one: suffix = "in one organization"
-            case .both: suffix = "in a fleet that holds both forms"
-            }
+        /// The case with what it expects in the order the rules answer in.
+        var normalized: Self {
             func precedes(_ first: Census.Package.ID, _ second: Census.Package.ID) -> Bool {
                 first.underlying.utf8.lexicographicallyPrecedes(second.underlying.utf8)
             }
             return .init(
-                "\(law), \(suffix)",
+                law,
                 reading,
+                placing: placements,
                 asking: rules,
-                finds: rules.flatMap { rule in Census.Rule.ordered(expected.filter { $0.rule == rule }) },
+                finds: ordered ? rules.flatMap { rule in Census.Rule.ordered(expected.filter { $0.rule == rule }) } : expected,
                 ordered: ordered,
                 packages: packages,
                 kinds: kinds?.sorted { $0.package == $1.package ? precedes($0.parent, $1.parent) : precedes($0.package, $1.package) }
@@ -125,49 +124,53 @@
 
         /// Two atoms whose paths a language's collation orders one way and their bytes the other: a hyphen counts.
         static var order: Self {
-            let form = Census.Laws.Form.organizations
-            var reading = Census.Run.Reading.sound(in: form)
+            var reading = Census.Run.Reading.sound
             reading.revisions += [
-                .invented(organization: "swift-atoms", name: "swift-ab", products: ["AB"], targets: ["AB"], types: ["AB", "Gamma.Delta"]),
-                .invented(organization: "swift-atoms", name: "swift-a-c", products: ["A C"], targets: ["A C"], types: ["AC", "Gamma.Delta"]),
+                Census.Laws.library(.atom, "ab", products: ["AB"], targets: ["AB"], types: ["AB", "Gamma.Delta"]),
+                Census.Laws.library(.atom, "a-c", products: ["A C"], targets: ["A C"], types: ["AC", "Gamma.Delta"]),
             ]
             return .init(
                 "findings come in the order of their bytes, whatever collation the database was made with",
                 reading,
                 finds: [
-                    .init(rule: .duplicatePath, package: form.package(.atoms, "a-c"), detail: "Gamma.Delta"),
-                    .init(rule: .duplicatePath, package: form.package(.atoms, "ab"), detail: "Gamma.Delta"),
+                    .init(rule: .duplicatePath, package: Census.Laws.package("a-c"), detail: "Gamma.Delta"),
+                    .init(rule: .duplicatePath, package: Census.Laws.package("ab"), detail: "Gamma.Delta"),
                 ]
             )
         }
 
         /// The two invented fleets, rule by rule.
-        static func fleets(in form: Census.Laws.Form) -> [Self] {
+        static var fleets: [Self] {
             Census.Rule.allCases.map { rule in
-                .init("a rule finds nothing in the sound fleet: \(rule.rawValue)", .sound(in: form), asking: [rule], finds: [])
+                .init(
+                    "a rule finds nothing in the sound fleet: \(rule.rawValue)",
+                    .sound,
+                    placing: Census.Run.Reading.Sound.placements,
+                    asking: [rule],
+                    finds: []
+                )
             }
                 + Census.Rule.allCases.map { rule in
                     .init(
                         "a rule finds what breaks it in the unsound fleet: \(rule.rawValue)",
-                        .unsound(in: form),
+                        .unsound,
+                        placing: Census.Run.Reading.Unsound.placements,
                         asking: [rule],
-                        finds: Census.Run.Reading.Unsound.findings(in: form).filter { $0.rule == rule }
+                        finds: Census.Run.Reading.Unsound.findings.filter { $0.rule == rule }
                     )
                 }
         }
 
-        /// Where a layer comes from when a repository states none: the organization's own repository at the revision
-        /// the run read.
-        static var placement: [Self] {
-            let form = Census.Laws.Form.organizations
-            var outside = Census.Run.Reading.unsound(in: form)
-            outside.revisions.removeAll { $0.revision.repository.organization != "swift-atoms" }
+        /// Who is placed: a library of a library's class, by the class its own revision states.
+        static var classes: [Self] {
+            var outside = Census.Run.Reading.unsound
+            outside.revisions.removeAll { $0.revision.repository.id != Census.Repository.ID(Census.Laws.package("alpha").underlying) }
 
-            var twice = Census.Run.Reading.unsound(in: form)
-            twice.revisions.removeAll { $0.revision.repository.organization == "swift-molecules" }
+            var twice = Census.Run.Reading.unsound
+            twice.revisions.removeAll { $0.revision.repository.id == Census.Repository.ID(Census.Laws.package("alpha-beta").underlying) }
             twice.revisions[1].declarations.append(
                 .init(
-                    package: form.package(.compositions, "gamma"),
+                    package: Census.Laws.package("gamma"),
                     target: "Gamma",
                     path: "Alpha.Beta",
                     condition: "os(Linux)",
@@ -175,234 +178,186 @@
                 )
             )
 
-            var unplaced = Census.Run.Reading.unsound(in: form)
-            unplaced.revisions.removeAll { $0.metadata.layer == .atoms }
-
-            var control = Census.Run.Reading.unsound(in: form)
-            control.revisions += [
-                .governing("swift-institute", layer: .control),
-                .invented(
-                    organization: "swift-institute",
-                    name: "delta",
-                    dependencies: [form.slug(.compositions, "gamma")],
-                    products: ["Other"],
-                    targets: ["Delta Core"],
-                    types: ["Alpha.Beta"]
-                ),
-            ]
-
-            var product = Census.Run.Reading.unsound(in: form)
+            var product = Census.Run.Reading.unsound
             product.revisions[1].metadata.class = .product
 
+            let libraries = Census.Repository.Class.libraries
+            let others: [Census.Repository.Class] = [
+                .control, .fork, .product, .instance, .host, .house, .film, .statute, .statuteComposition,
+                Census.Repository.Class.none,
+            ]
             return [
                 .init(
                     "a dependency on a repository outside the run is no finding",
                     outside,
-                    asking: [.layerDirection, .packageCycle],
+                    asking: [.packageCycle, .classPlacement],
                     finds: []
                 ),
                 .init("a path declared twice in one package is no duplicate", twice, asking: [.duplicatePath], finds: []),
                 .init(
-                    "a run that did not read an organization's own repository places none of its packages",
-                    unplaced,
-                    finds: Census.Run.Reading.Unsound.findings(in: form).filter {
-                        $0.package != form.package(.atoms, "alpha") && $0.rule != .kindPackage && $0.rule != .packageCycle
-                            && $0.rule != .layerPlacement
-                    },
-                    kinds: []
-                ),
-                .init("the control organization is in no layer", control, finds: Census.Run.Reading.Unsound.findings(in: form)),
-                .init(
                     "a dependency on a repository that is no library is no finding",
                     product,
-                    asking: [.layerDirection, .packageCycle],
-                    finds: []
-                ),
-            ]
-        }
-
-        /// Where a layer comes from when a repository states one: the repository, before its organization.
-        static var statements: [Self] {
-            let one = Census.Laws.Form.one
-            var alone = Census.Run.Reading.unsound(in: one)
-            alone.revisions.removeAll { $0.packages.isEmpty }
-
-            var governed = Census.Run.Reading.unsound(in: one)
-            governed.revisions.removeAll { $0.packages.isEmpty }
-            governed.revisions.append(.governing("rule-codes", layer: .control, commit: .invented(2)))
-
-            var restated = Census.Run.Reading.unsound
-            for index in restated.revisions.indices where !restated.revisions[index].packages.isEmpty {
-                restated.revisions[index].metadata.layer = .atoms
-            }
-
-            return [
-                .init(
-                    "a repository states its own layer: a run that read no organization's repository places it",
-                    alone,
-                    finds: Census.Run.Reading.Unsound.findings(in: one),
-                    kinds: Census.Run.Reading.Unsound.kinds(in: one)
-                ),
-                .init(
-                    "a repository's own layer goes before its organization's: the control organization's libraries that state a layer are judged",
-                    governed,
-                    finds: Census.Run.Reading.Unsound.findings(in: one),
-                    kinds: Census.Run.Reading.Unsound.kinds(in: one)
-                ),
-                .init(
-                    "a repository's own layer goes before its organization's: every library that states atoms is an atom",
-                    restated,
-                    asking: [.layerDirection, .layerPlacement],
+                    asking: [.packageCycle],
                     finds: []
                 ),
                 .init(
-                    "a repository that states no layer, in an organization that states none, is not judged",
-                    fleet(in: one, with: "rule-codes", name: "omega", class: nil),
-                    finds: []
-                ),
-                .init(
-                    "a repository that states no layer has its organization's, in the one organization too",
-                    fleet(in: one, with: "rule-codes", name: "omega", class: nil).governed(by: "rule-codes", layer: .atoms),
-                    finds: judged(in: one, "rule-codes/omega"),
-                    ordered: false
-                ),
-                .init(
-                    "a repository's own layer goes before its organization's: an atom's organization does not make a composition an atom",
-                    fleet(with: "swift-atoms", layer: .compositions, class: nil),
-                    finds: [.init(rule: .duplicatePath, package: "swift-atoms/swift-omega", detail: "Alpha.Beta")]
-                ),
-                .init(
-                    "a repository that states the control layer is not judged, in a layer's organization too",
-                    fleet(with: "swift-atoms", layer: .control, class: nil),
-                    finds: []
-                ),
-                .init(
-                    "a pre-Institute library that states its own layer is judged by it, whatever its destination states",
-                    fleet(with: "invented", layer: .atoms, class: .preInstitute(destination: "invented")),
-                    finds: judged("invented/swift-omega"),
-                    ordered: false
-                ),
-                .init(
-                    "a repository of another class is stored and not judged, though it states a layer",
-                    fleet(in: one, with: "rule-codes", name: "omega", layer: .atoms, class: .product),
+                    "a repository that states no class is not judged",
+                    fleet(class: nil),
                     finds: [],
                     packages: 9
                 ),
-            ]
-        }
-
-        /// Who is judged: a library of one of the four layers, by its class.
-        static var classes: [Self] {
-            let form = Census.Laws.Form.organizations
-            let naming: [Census.Rule] = [.duplicatePath]
-            let others: [Census.Repository.Class] = [
-                .product, .instance, .host, .house, .film, .statute, .statuteComposition, Census.Repository.Class.none,
-            ]
-            return [
-                .init(
-                    "a library of a layer is judged when it states nothing",
-                    fleet(with: "swift-atoms", class: nil),
-                    finds: judged(form.package(.atoms, "omega")),
-                    ordered: false
-                ),
-                .init(
-                    "a library of a layer is judged when it says so",
-                    fleet(with: "swift-atoms", class: .library),
-                    finds: judged(form.package(.atoms, "omega")),
-                    ordered: false
-                ),
-                .init(
-                    "a pre-Institute library is judged by the layer of its destination: atoms",
-                    fleet(with: "invented", class: .preInstitute(destination: "swift-atoms")),
-                    finds: judged("invented/swift-omega"),
-                    ordered: false
-                ),
-                .init(
-                    "a pre-Institute library is judged by the layer of its destination: no dependency of a composition points up",
-                    fleet(with: "invented", class: .preInstitute(destination: "swift-compositions")),
-                    asking: [.layerDirection],
-                    finds: []
-                ),
-                .init(
-                    "a pre-Institute library is judged by the layer of its destination: a composition's names",
-                    fleet(with: "invented", class: .preInstitute(destination: "swift-compositions")),
-                    asking: naming,
-                    finds: judged("invented/swift-omega").filter { naming.contains($0.rule) },
-                    ordered: false
-                ),
-                .init(
-                    "a pre-Institute library going to an organization without a layer is not judged",
-                    fleet(with: "invented", class: .preInstitute(destination: "invented")),
-                    finds: []
-                ),
-                .init("a library outside every layer is not judged", fleet(with: "invented", class: .library), finds: []),
                 .init(
                     "a repository whose metadata could not be read is not judged: nothing is assumed of it",
-                    fleet(with: "swift-atoms", class: nil, unread: "invented"),
+                    fleet(class: .atom, unread: "invented"),
                     finds: []
                 ),
             ]
+                + libraries.map { stated in
+                    .init(
+                        "a library is judged by the class it states, in any organization: \(stated)",
+                        fleet(with: "invented", class: stated),
+                        finds: judged("invented/omega"),
+                        ordered: false
+                    )
+                }
                 + others.map { stated in
                     .init(
-                        "a repository of another class is stored and not judged, in a layer's organization too: \(Census.Repository.Word(stated))",
-                        fleet(with: "swift-atoms", class: stated),
+                        "a repository of another class is stored and not judged: \(stated)",
+                        fleet(class: stated),
                         finds: [],
                         packages: 9
                     )
                 }
         }
 
-        /// A nested package is judged for what it takes, and a test fixture never.
-        static func nesting(in form: Census.Laws.Form) -> [Self] {
-            let nested: Census.Package.ID = .init("\(form.package(.atoms, "alpha"))/Benchmarks")
-            let fixtures: [Census.Package.ID] = [
-                .init("\(form.package(.atoms, "alpha"))/Tests/Fixtures/Nested"), .init("\(form.package(.atoms, "alpha"))/Tests"), .init("\(form.package(.atoms, "alpha"))/Examples/Tests/Nested"),
+        /// What `private dependency` finds: a package of a public repository that names a repository held as not public.
+        static var privacy: [Self] {
+            func held(_ repository: GitHub.Repository.Slug, _ visibility: GitHub.Repository.Visibility) -> Census.Placement {
+                .init(repository: repository, visibility: visibility, archived: false, class: .atom)
+            }
+            func held(_ words: String, _ visibility: GitHub.Repository.Visibility) -> Census.Placement {
+                held(Census.Laws.slug(words), visibility)
+            }
+            let secret = GitHub.Repository.Slug(owner: Census.Laws.organization, name: "Secret")
+            let nu = invented(.atom, "nu", takes: [secret])
+            var tested = invented(.atom, "xi")
+            tested.dependencies.append(
+                .init(package: Census.Laws.package("xi"), identity: "secret", location: "https://github.com/rule-codes/secret.git")
+            )
+            tested.requirements.append(.init(package: Census.Laws.package("xi"), target: "Xi Tests", name: "Secret", provider: "secret"))
+            let product = Census.Revision.Facts.invented(
+                organization: "invented",
+                name: "pi",
+                class: .product,
+                dependencies: [secret],
+                products: ["Pi"],
+                targets: ["Pi"],
+                types: []
+            )
+            let reading = fleet([nu, tested, product, invented(.atom, "omicron", takes: [Census.Laws.slug("nu")])])
+            let placements = [
+                held("nu", .public), held("xi", .public), held("omicron", .public), held(secret, .private),
+                .init(repository: .init(owner: "invented", name: "pi"), visibility: .public, archived: false, class: .product),
             ]
             return [
                 .init(
-                    "a nested package is judged by the layer rule, by no naming rule, and makes no package cycle",
-                    fleet(in: form, nesting: nested),
-                    finds: [.init(rule: .layerDirection, package: nested, detail: form.identity(.compositions, "gamma"))]
+                    """
+                    a public package that names a private repository is found, also when only its tests take it and in a \
+                    repository of any class, and a repository is named as GitHub compares names; one that names a public \
+                    repository is not
+                    """,
+                    reading,
+                    placing: placements,
+                    asking: [.privateDependency],
+                    finds: [
+                        .init(rule: .privateDependency, package: "invented/pi", detail: "rule-codes/secret"),
+                        .init(rule: .privateDependency, package: Census.Laws.package("nu"), detail: "rule-codes/secret"),
+                        .init(rule: .privateDependency, package: Census.Laws.package("xi"), detail: "rule-codes/secret"),
+                    ]
+                ),
+                .init(
+                    "an internal repository is no public one either",
+                    reading,
+                    placing: placements.filter { $0.repository != secret } + [held(secret, .internal)],
+                    asking: [.privateDependency],
+                    finds: [
+                        .init(rule: .privateDependency, package: "invented/pi", detail: "rule-codes/secret"),
+                        .init(rule: .privateDependency, package: Census.Laws.package("nu"), detail: "rule-codes/secret"),
+                        .init(rule: .privateDependency, package: Census.Laws.package("xi"), detail: "rule-codes/secret"),
+                    ]
+                ),
+                .init(
+                    "a private package may name a private repository, and one census place did not list is not asked",
+                    reading,
+                    placing: [held("nu", .private), held(secret, .private)],
+                    asking: [.privateDependency],
+                    finds: []
+                ),
+                .init(
+                    "a run without placements finds no private dependency",
+                    reading,
+                    asking: [.privateDependency],
+                    finds: []
+                ),
+            ]
+        }
+
+        /// A nested package is judged for what it takes, and a test fixture never.
+        static var nesting: [Self] {
+            let nested: Census.Package.ID = .init("\(Census.Laws.package("alpha"))/Benchmarks")
+            let fixtures: [Census.Package.ID] = [
+                .init("\(Census.Laws.package("alpha"))/Tests/Fixtures/Nested"), .init("\(Census.Laws.package("alpha"))/Tests"),
+                .init("\(Census.Laws.package("alpha"))/Examples/Tests/Nested"),
+            ]
+            let placements: [Census.Placement] = [
+                .init(repository: Census.Laws.slug("alpha"), visibility: .public, archived: false, class: .atom),
+                .init(repository: Census.Laws.slug("gamma"), visibility: .private, archived: false, class: .composition),
+            ]
+            return [
+                .init(
+                    "a nested package is judged for what it depends on, by no naming rule, and makes no package cycle",
+                    fleet(nesting: nested),
+                    placing: placements,
+                    finds: [.init(rule: .privateDependency, package: nested, detail: Census.Laws.package("gamma").underlying)]
                 )
             ]
                 + fixtures.map { path in
-                    .init("a test fixture is never judged: \(path.underlying)", fleet(in: form, nesting: path), finds: [])
+                    .init("a test fixture is never judged: \(path.underlying)", fleet(nesting: path), placing: placements, finds: [])
                 }
         }
 
         /// What the decided shapes come to.
-        static func shapes(in form: Census.Laws.Form) -> [Self] {
-            var specification = Census.Run.Reading.sound(in: form)
-            specification.revisions += form.isMoved(.standards) ? [] : form.governing([.standards], at: .invented(1))
+        static var shapes: [Self] {
+            var specification = Census.Run.Reading.sound
             specification.revisions += [
-                form.library(
-                    .standards,
+                Census.Laws.library(
+                    .standard,
                     "sigma",
                     products: ["Sigma", "Sigma Grid", "Sigma Dublin Core"],
                     targets: ["Sigma", "Sigma Grid", "Sigma Dublin Core"],
                     types: ["Sigma"]
                 ),
-                form.library(
-                    .standards,
+                Census.Laws.library(
+                    .standard,
                     "sigma-tau",
-                    dependencies: [form.slug(.standards, "sigma")],
+                    dependencies: [Census.Laws.slug("sigma")],
                     products: ["Sigma Tau"],
                     targets: ["Sigma Tau"],
                     types: ["Sigma.Tau"]
                 ),
             ]
-            var hoisted = Census.Run.Reading.sound(in: form)
-            var nu = form.library(
-                .molecules,
+            var hoisted = Census.Run.Reading.sound
+            var nu = Census.Laws.library(
+                .atom,
                 "alpha-nu",
-                dependencies: [form.slug(.atoms, "alpha")],
+                dependencies: [Census.Laws.slug("alpha")],
                 products: ["Alpha Nu"],
                 targets: ["Alpha Nu"],
                 types: ["__AlphaNu"]
             )
             nu.declarations.append(
                 .init(
-                    package: form.package(.molecules, "alpha-nu"),
+                    package: Census.Laws.package("alpha-nu"),
                     target: "Alpha Nu",
                     path: "Alpha.Nu",
                     kind: .typealias,
@@ -411,87 +366,78 @@
                 )
             )
             hoisted.revisions.append(nu)
-            let folding = Census.Kind(package: form.package(.molecules, "alpha-nu"), parent: form.package(.atoms, "alpha"), standing: .fold, round: 1)
+            let folding = Census.Kind(package: Census.Laws.package("alpha-nu"), parent: Census.Laws.package("alpha"), standing: .fold, round: 1)
             return [
                 .init(
                     "a type declared beside its namespace and named into it by a typealias is a kind at the path the typealias names",
                     hoisted,
                     finds: [.init(rule: .kindPackage, package: folding.package, detail: folding.parent.underlying)],
-                    kinds: Census.Run.Reading.Sound.kinds(in: form) + [folding]
+                    kinds: Census.Run.Reading.Sound.kinds + [folding]
                 ),
                 .init(
-                    "a kind is a package of its own when its parent cannot take its dependencies: one reaches the parent, or is in a layer above it",
-                    .sound(in: form),
+                    "a kind is a package of its own when its parent cannot take its dependencies: one reaches the parent, or the parent is an atom and one is not",
+                    .sound,
                     asking: [.kindPackage],
                     finds: [],
-                    kinds: Census.Run.Reading.Sound.kinds(in: form)
+                    kinds: Census.Run.Reading.Sound.kinds
                 ),
                 .init(
                     "a kind that could be a part of its parent is found, and one that could not is only listed",
-                    .unsound(in: form),
+                    .unsound,
                     asking: [.kindPackage],
-                    finds: Census.Run.Reading.Unsound.findings(in: form).filter { $0.rule == .kindPackage },
-                    kinds: Census.Run.Reading.Unsound.kinds(in: form)
+                    finds: Census.Run.Reading.Unsound.findings.filter { $0.rule == .kindPackage },
+                    kinds: Census.Run.Reading.Unsound.kinds
                 ),
                 .init(
                     "a specification is no kind of another",
                     specification,
                     finds: [],
-                    kinds: Census.Run.Reading.Sound.kinds(in: form)
+                    kinds: Census.Run.Reading.Sound.kinds
                 ),
             ]
         }
 
-        /// What an edge is: a regular target that takes a product, in the merged layers, with a trait or without.
-        static func edges(in form: Census.Laws.Form) -> [Self] {
-            let up = invented(form, .atoms, "nu", takes: [form.slug(.standards, "omicron")])
-            let level = invented(form, .atoms, "pi", takes: [form.slug(.molecules, "xi")])
-            var tested = invented(form, .atoms, "rho", targets: ["Rho", "Rho Test Support"])
+        /// What an edge is: a regular target that takes a product, with a trait or without. No edge is judged for which
+        /// way it points: an atom that takes a standard or a composition makes no finding.
+        static var edges: [Self] {
+            let up = invented(.atom, "nu", takes: [Census.Laws.slug("omicron")])
+            let level = invented(.atom, "pi", takes: [Census.Laws.slug("xi")])
+            var tested = invented(.atom, "rho", targets: ["Rho", "Rho Test Support"])
             tested.dependencies.append(
-                .init(package: form.package(.atoms, "rho"), identity: .init(form.identity(.compositions, "sigma")), location: "https://github.com/\(form.slug(.compositions, "sigma")).git")
+                .init(package: Census.Laws.package("rho"), identity: .init(Census.Laws.identity("sigma")), location: "https://github.com/\(Census.Laws.slug("sigma")).git")
             )
             tested.requirements += [
-                .init(package: form.package(.atoms, "rho"), target: "Rho Tests", name: "Sigma", provider: .init(form.identity(.compositions, "sigma"))),
-                .init(package: form.package(.atoms, "rho"), target: "Rho Test Support", name: "Sigma", provider: .init(form.identity(.compositions, "sigma"))),
+                .init(package: Census.Laws.package("rho"), target: "Rho Tests", name: "Sigma", provider: .init(Census.Laws.identity("sigma"))),
+                .init(package: Census.Laws.package("rho"), target: "Rho Test Support", name: "Sigma", provider: .init(Census.Laws.identity("sigma"))),
             ]
-            var gated = invented(form, .atoms, "tau", takes: [form.slug(.compositions, "upsilon")])
-            gated.gate(.init(form.identity(.compositions, "upsilon")))
+            var gated = invented(.atom, "tau", takes: [Census.Laws.slug("upsilon")])
+            gated.gate(.init(Census.Laws.identity("upsilon")))
             let cycle = fleet(
-                in: form,
                 [
                     up, level, tested, gated,
-                    invented(form, .standards, "omicron"),
-                    invented(form, .molecules, "xi"),
-                    invented(form, .compositions, "sigma", takes: [form.slug(.atoms, "rho")]),
-                    invented(form, .compositions, "upsilon", takes: [form.slug(.atoms, "tau")]),
-                    invented(form, .atoms, "phi", takes: [form.slug(.atoms, "chi")]),
-                    invented(form, .atoms, "chi", takes: [form.slug(.atoms, "phi")]),
+                    invented(.standard, "omicron"),
+                    invented(.atom, "xi"),
+                    invented(.composition, "sigma", takes: [Census.Laws.slug("rho")]),
+                    invented(.composition, "upsilon", takes: [Census.Laws.slug("tau")]),
+                    invented(.atom, "phi", takes: [Census.Laws.slug("chi")]),
+                    invented(.atom, "chi", takes: [Census.Laws.slug("phi")]),
                 ]
             )
             return [
-                .init(
-                    "atoms and molecules are one layer: an atom that takes a molecule is no finding, one that takes a standard is",
-                    cycle,
-                    asking: [.layerDirection],
-                    finds: [
-                        .init(rule: .layerDirection, package: form.package(.atoms, "nu"), detail: form.identity(.standards, "omicron")),
-                        .init(rule: .layerDirection, package: form.package(.atoms, "tau"), detail: form.identity(.compositions, "upsilon")),
-                    ]
-                ),
                 .init(
                     "an edge only a test target or a Test Support target takes is no edge, and a gated edge makes no cycle",
                     cycle,
                     asking: [.packageCycle],
                     finds: [
-                        .init(rule: .packageCycle, package: form.package(.atoms, "chi"), detail: form.package(.atoms, "phi").underlying),
-                        .init(rule: .packageCycle, package: form.package(.atoms, "phi"), detail: form.package(.atoms, "chi").underlying),
+                        .init(rule: .packageCycle, package: Census.Laws.package("chi"), detail: Census.Laws.package("phi").underlying),
+                        .init(rule: .packageCycle, package: Census.Laws.package("phi"), detail: Census.Laws.package("chi").underlying),
                     ]
                 ),
             ]
         }
 
         /// Who a duplicated path falls on, and what a path is.
-        static func duplicates(in form: Census.Laws.Form) -> [Self] {
+        static var duplicates: [Self] {
             func declared(
                 _ facts: Census.Revision.Facts,
                 _ path: Census.Declaration.Path,
@@ -515,99 +461,96 @@
                 )
                 return facts
             }
-            let nu = invented(form, .atoms, "nu", types: ["Nu", "Nu.Value"])
-            let xi = invented(form, .atoms, "xi")
-            var hidden = invented(form, .atoms, "xi", targets: ["Xi", "Xi Internal"])
+            let nu = invented(.atom, "nu", types: ["Nu", "Nu.Value"])
+            let xi = invented(.atom, "xi")
+            var hidden = invented(.atom, "xi", targets: ["Xi", "Xi Internal"])
             hidden = declared(hidden, "Nu.Value", target: "Xi Internal")
             var reached = hidden
-            reached.requirements.append(.init(package: form.package(.atoms, "xi"), target: "Xi", kind: .target, name: "Xi Internal"))
+            reached.requirements.append(.init(package: Census.Laws.package("xi"), target: "Xi", kind: .target, name: "Xi Internal"))
             return [
                 .init(
                     "a duplicated path falls on the package that does not claim it, and not on the one that does",
-                    fleet(in: form, [nu, declared(xi, "Nu.Value")]),
+                    fleet([nu, declared(xi, "Nu.Value")]),
                     asking: [.duplicatePath],
-                    finds: [.init(rule: .duplicatePath, package: form.package(.atoms, "xi"), detail: "Nu.Value")]
+                    finds: [.init(rule: .duplicatePath, package: Census.Laws.package("xi"), detail: "Nu.Value")]
                 ),
                 .init(
-                    "a top-level type declared by two packages is left to institute lint",
-                    fleet(in: form, [nu, declared(declared(xi, "Nu"), "Rho"), declared(invented(form, .atoms, "chi"), "Rho")]),
+                    "a top-level type declared by two packages is left to rule codes lint",
+                    fleet([nu, declared(declared(xi, "Nu"), "Rho"), declared(invented(.atom, "chi"), "Rho")]),
                     asking: [.duplicatePath],
                     finds: []
                 ),
                 .init(
                     "a duplicated path that no package claims falls on every package that declares it",
-                    fleet(in: form, [declared(nu, "Rho.Value"), declared(xi, "Rho.Value")]),
+                    fleet([declared(nu, "Rho.Value"), declared(xi, "Rho.Value")]),
                     asking: [.duplicatePath],
                     finds: [
-                        .init(rule: .duplicatePath, package: form.package(.atoms, "nu"), detail: "Rho.Value"),
-                        .init(rule: .duplicatePath, package: form.package(.atoms, "xi"), detail: "Rho.Value"),
+                        .init(rule: .duplicatePath, package: Census.Laws.package("nu"), detail: "Rho.Value"),
+                        .init(rule: .duplicatePath, package: Census.Laws.package("xi"), detail: "Rho.Value"),
                     ]
                 ),
                 .init(
                     "a standard does not claim the path of its concept without `standard`: the path falls on it alone",
-                    fleet(in: form, [nu, invented(form, .standards, "nu-standard", types: ["Nu", "Nu.Value"])]),
+                    fleet([nu, invented(.standard, "nu-standard", types: ["Nu", "Nu.Value"])]),
                     asking: [.duplicatePath],
-                    finds: [.init(rule: .duplicatePath, package: form.package(.standards, "nu-standard"), detail: "Nu.Value")]
+                    finds: [.init(rule: .duplicatePath, package: Census.Laws.package("nu-standard"), detail: "Nu.Value")]
                 ),
                 .init(
                     "a claim is read from the path's first component: a document under an authority's namespace is claimed by the name that holds the authority",
                     fleet(
-                        in: form,
                         [
-                            declared(invented(form, .standards, "abc-1234", types: ["ABC"]), "Authority.ABC.1234.Value"),
-                            declared(invented(form, .standards, "authority-abc-1234", types: ["Authority"]), "Authority.ABC.1234.Value"),
+                            declared(invented(.standard, "abc-1234", types: ["ABC"]), "Authority.ABC.1234.Value"),
+                            declared(invented(.standard, "authority-abc-1234", types: ["Authority"]), "Authority.ABC.1234.Value"),
                         ]
                     ),
                     asking: [.duplicatePath],
-                    finds: [.init(rule: .duplicatePath, package: form.package(.standards, "abc-1234"), detail: "Authority.ABC.1234.Value")]
+                    finds: [.init(rule: .duplicatePath, package: Census.Laws.package("abc-1234"), detail: "Authority.ABC.1234.Value")]
                 ),
                 .init(
                     "two types of one path under different requirements are two types, and under the same requirements one",
                     fleet(
-                        in: form,
                         [
                             declared(nu, "Nu.Rho", requirements: "Tag == Nu"),
                             declared(declared(xi, "Nu.Rho", requirements: "Tag == Xi"), "Nu.Sigma", requirements: "Tag == Nu"),
-                            declared(invented(form, .atoms, "chi"), "Nu.Sigma", requirements: "Tag == Nu"),
+                            declared(invented(.atom, "chi"), "Nu.Sigma", requirements: "Tag == Nu"),
                         ]
                     ),
                     asking: [.duplicatePath],
                     finds: [
-                        .init(rule: .duplicatePath, package: form.package(.atoms, "chi"), detail: "Nu.Sigma where Tag == Nu"),
-                        .init(rule: .duplicatePath, package: form.package(.atoms, "xi"), detail: "Nu.Sigma where Tag == Nu"),
+                        .init(rule: .duplicatePath, package: Census.Laws.package("chi"), detail: "Nu.Sigma where Tag == Nu"),
+                        .init(rule: .duplicatePath, package: Census.Laws.package("xi"), detail: "Nu.Sigma where Tag == Nu"),
                     ]
                 ),
                 .init(
                     "a typealias duplicates a type, and a macro is no type",
                     fleet(
-                        in: form,
                         [
                             declared(nu, "Rho.Value", kind: .macro),
                             declared(declared(xi, "Nu.Value", kind: .typealias), "Rho.Value", kind: .macro),
                         ]
                     ),
                     asking: [.duplicatePath],
-                    finds: [.init(rule: .duplicatePath, package: form.package(.atoms, "xi"), detail: "Nu.Value")]
+                    finds: [.init(rule: .duplicatePath, package: Census.Laws.package("xi"), detail: "Nu.Value")]
                 ),
                 .init(
                     "a declaration in a target no library product ships is not judged",
-                    fleet(in: form, [nu, hidden]),
+                    fleet([nu, hidden]),
                     asking: [.duplicatePath],
                     finds: []
                 ),
                 .init(
                     "a declaration in a target that a shipped target depends on is judged",
-                    fleet(in: form, [nu, reached]),
+                    fleet([nu, reached]),
                     asking: [.duplicatePath],
-                    finds: [.init(rule: .duplicatePath, package: form.package(.atoms, "xi"), detail: "Nu.Value")]
+                    finds: [.init(rule: .duplicatePath, package: Census.Laws.package("xi"), detail: "Nu.Value")]
                 ),
             ]
         }
 
         /// What a glue package is: public members, and no public type, typealias or macro but enums without cases.
-        static func glue(in form: Census.Laws.Form) -> [Self] {
+        static var glue: [Self] {
             func joining(_ name: String, _ declarations: [(Census.Declaration.Path, Census.Declaration.Kind)], isStatic: Bool) -> Census.Revision.Facts {
-                var facts = invented(form, .compositions, name, takes: [form.slug(.atoms, "nu"), form.slug(.atoms, "xi")], types: [])
+                var facts = invented(.composition, name, takes: [Census.Laws.slug("nu"), Census.Laws.slug("xi")], types: [])
                 let (package, target) = (facts.packages[0].id, facts.targets[0].name)
                 facts.declarations += declarations.map { path, kind in
                     .init(
@@ -637,44 +580,40 @@
                 .init(
                     "a package of extensions alone is glue, as is one of an enum without cases and its static functions; one with a struct or a macro is not",
                     fleet(
-                        in: form,
                         [
-                            invented(form, .atoms, "nu"),
-                            invented(form, .atoms, "xi"),
+                            invented(.atom, "nu"),
+                            invented(.atom, "xi"),
                             joining("nu-xi", [], isStatic: false),
                             joining("xi-nu", [("XiNu", .enum)], isStatic: true),
                             joining("nu-rho", [("NuRho", .struct)], isStatic: false),
                             joining("nu-sigma", [("NuSigma", .macro)], isStatic: false),
-                            invented(form, .compositions, "tau", types: []),
+                            invented(.composition, "tau", types: []),
                         ]
                     ),
                     asking: [.gluePackage],
                     finds: [
-                        .init(rule: .gluePackage, package: form.package(.compositions, "nu-xi"), detail: "nuxi"),
-                        .init(rule: .gluePackage, package: form.package(.compositions, "xi-nu"), detail: "xinu"),
+                        .init(rule: .gluePackage, package: Census.Laws.package("nu-xi"), detail: "nuxi"),
+                        .init(rule: .gluePackage, package: Census.Laws.package("xi-nu"), detail: "xinu"),
                     ]
                 ),
                 .init(
                     """
-                    a library of class extensions is glue by design and stays at the layer it states: neither glue package \
-                    nor layer placement asks it, the same package of no class is asked by both, and a package that takes it \
-                    is judged as before
+                    a library of class extensions is glue by design: neither glue package nor class placement asks it, the \
+                    same package of class composition is asked by both, and a package that takes it is judged as before
                     """,
                     fleet(
-                        in: form,
                         [
-                            invented(form, .atoms, "nu"),
-                            invented(form, .atoms, "xi"),
+                            invented(.atom, "nu"),
+                            invented(.atom, "xi"),
                             joining("nu-xi", [], isStatic: false),
                             extended(joining("xi-nu", [], isStatic: false)),
-                            invented(form, .atoms, "zeta", takes: [form.slug(.compositions, "xi-nu")]),
+                            invented(.atom, "zeta", takes: [Census.Laws.slug("xi-nu")]),
                         ]
                     ),
-                    asking: [.gluePackage, .layerPlacement, .layerDirection],
+                    asking: [.gluePackage, .classPlacement],
                     finds: [
-                        .init(rule: .layerDirection, package: form.package(.atoms, "zeta"), detail: form.identity(.compositions, "xi-nu")),
-                        .init(rule: .gluePackage, package: form.package(.compositions, "nu-xi"), detail: "nuxi"),
-                        .init(rule: .layerPlacement, package: form.package(.compositions, "nu-xi"), detail: "atoms"),
+                        .init(rule: .gluePackage, package: Census.Laws.package("nu-xi"), detail: "nuxi"),
+                        .init(rule: .classPlacement, package: Census.Laws.package("nu-xi"), detail: "atom"),
                     ],
                     ordered: false
                 ),
@@ -689,94 +628,92 @@
         }
 
         /// How kinds fold, round by round, and why one cannot.
-        static func kinds(in form: Census.Laws.Form) -> [Self] {
-            let phi = invented(form, .atoms, "phi")
+        static var kinds: [Self] {
+            let phi = invented(.atom, "phi")
             func kind(_ name: String, _ path: Census.Declaration.Path, takes: [GitHub.Repository.Slug] = []) -> Census.Revision.Facts {
-                invented(form, .molecules, name, takes: [form.slug(.atoms, "phi")] + takes, types: [path])
+                invented(.atom, name, takes: [Census.Laws.slug("phi")] + takes, types: [path])
             }
             var sheltered = kind("phi-chi", "Phi.Chi")
-            sheltered.gate(.init(form.identity(.atoms, "phi")))
-            var gated = kind("phi-omega", "Phi.Omega", takes: [form.slug(.molecules, "upsilon")])
-            gated.gate(.init(form.identity(.molecules, "upsilon")))
+            sheltered.gate(.init(Census.Laws.identity("phi")))
+            var gated = kind("phi-omega", "Phi.Omega", takes: [Census.Laws.slug("upsilon")])
+            gated.gate(.init(Census.Laws.identity("upsilon")))
             return [
                 .init(
                     "a kind folds in round 1, and one that takes a sibling kind folds in the round after it",
-                    fleet(in: form, [phi, kind("phi-sigma", "Phi.Sigma", takes: [form.slug(.molecules, "phi-tau")]), kind("phi-tau", "Phi.Tau")]),
+                    fleet([phi, kind("phi-sigma", "Phi.Sigma", takes: [Census.Laws.slug("phi-tau")]), kind("phi-tau", "Phi.Tau")]),
                     asking: [.kindPackage],
                     finds: [
-                        .init(rule: .kindPackage, package: form.package(.molecules, "phi-sigma"), detail: form.package(.atoms, "phi").underlying),
-                        .init(rule: .kindPackage, package: form.package(.molecules, "phi-tau"), detail: form.package(.atoms, "phi").underlying),
+                        .init(rule: .kindPackage, package: Census.Laws.package("phi-sigma"), detail: Census.Laws.package("phi").underlying),
+                        .init(rule: .kindPackage, package: Census.Laws.package("phi-tau"), detail: Census.Laws.package("phi").underlying),
                     ],
                     kinds: [
-                        .init(package: form.package(.molecules, "phi-sigma"), parent: form.package(.atoms, "phi"), standing: .fold, round: 2),
-                        .init(package: form.package(.molecules, "phi-tau"), parent: form.package(.atoms, "phi"), standing: .fold, round: 1),
+                        .init(package: Census.Laws.package("phi-sigma"), parent: Census.Laws.package("phi"), standing: .fold, round: 2),
+                        .init(package: Census.Laws.package("phi-tau"), parent: Census.Laws.package("phi"), standing: .fold, round: 1),
                     ]
                 ),
                 .init(
                     "of two kinds that would each fold alone, the one that folds first leaves the other on a cycle",
                     fleet(
-                        in: form,
                         [
-                            phi, sheltered, kind("phi-psi", "Phi.Psi", takes: [form.slug(.molecules, "upsilon")]),
-                            invented(form, .molecules, "upsilon", takes: [form.slug(.molecules, "phi-chi")]),
+                            phi, sheltered, kind("phi-psi", "Phi.Psi", takes: [Census.Laws.slug("upsilon")]),
+                            invented(.atom, "upsilon", takes: [Census.Laws.slug("phi-chi")]),
                         ]
                     ),
                     asking: [.kindPackage],
-                    finds: [.init(rule: .kindPackage, package: form.package(.molecules, "phi-chi"), detail: form.package(.atoms, "phi").underlying)],
+                    finds: [.init(rule: .kindPackage, package: Census.Laws.package("phi-chi"), detail: Census.Laws.package("phi").underlying)],
                     kinds: [
-                        .init(package: form.package(.molecules, "phi-chi"), parent: form.package(.atoms, "phi"), standing: .fold, round: 1),
-                        .init(package: form.package(.molecules, "phi-psi"), parent: form.package(.atoms, "phi"), standing: .cycle),
+                        .init(package: Census.Laws.package("phi-chi"), parent: Census.Laws.package("phi"), standing: .fold, round: 1),
+                        .init(package: Census.Laws.package("phi-psi"), parent: Census.Laws.package("phi"), standing: .cycle),
                     ]
                 ),
                 .init(
-                    "a kind that takes a library above its parent's layer stands on layer, and a gated edge does not keep a kind from folding",
+                    "a kind of an atom that takes a library that is no atom stands on class, and a gated edge does not keep a kind from folding",
                     fleet(
-                        in: form,
                         [
-                            phi, gated, kind("phi-rho", "Phi.Rho", takes: [form.slug(.standards, "omicron")]),
-                            invented(form, .standards, "omicron"),
-                            invented(form, .molecules, "upsilon", takes: [form.slug(.atoms, "phi")]),
+                            phi, gated, kind("phi-rho", "Phi.Rho", takes: [Census.Laws.slug("omicron")]),
+                            invented(.standard, "omicron"),
+                            invented(.atom, "upsilon", takes: [Census.Laws.slug("phi")]),
                         ]
                     ),
                     asking: [.kindPackage],
-                    finds: [.init(rule: .kindPackage, package: form.package(.molecules, "phi-omega"), detail: form.package(.atoms, "phi").underlying)],
+                    finds: [.init(rule: .kindPackage, package: Census.Laws.package("phi-omega"), detail: Census.Laws.package("phi").underlying)],
                     kinds: [
-                        .init(package: form.package(.molecules, "phi-omega"), parent: form.package(.atoms, "phi"), standing: .fold, round: 1),
-                        .init(package: form.package(.molecules, "phi-rho"), parent: form.package(.atoms, "phi"), standing: .layer),
+                        .init(package: Census.Laws.package("phi-omega"), parent: Census.Laws.package("phi"), standing: .fold, round: 1),
+                        .init(package: Census.Laws.package("phi-rho"), parent: Census.Laws.package("phi"), standing: .class),
                     ]
                 ),
             ]
         }
 
         /// A manifest of a library that does not evaluate, and one that is a test fixture.
-        static func manifests(in form: Census.Laws.Form) -> [Self] {
-            var nu = invented(form, .atoms, "nu")
+        static var manifests: [Self] {
+            var nu = invented(.atom, "nu")
             nu.failures += [
-                .init(package: .init("\(form.package(.atoms, "nu"))/Examples"), reason: "invented: no manifest"),
-                .init(package: .init("\(form.package(.atoms, "nu"))/Tests/Fixture"), reason: "invented: a fixture"),
+                .init(package: .init("\(Census.Laws.package("nu"))/Examples"), reason: "invented: no manifest"),
+                .init(package: .init("\(Census.Laws.package("nu"))/Tests/Fixture"), reason: "invented: a fixture"),
             ]
             return [
                 .init(
                     "a manifest of a library that does not evaluate is found, and one under Tests is not",
-                    fleet(in: form, [nu]),
+                    fleet([nu]),
                     asking: [.unreadManifest],
-                    finds: [.init(rule: .unreadManifest, package: .init("\(form.package(.atoms, "nu"))/Examples"), detail: "invented: no manifest")]
+                    finds: [.init(rule: .unreadManifest, package: .init("\(Census.Laws.package("nu"))/Examples"), detail: "invented: no manifest")]
                 )
             ]
         }
 
         /// What keeps a composition a composition, and what does not.
-        static func heights(in form: Census.Laws.Form) -> [Self] {
+        static var placement: [Self] {
             func composition(_ name: String, takes: [GitHub.Repository.Slug] = [], targets: [Package::Package.Target.Name]? = nil) -> Census.Revision.Facts {
-                invented(form, .compositions, name, takes: [form.slug(.atoms, "nu")] + takes, targets: targets)
+                invented(.composition, name, takes: [Census.Laws.slug("nu")] + takes, targets: targets)
             }
             func importing(_ module: String, in target: Package::Package.Target.Name, _ facts: Census.Revision.Facts) -> Census.Revision.Facts {
                 var facts = facts
                 facts.imports.append(.init(package: facts.packages[0].id, target: target, module: module))
                 return facts
             }
-            var gated = composition("pi", takes: [form.slug(.standards, "xi")])
-            gated.gate(.init(form.identity(.standards, "xi")))
+            var gated = composition("pi", takes: [Census.Laws.slug("xi")])
+            gated.gate(.init(Census.Laws.identity("xi")))
             var macro = composition("rho")
             let package = macro.packages[0].id
             macro.dependencies.append(.init(package: package, identity: "swift-syntax", location: "https://github.com/swiftlang/swift-syntax.git"))
@@ -790,44 +727,42 @@
             support.dependencies.append(.init(package: support.packages[0].id, identity: "outside", location: "https://github.com/invented/outside.git"))
             support.requirements.append(.init(package: support.packages[0].id, target: "Omega Test Support", name: "Outside", provider: "outside"))
             var named = composition("kappa")
-            named.requirements.append(.init(package: named.packages[0].id, target: "Kappa", name: "Kernel", provider: .init(form.identity(.atoms, "nu"))))
+            named.requirements.append(.init(package: named.packages[0].id, target: "Kappa", name: "Kernel", provider: .init(Census.Laws.identity("nu"))))
             var unshipped = composition("lambda")
             unshipped.products = []
             return [
                 .init(
                     """
                     what only a Test Support target takes, a framework a test target imports, and an import of a module \
-                    the target takes under a framework's name keep no composition up; one that ships no target is not \
+                    the target takes under a framework's name keep no composition a composition; one that ships no target is not \
                     asked
                     """,
                     fleet(
-                        in: form,
                         [
-                            invented(form, .atoms, "nu"),
+                            invented(.atom, "nu"),
                             support,
                             importing("AppKit", in: "Iota Tests", composition("iota")),
                             importing("Kernel", in: "Kappa", named),
                             unshipped,
                         ]
                     ),
-                    asking: [.layerPlacement],
+                    asking: [.classPlacement],
                     finds: [
-                        .init(rule: .layerPlacement, package: form.package(.compositions, "iota"), detail: "atoms"),
-                        .init(rule: .layerPlacement, package: form.package(.compositions, "kappa"), detail: "atoms"),
-                        .init(rule: .layerPlacement, package: form.package(.compositions, "omega"), detail: "atoms"),
+                        .init(rule: .classPlacement, package: Census.Laws.package("iota"), detail: "atom"),
+                        .init(rule: .classPlacement, package: Census.Laws.package("kappa"), detail: "atom"),
+                        .init(rule: .classPlacement, package: Census.Laws.package("omega"), detail: "atom"),
                     ]
                 ),
                 .init(
                     """
-                    a composition that takes atoms alone is placed too high, also when only a macro target takes an outside \
+                    a composition that takes atoms alone could be an atom, also when only a macro target takes an outside \
                     package or only a target beside its primary target imports a platform framework; one that takes a \
                     standard, gated or not, or an outside package, or whose own model imports a platform framework, is not
                     """,
                     fleet(
-                        in: form,
                         [
-                            invented(form, .atoms, "nu"),
-                            invented(form, .standards, "xi"),
+                            invented(.atom, "nu"),
+                            invented(.standard, "xi"),
                             composition("omicron"),
                             gated,
                             macro,
@@ -836,15 +771,15 @@
                             importing("AppKit", in: "Upsilon", composition("upsilon")),
                             importing("Metal", in: "Phi Metal", parts),
                             importing("Foundation", in: "Chi", composition("chi")),
-                            composition("psi", takes: [form.slug(.standards, "xi")]),
+                            composition("psi", takes: [Census.Laws.slug("xi")]),
                         ]
                     ),
-                    asking: [.layerPlacement],
+                    asking: [.classPlacement],
                     finds: [
-                        .init(rule: .layerPlacement, package: form.package(.compositions, "chi"), detail: "atoms"),
-                        .init(rule: .layerPlacement, package: form.package(.compositions, "omicron"), detail: "atoms"),
-                        .init(rule: .layerPlacement, package: form.package(.compositions, "rho"), detail: "atoms"),
-                        .init(rule: .layerPlacement, package: form.package(.compositions, "tau"), detail: "atoms"),
+                        .init(rule: .classPlacement, package: Census.Laws.package("chi"), detail: "atom"),
+                        .init(rule: .classPlacement, package: Census.Laws.package("omicron"), detail: "atom"),
+                        .init(rule: .classPlacement, package: Census.Laws.package("rho"), detail: "atom"),
+                        .init(rule: .classPlacement, package: Census.Laws.package("tau"), detail: "atom"),
                     ]
                 ),
             ]
@@ -852,43 +787,41 @@
 
         /// What engines would read apart: the case of a name. A target's name is compared byte for byte, and a
         /// dependency's URL names its repository in any case.
-        static func spelling(in form: Census.Laws.Form) -> [Self] {
-            var nu = invented(form, .atoms, "nu", targets: ["Nu", "Nu test support", "Nu core"])
-            nu.products.append(.init(package: form.package(.atoms, "nu"), name: "Nu test support", targets: ["Nu test support"]))
+        static var spelling: [Self] {
+            var nu = invented(.atom, "nu", targets: ["Nu", "Nu test support", "Nu core"])
+            nu.products.append(.init(package: Census.Laws.package("nu"), name: "Nu test support", targets: ["Nu test support"]))
             nu.declarations.append(
-                .init(package: form.package(.atoms, "nu"), target: "Nu test support", path: "Xi.Value", file: "Sources/Nu test support/Xi.swift")
+                .init(package: Census.Laws.package("nu"), target: "Nu test support", path: "Xi.Value", file: "Sources/Nu test support/Xi.swift")
             )
-            var pi = invented(form, .atoms, "pi")
+            var pi = invented(.composition, "pi")
             pi.dependencies.append(
                 .init(
-                    package: form.package(.atoms, "pi"),
-                    identity: .init(form.identity(.standards, "omicron")),
-                    location: "https://github.com/\(form.slug(.standards, "omicron").description.uppercased()).git"
+                    package: Census.Laws.package("pi"),
+                    identity: .init(Census.Laws.identity("omicron")),
+                    location: "https://github.com/\(Census.Laws.slug("omicron").description.uppercased()).git"
                 )
             )
-            pi.requirements.append(.init(package: form.package(.atoms, "pi"), target: "Pi", name: "Omicron", provider: .init(form.identity(.standards, "omicron"))))
+            pi.requirements.append(.init(package: Census.Laws.package("pi"), target: "Pi", name: "Omicron", provider: .init(Census.Laws.identity("omicron"))))
             return [
                 .init(
                     "a target named in another case is no Test Support target",
-                    fleet(in: form, [nu, invented(form, .atoms, "xi", types: ["Xi", "Xi.Value"])]),
+                    fleet([nu, invented(.atom, "xi", types: ["Xi", "Xi.Value"])]),
                     asking: [.duplicatePath],
-                    finds: [.init(rule: .duplicatePath, package: form.package(.atoms, "nu"), detail: "Xi.Value")]
+                    finds: [.init(rule: .duplicatePath, package: Census.Laws.package("nu"), detail: "Xi.Value")]
                 ),
                 .init(
                     "a dependency's URL names its repository whatever the case it is written in",
-                    fleet(in: form, [pi, invented(form, .standards, "omicron")]),
-                    asking: [.layerDirection],
-                    finds: [.init(rule: .layerDirection, package: form.package(.atoms, "pi"), detail: form.identity(.standards, "omicron"))]
+                    fleet([pi, invented(.atom, "omicron")]),
+                    asking: [.classPlacement],
+                    finds: [.init(rule: .classPlacement, package: Census.Laws.package("pi"), detail: "atom")]
                 ),
             ]
         }
 
-        /// An invented library `words` of `layer`, hosted and named as `form` does, with one product and one target
-        /// named for it, that takes each of `takes` from its first target and declares each of `types` there; by default
-        /// the type its name claims.
+        /// An invented library `words` of `class`, with one product and one target named for it, that takes each of
+        /// `takes` from its first target and declares each of `types` there; by default the type its name claims.
         static func invented(
-            _ form: Census.Laws.Form,
-            _ layer: Census.Layer,
+            _ class: Census.Repository.Class,
             _ words: String,
             takes: [GitHub.Repository.Slug] = [],
             targets: [Package::Package.Target.Name]? = nil,
@@ -896,8 +829,8 @@
         ) -> Census.Revision.Facts {
             let capitalized = words.split(separator: "-").map { $0.prefix(1).uppercased() + $0.dropFirst() }
             let primary = Package::Package.Target.Name(capitalized.joined(separator: " "))
-            return form.library(
-                layer,
+            return Census.Laws.library(
+                `class`,
                 words,
                 dependencies: takes,
                 products: [.init(primary.underlying)],
@@ -906,32 +839,24 @@
             )
         }
 
-        /// `revisions` with the `.github` repositories `form` has for the four layers.
-        static func fleet(in form: Census.Laws.Form, _ revisions: [Census.Revision.Facts]) -> Census.Run.Reading {
-            .init(
-                name: "invented",
-                at: .init(secondsSinceUnixEpoch: 1_795_000_000),
-                revisions: revisions + form.governing([.atoms, .molecules, .compositions, .standards], at: .invented(1))
-            )
+        /// A run of `revisions` alone.
+        static func fleet(_ revisions: [Census.Revision.Facts]) -> Census.Run.Reading {
+            .init(name: "invented", at: .init(secondsSinceUnixEpoch: 1_795_000_000), revisions: revisions)
         }
 
-        /// The sound fleet in `form` and one more repository, `<organization>/<name>`, that does what a rule forbids a
-        /// library of the atoms layer: it takes a composition and declares a path the molecule claims.
+        /// The sound fleet and one more repository, `<organization>/omega`, that does what a rule forbids a library: it
+        /// declares a path the molecule claims. It takes a composition, so it is no atom a composition could be.
         static func fleet(
-            in form: Census.Laws.Form = .organizations,
-            with organization: GitHub.Owner.Login,
-            name: GitHub.Repository.Name = "swift-omega",
-            layer: Census.Layer? = nil,
+            with organization: GitHub.Owner.Login = Census.Laws.organization,
             class: Census.Repository.Class?,
             unread: String? = nil
         ) -> Census.Run.Reading {
-            var reading = Census.Run.Reading.sound(in: form)
+            var reading = Census.Run.Reading.sound
             var offender = Census.Revision.Facts.invented(
                 organization: organization,
-                name: name,
-                layer: layer,
+                name: "omega",
                 class: `class`,
-                dependencies: [form.slug(.compositions, "gamma")],
+                dependencies: [Census.Laws.slug("gamma")],
                 products: ["Omega Core"],
                 targets: ["Omega Core"],
                 types: ["Alpha.Beta"]
@@ -941,20 +866,17 @@
             return reading
         }
 
-        /// What the rules find when the offender of ``fleet(in:with:name:layer:class:unread:)`` is judged as an atom.
-        static func judged(in form: Census.Laws.Form = .organizations, _ package: Census.Package.ID) -> [Census.Finding] {
-            [
-                .init(rule: .layerDirection, package: package, detail: form.identity(.compositions, "gamma")),
-                .init(rule: .duplicatePath, package: package, detail: "Alpha.Beta"),
-            ]
+        /// What the rules find when the offender of ``fleet(with:class:unread:)`` is judged.
+        static func judged(_ package: Census.Package.ID) -> [Census.Finding] {
+            [.init(rule: .duplicatePath, package: package, detail: "Alpha.Beta")]
         }
 
-        /// The sound fleet in `form` with one more package in its atom, at `path`: it does everything a rule forbids.
-        static func fleet(in form: Census.Laws.Form, nesting path: Census.Package.ID) -> Census.Run.Reading {
-            var reading = Census.Run.Reading.sound(in: form)
+        /// The sound fleet with one more package in its atom, at `path`: it does everything a rule forbids.
+        static func fleet(nesting path: Census.Package.ID) -> Census.Run.Reading {
+            var reading = Census.Run.Reading.sound
             reading.revisions[0].hold(
                 .init(id: path, name: "Nested", isNested: true, tools: .init(major: 6, minor: 4, patch: 0)),
-                dependencies: [form.slug(.compositions, "gamma")],
+                dependencies: [Census.Laws.slug("gamma")],
                 products: ["Nested Core"],
                 targets: ["Nested Core"],
                 types: ["Alpha.Beta"]

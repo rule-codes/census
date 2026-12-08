@@ -41,10 +41,10 @@
                     census read last, and names what is missing: lint findings, a platform check that is not green or \
                     excepted, validate not green, allocations not green or excepted. census_results is every result of \
                     one repository in the last 14 days, with its reason, tests and test seconds; census_days its \
-                    daily summaries over 90 days. census_catalogue is the fleet's libraries, the lowest layer first, each \
-                    with its layer, its products, what it takes and what takes it; census_package is one of them; \
+                    daily summaries over 90 days. census_catalogue is the fleet's libraries, by class, each with its \
+                    class, its depth, its products, what it takes and what takes it; census_package is one of them; \
                     census_status is what the latest checks found, kind by kind. census_placement is where each \
-                    public repository is held: its owner, whether it is archived and the class its metadata states.
+                    public repository is held: its owner, whether it is archived, the class its metadata states and its depth.
                     """,
                 tools: tools(pages)
             )
@@ -114,17 +114,21 @@
                 },
                 Self.tool(
                     "census_catalogue",
-                    "The fleet's libraries, the lowest layer first: each with its layer, the products it vends, the libraries it takes and those that take it.",
+                    "The fleet's libraries, by class: each with its class, its depth (0 when it depends on no package of the fleet, otherwise one more than its deepest dependency), the products it vends, the libraries it takes and those that take it.",
                     [
-                        ("layer", .object([("type", "string"), ("enum", .array(Census.Layer.ascending.map { .string($0.description) })), ("description", "One layer; every layer when not given.")])),
+                        ("class", .object([("type", "string"), ("enum", .array(Census.Repository.Class.libraries.map { .string($0.description) })), ("description", "One class; every class when not given.")])),
                         ("name", .object([("type", "string"), ("description", "Text a library's name holds; every library when not given.")])),
                     ]
                 ) { arguments throws(Refusal) in
-                    .catalogue(.init(layer: try Self.word(arguments, "layer", as: Census.Layer.self), name: Self.text(arguments["name"])))
+                    let stated = try Self.word(arguments, "class", as: Census.Repository.Class.self)
+                    if let stated, !Census.Repository.Class.libraries.contains(stated) {
+                        throw .unreadable("class \(stated) is none of \(Census.Repository.Class.libraries.map(\.rawValue).joined(separator: ", "))")
+                    }
+                    return .catalogue(.init(stated: stated, name: Self.text(arguments["name"])))
                 },
                 Self.tool(
                     "census_package",
-                    "One library of the catalogue: its layer, the products it vends, the libraries it takes and those that take it.",
+                    "One library of the catalogue: its class, its depth, the products it vends, the libraries it takes and those that take it.",
                     [("repository", .object([("type", "string"), ("description", "The library, as owner/name.")]))]
                 ) { arguments throws(Refusal) in
                     guard let repository = Self.text(arguments["repository"]) else { throw .unreadable("repository is not given") }
@@ -237,7 +241,7 @@
         public static func placement(_ pages: Census.Pages) -> MCP.Server.Tool {
             let tool = Self.tool(
                 "census_placement",
-                "Where each repository is held, by owner and then by name: its owner, whether it is public, whether it is archived, and the class its .github/metadata.yaml states (null for most).",
+                "Where each repository is held, by owner and then by name: its owner, whether it is public, whether it is archived, the class its .github/metadata.yaml states (null for most), and its depth in the latest run when it is a library the run places.",
                 [
                     ("owner", .object([("type", "string"), ("description", "One organization or account, such as rule-codes; every owner when not given.")])),
                     ("repository", .object([("type", "string"), ("description", "owner/name of one repository; every repository when not given.")])),
@@ -313,7 +317,7 @@
             case .runs: JSON(runs: try await pages.runs())
 
             case .catalogue(let application):
-                JSON(catalogue: try await pages.catalogue(layer: application.input.layer, name: application.input.name))
+                JSON(catalogue: try await pages.catalogue(stated: application.input.stated, name: application.input.name))
 
             case .entry(let application):
                 JSON(try await pages.entry(repository: application.input.repository))

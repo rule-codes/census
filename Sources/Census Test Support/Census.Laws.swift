@@ -68,6 +68,8 @@
             let unsound = Census.Run.Reading.unsound
             let third = try await store.ingest(unsound)
             expect("a new commit is a new revision", third, .init(run: 3, stored: count(unsound), known: 0))
+            let placed = Census.Run.Reading.Unsound.placements
+            _ = try await store.place(.init(owners: [Census.Laws.organization], placements: placed, at: unsound.at))
             expect("each rule finds what breaks it, in the latest run", try await rules.findings(), Census.Run.Reading.Unsound.findings)
             for rule in Census.Rule.allCases {
                 expect(

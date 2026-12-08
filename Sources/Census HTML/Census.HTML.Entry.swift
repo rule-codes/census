@@ -6,7 +6,7 @@
     import Tagged
 
     extension Census.HTML {
-        /// One library of the catalogue: its layer, where its source is, how a manifest takes it, its products, what it
+        /// One library of the catalogue: its class and depth, where its source is, how a manifest takes it, its products, what it
         /// depends on and what depends on it, and its latest checks and lint counts.
         public struct Entry: Sendable {
             let entry: Census.Catalogue.Entry
@@ -29,6 +29,11 @@
     }
 
     extension Census.HTML.Entry {
+        /// What the library is and where it sits, in one line.
+        var summary: Swift.String {
+            "A Swift package of class \(entry.class), at depth \(entry.depth)."
+        }
+
         /// Where the library's source is.
         var source: Swift.String { "https://github.com/" + entry.repository.underlying }
 
@@ -51,11 +56,9 @@
         public var body: some HTML.View {
             if let description = entry.description {
                 HTML.p { description }.class(HTML.Site.Class.lead)
-                HTML.p { "A Swift package of the \(Census.HTML.Catalogue.title(of: entry.layer).lowercased()) layer." }
+                HTML.p { summary }
             } else {
-                HTML.p {
-                    "A Swift package of the \(Census.HTML.Catalogue.title(of: entry.layer).lowercased()) layer."
-                }.class(HTML.Site.Class.lead)
+                HTML.p { summary }.class(HTML.Site.Class.lead)
             }
             HTML.p {
                 HTML.a(href: .init(value: source)) { "Source on GitHub" }

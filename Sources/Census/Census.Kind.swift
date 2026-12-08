@@ -2,11 +2,11 @@ public import Cardinal
 public import Tagged
 
 extension Census {
-    /// A kind package: a package `swift-x-y` that declares `X.Y` and takes `swift-x`, the package named for the path
+    /// A kind package: a package `x-y` that declares `X.Y` and takes `x`, the package named for the path
     /// around it. Whether it must be a package is its standing.
     public struct Kind: Hashable, Sendable {
         public let package: Census.Package.ID
-        /// The package named for the path around the kind's own: `swift-x`.
+        /// The package named for the path around the kind's own: `x`.
         public let parent: Census.Package.ID
         public let standing: Standing
         /// The pass in which it folds, counted from 1: a kind that waits for another kind of its parent to fold first

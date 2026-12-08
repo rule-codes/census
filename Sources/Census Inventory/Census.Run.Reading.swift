@@ -11,9 +11,8 @@
     extension Census.Run.Reading {
         /// The run an inventory's tables describe: each repository at its head, with the facts of its packages. A package
         /// row must name a repository of the run, and every other row a package of the run. Text becomes a list or a path
-        /// here, once: a flat row holds a path dotted and a list joined. A repository's `layer` is the layer its own
-        /// metadata states: its own, or, on an organization's `.github` repository, the one of the organization's
-        /// repositories that state none.
+        /// here, once: a flat row holds a path dotted and a list joined. A repository's `class` is the class its own
+        /// metadata states.
         public init(_ tables: Census.Inventory.Tables, name: Swift.String, at: Time.Instant) throws(Census.Inventory.Error) {
             var revisions: [Census.Revision.Facts] = []
             var repositories: [Swift.String: Int] = [:]
@@ -293,28 +292,15 @@
         }
 
         /// What a `repositories` row says its revision's metadata states. An empty column states nothing; a word that is
-        /// no layer or no class, and a destination without `pre-institute` or the reverse, is refused.
+        /// no class is refused.
         static func metadata(of row: Census.Inventory.Row) throws(Census.Inventory.Error) -> Census.Revision.Metadata {
-            let (layer, name, destination) = (try row.string("layer"), try row.string("class"), try row.string("destination"))
-            let unread = try row.string("metadata_unread")
-            var metadata = Census.Revision.Metadata(
-                governs: try row.names("governs").map { .init($0) },
-                unread: unread.isEmpty ? nil : unread
-            )
-            if !layer.isEmpty {
-                guard let stated = Census.Layer(rawValue: layer) else { throw .column(row.table, row: row.index, "layer") }
-                metadata.layer = stated
-            }
-            if name.isEmpty {
-                guard destination.isEmpty else { throw .column(row.table, row: row.index, "destination") }
-            } else {
-                guard let stated = Census.Repository.Word(rawValue: name) else {
+            let (name, unread) = (try row.string("class"), try row.string("metadata_unread"))
+            var metadata = Census.Revision.Metadata(unread: unread.isEmpty ? nil : unread)
+            if !name.isEmpty {
+                guard let stated = Census.Repository.Class(rawValue: name) else {
                     throw .column(row.table, row: row.index, "class")
                 }
-                guard let `class` = Census.Repository.Class(stated, destination: destination.isEmpty ? nil : .init(destination)) else {
-                    throw .column(row.table, row: row.index, "destination")
-                }
-                metadata.class = `class`
+                metadata.class = stated
             }
             return metadata
         }

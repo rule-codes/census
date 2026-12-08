@@ -59,15 +59,17 @@ extension Census {
             func results(repository: Census.Repository.ID, kind: Census.Check.Kind?) async throws(Census.Absence) -> [Census.Result]
             /// The daily summaries of `repository` over the last 90 days, newest first, of every kind or of `kind`.
             func days(repository: Census.Repository.ID, kind: Census.Check.Kind?) async throws(Census.Absence) -> [Census.Result.Day]
-            /// The catalogue of the latest run: its libraries, the lowest layer first; with `layer` those that stand
-            /// where it stands, and with `name` those whose name holds it.
-            func catalogue(layer: Census.Layer?, name: Swift.String?) async throws(Census.Absence) -> Census.Catalogue
-            /// The catalogue's entry of `repository`: its layer, its products, what it takes and what takes it.
+            /// The catalogue of the latest run: its libraries, by class and then by name, each with its depth; with
+            /// `stated` those of that class, and with `name` those whose name holds it. (`class` is a keyword the
+            /// interface's macro cannot name a field.)
+            func catalogue(stated: Census.Repository.Class?, name: Swift.String?) async throws(Census.Absence) -> Census.Catalogue
+            /// The catalogue's entry of `repository`: its class, its depth, its products, what it takes and what takes it.
             func entry(repository: Census.Repository.ID) async throws(Census.Absence) -> Census.Catalogue.Entry
             /// How the catalogue's libraries stand at their latest checks, platform by platform.
             func status() async throws(Census.Absence) -> Census.Status
             /// Where each repository is held, by owner and then by name: its owner, whether it is public, whether it is
-            /// archived and the class it states; of every owner or of `owner`, of every repository or of `repository`.
+            /// archived, the class it states and its depth in the latest run; of every owner or of `owner`, of every
+            /// repository or of `repository`.
             /// A repository that is not placed, or is not shown to the one who asks, is not found.
             func placement(owner: GitHub.Owner.Login?, repository: Census.Repository.ID?) async throws(Census.Absence) -> [Census.Placement]
         }

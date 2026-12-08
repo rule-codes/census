@@ -13,11 +13,8 @@
         public struct Record: SQL::SQL.Table, Equatable, Sendable {
             public let id: Int
             public let repository: String
-            /// The layer the revision states for its organization; none when it states none.
-            public let layer: String?
-            /// The class the revision states, and the destination it states with `pre-institute`.
+            /// The class the revision states; none when it states none.
             public let `class`: String?
-            public let destination: String?
             /// Why its metadata could not be read; none when it was read or it has none.
             public let unread: String?
             /// The one line GitHub shows of the repository; none when it has none.
@@ -33,14 +30,7 @@
                 let revision = facts.revision
                 self.id = id.underlying
                 repository = revision.repository.id.underlying
-                layer = facts.metadata.layer?.rawValue
-                `class` =
-                    if let stated = facts.metadata.class {
-                        Census.Repository.Word(stated).rawValue
-                    } else {
-                        nil
-                    }
-                destination = facts.metadata.class?.destination?.underlying
+                `class` = facts.metadata.class?.rawValue
                 unread = facts.metadata.unread
                 description = facts.description
                 concept = Package::Package.Concept(revision.repository.id).text
