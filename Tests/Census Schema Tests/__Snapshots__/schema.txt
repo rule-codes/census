@@ -55,6 +55,16 @@ TABLE "harnessResults"
   "after" INT NOT NULL
   "run" TEXT NOT NULL
   "at" TIMESTAMP NOT NULL
+TABLE "hopCounts"
+  "repository" TEXT NOT NULL
+  "head" TEXT NOT NULL
+  "functions" INT NOT NULL
+  "switches" INT NOT NULL
+  "spawns" INT NOT NULL
+  "unknown" INT NOT NULL
+  "neither" INT NOT NULL
+  "run" TEXT NOT NULL
+  "at" TIMESTAMP NOT NULL
 TABLE "imports"
   "revision" INT NOT NULL
   "package" TEXT NOT NULL

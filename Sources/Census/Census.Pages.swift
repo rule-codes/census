@@ -48,7 +48,7 @@ extension Census {
             func traits(run: Census.Run.ID?, repository: Census.Repository.ID) async throws(Census.Absence) -> [Census.Traits.Derived]
             /// The latest allocation count of each repository, of every repository or of `repository` alone: each public
             /// call counted, with its count, what it expects and whether it held, and each declaration not counted with
-            /// its reason.
+            /// its reason; and the latest hop count of each.
             func counts(repository: Census.Repository.ID?) async throws(Census.Absence) -> Census.Allocations
             /// Whether each repository, or `repository` alone, is ready for its tag at the head the census read last:
             /// its lint finds nothing there, every platform check is green or excepted, `validate` is green and

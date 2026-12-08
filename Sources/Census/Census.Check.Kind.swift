@@ -11,6 +11,7 @@ extension Census.Check {
         case linuxDefault = "linux-default"
         case allocations
         case validate
+        case hops
     }
 }
 
@@ -20,11 +21,11 @@ extension Census.Check.Kind: CustomStringConvertible {
 }
 
 extension Census.Check.Kind {
-    /// Whether it is a build on a platform; the two gates are none.
+    /// Whether it is a build on a platform; the two gates and the hop count are none.
     public var isPlatform: Bool {
         switch self {
         case .linux, .macos, .windows, .embedded, .linuxRelease, .linuxDefault: true
-        case .allocations, .validate: false
+        case .allocations, .validate, .hops: false
         }
     }
 }

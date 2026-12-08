@@ -383,6 +383,7 @@ let package = Package(
                 .product(name: "Cardinal", package: "cardinal"),
                 .target(name: "Census"),
                 .target(name: "Census API"),
+                .target(name: "Census HTML"),
                 .target(name: "Census Inventory"),
                 .target(name: "Census MCP"),
                 .target(name: "Census Pages"),

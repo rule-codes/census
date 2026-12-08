@@ -30,6 +30,8 @@ extension Census {
         /// Each public call counted, and each declaration not counted, of the repositories whose allocations it checked.
         public let counts: [Census.Allocation.Count]
         public let uncounted: [Census.Allocation.Uncounted]
+        /// The hop count of each repository whose hops it counted, on macOS.
+        public let hops: [Census.Hop.Count]
 
         public init(
             kind: Census.Check.Kind,
@@ -46,7 +48,8 @@ extension Census {
             rules: [Census.Lint.Count] = [],
             gates: [Census.Check] = [],
             counts: [Census.Allocation.Count] = [],
-            uncounted: [Census.Allocation.Uncounted] = []
+            uncounted: [Census.Allocation.Uncounted] = [],
+            hops: [Census.Hop.Count] = []
         ) {
             self.kind = kind
             self.run = run
@@ -63,6 +66,7 @@ extension Census {
             self.gates = gates
             self.counts = counts
             self.uncounted = uncounted
+            self.hops = hops
         }
     }
 }

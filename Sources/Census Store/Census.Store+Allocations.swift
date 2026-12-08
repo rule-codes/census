@@ -55,18 +55,53 @@
             }
         }
 
-        /// The latest allocation count of every repository, or of `repository` alone, by repository, target and call.
+        /// Puts the hop counts of `sweep` in the place of those held, for each repository whose hops it checked, when no
+        /// count, and no `hops` check, held of that repository is of a later sweep.
+        static func replaceHops(
+            of sweep: Census.Sweep,
+            on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
+        ) throws(ISO.`9075`.Error) {
+            var repositories = Swift.Set(sweep.gates.filter { $0.kind == .hops }.map { $0.repository.underlying.lowercased() })
+            repositories.formUnion(sweep.hops.map { $0.repository.underlying.lowercased() })
+            for repository in repositories.sorted() {
+                try proceed()
+                let counted = try Census.Hop.Count.Record.where { $0.repository.eq(repository) }.select { $0.at.max() }
+                    .fetch.one(connection).flatMap { $0 }
+                let checked = try Census.Check.Record.where { $0.repository.eq(repository) && $0.kind.eq(Census.Check.Kind.hops.rawValue) }
+                    .select { $0.at.max() }
+                    .fetch.one(connection).flatMap { $0 }
+                let latest = [counted, checked].compactMap { $0 }.map(\.seconds).max()
+                if let latest, latest > sweep.at.seconds { continue }
+                try #sql(
+                    """
+                    DELETE FROM \(Census.Hop.Count.Record.self) WHERE "repository" = \(bind: repository)
+                    """,
+                    as: Void.self
+                )
+                .execute(connection)
+                try insert(
+                    sweep.hops.filter { $0.repository.underlying.lowercased() == repository }.map(Census.Hop.Count.Record.init),
+                    on: connection
+                )
+            }
+        }
+
+        /// The latest allocation count of every repository, or of `repository` alone, by repository, target and call;
+        /// with the latest hop count of each, by repository.
         public func allocations(repository: Census.Repository.ID? = nil) async throws(ISO.`9075`.Error) -> Census.Allocations {
             try await database.read { connection throws(ISO.`9075`.Error) in
                 let name = repository?.underlying.lowercased()
                 let countRows: [Census.Allocation.Count.Record]
                 let uncountedRows: [Census.Allocation.Uncounted.Record]
+                let hopRows: [Census.Hop.Count.Record]
                 if let name {
                     countRows = try Census.Allocation.Count.Record.where { $0.repository.eq(name) }.fetch.all(connection)
                     uncountedRows = try Census.Allocation.Uncounted.Record.where { $0.repository.eq(name) }.fetch.all(connection)
+                    hopRows = try Census.Hop.Count.Record.where { $0.repository.eq(name) }.fetch.all(connection)
                 } else {
                     countRows = try Census.Allocation.Count.Record.fetch.all(connection)
                     uncountedRows = try Census.Allocation.Uncounted.Record.fetch.all(connection)
+                    hopRows = try Census.Hop.Count.Record.fetch.all(connection)
                 }
                 let counts = countRows.compactMap(Census.Allocation.Count.init)
                 let uncounted = uncountedRows.compactMap(Census.Allocation.Uncounted.init)
@@ -78,7 +113,8 @@
                     counts: counts.sorted { precedes([$0.repository.underlying, $0.target, $0.call], [$1.repository.underlying, $1.target, $1.call]) },
                     uncounted: uncounted.sorted {
                         precedes([$0.repository.underlying, $0.reason, $0.target, $0.declaration], [$1.repository.underlying, $1.reason, $1.target, $1.declaration])
-                    }
+                    },
+                    hops: hopRows.compactMap(Census.Hop.Count.init).sorted { $0.repository.underlying.utf8.lexicographicallyPrecedes($1.repository.underlying.utf8) }
                 )
             }
         }

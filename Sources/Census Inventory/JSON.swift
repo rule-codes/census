@@ -53,12 +53,13 @@
             self = .object([("harness", .array(harness.map(JSON.init)))])
         }
 
-        /// The allocation counts: `{"counts": [...], "uncounted": [...]}`, by repository, target and call, and by
-        /// repository, reason, target and declaration.
+        /// The allocation counts: `{"counts": [...], "uncounted": [...], "hops": [...]}`, by repository, target and
+        /// call, by repository, reason, target and declaration, and by repository.
         public init(allocations: Census.Allocations) {
             self = .object([
                 ("counts", .array(allocations.counts.map(JSON.init))),
                 ("uncounted", .array(allocations.uncounted.map(JSON.init))),
+                ("hops", .array(allocations.hops.map(JSON.init))),
             ])
         }
 
@@ -274,6 +275,21 @@
             ])
         }
 
+        /// A hop count: `repository`, `head`, `functions`, `switches`, `spawns`, `unknown`, `neither`, `run`, and `at`.
+        public init(_ count: Census.Hop.Count) {
+            self.init([
+                ("repository", .text(count.repository.underlying)),
+                ("head", .text(count.head.rawValue)),
+                ("functions", .number(Int(clamping: count.functions))),
+                ("switches", .number(Int(clamping: count.switches))),
+                ("spawns", .number(Int(clamping: count.spawns))),
+                ("unknown", .number(Int(clamping: count.unknown))),
+                ("neither", .number(Int(clamping: count.neither))),
+                ("run", .text(count.run)),
+                ("at", .number(Int(clamping: count.at.seconds))),
+            ])
+        }
+
         /// A declaration not counted: `repository`, `head`, `target`, `declaration`, `reason`, `run`, and `at`.
         public init(_ uncounted: Census.Allocation.Uncounted) {
             self.init([
@@ -484,6 +500,7 @@
                 ("lint", .init(lint: work.lint)),
                 ("allocations", .array(work.allocations.sorted { Swift.String($0["name"]) < Swift.String($1["name"]) })),
                 ("validate", .array(work.validate.sorted { Swift.String($0["name"]) < Swift.String($1["name"]) })),
+                ("hops", .array(work.hops.sorted { Swift.String($0["name"]) < Swift.String($1["name"]) })),
             ])
         }
 
@@ -534,8 +551,9 @@
         // REASON: a path inside the platform's branch, written with / on every platform, not a path on this machine.
         /// The state of the platform after the sweep `work` describes, whose record is at `file` under the branch:
         /// unless the sweep was partial, the `heads` it read and when it `started`; the `record`; each repository it
-        /// found green, with its `sha` and the `run`, under `green`; and each repository the lint read under `lint`,
-        /// as its head and the commit of rule that linted it. A probe changes no state: its state is `state` as it
+        /// found green, with its `sha` and the `run`, under `green`; each repository the lint read under `lint`,
+        /// as its head and the commit of rule that linted it; and each repository whose hops it counted under `hops`,
+        /// as the key of that count. A probe changes no state: its state is `state` as it
         /// was. A state that is no object starts empty.
         public init(state: JSON, after work: Census.Sweep.Work, record file: Swift.String) {
             guard !work.probe else {
@@ -562,6 +580,12 @@
                     (Swift.String($0["name"]), .string("\(Swift.String($0["sha"])) \(work.rule)"))
                 }
                 members = Self.merged(members, [("lint", .object(Self.merged(Self.members(members, "lint"), linted)))])
+            }
+            let counted: [(Swift.String, JSON)] = work.hops
+                .filter { Swift.String($0["state"]) == "green" && !Swift.String($0["key"]).isEmpty }
+                .map { (Swift.String($0["name"]), $0["key"]) }
+            if !counted.isEmpty {
+                members = Self.merged(members, [("hops", .object(Self.merged(Self.members(members, "hops"), counted)))])
             }
             self = .object(members)
         }

@@ -112,6 +112,7 @@
             violations += try await parts(of: store)
             violations += try await history(of: store)
             violations += try await allocations(of: store)
+            violations += try await hops(of: store)
             return violations
         }
 
@@ -503,6 +504,62 @@
             expect("a count with no public call leaves none", try await store.allocations(repository: lambda), Census.Allocations(counts: [], uncounted: []))
             _ = try await store.record(sweep(at: 6_500, state: .red, calls: [("Lambda.d()", 1, 0)], uncounted: []))
             expect("an earlier sweep leaves none after a later check", try await store.allocations(repository: lambda).counts, [])
+            return violations
+        }
+    }
+    extension Census.Laws {
+        /// Every law of the hop counts that `store` breaks: the hop count is a check of its own kind and no gate of
+        /// readiness; a sweep's count of a repository replaces the one held; an earlier sweep's leaves it.
+        static func hops<Database: ISO.`9075`.Database>(
+            of store: Census.Store<Database>
+        ) async throws(ISO.`9075`.Error) -> [Violation] {
+            var violations: [Violation] = []
+            func expect<Value: Equatable>(_ law: String, _ actual: Value, _ expected: Value) {
+                if actual != expected { violations.append(.init(law: law, expected: "\(expected)", actual: "\(actual)")) }
+            }
+            let mu: Census.Repository.ID = "rule-codes/mu"
+            let head = Git.Object.ID.invented(302)
+            func sweep(at seconds: Int64, switches: Cardinal) -> Census.Sweep {
+                let at = Time.Instant(secondsSinceUnixEpoch: seconds)
+                let run = "https://invented.example/hops/\(seconds)"
+                return .init(
+                    kind: .macos,
+                    run: run,
+                    at: at,
+                    results: [],
+                    lint: [],
+                    gates: [.init(repository: mu, head: head, kind: .hops, state: .green, detail: "invented", run: run, at: at)],
+                    hops: [
+                        .init(
+                            repository: mu,
+                            head: head,
+                            functions: 10,
+                            switches: switches,
+                            spawns: 1,
+                            unknown: 0,
+                            neither: 5,
+                            run: run,
+                            at: at
+                        )
+                    ]
+                )
+            }
+            _ = try await store.record(sweep(at: 5_000, switches: 4))
+            expect(
+                "the hop count is a check of its own kind",
+                try await store.checks(repository: mu).map { "\($0.kind.description) \($0.state.description)" },
+                ["hops green"]
+            )
+            expect("a sweep's hop count is held", try await store.allocations(repository: mu).hops.map(\.switches), [4])
+            _ = try await store.record(sweep(at: 6_000, switches: 2))
+            expect("a later sweep's hop count replaces the one held", try await store.allocations(repository: mu).hops.map(\.switches), [2])
+            _ = try await store.record(sweep(at: 5_500, switches: 7))
+            expect("an earlier sweep leaves the hop count held", try await store.allocations(repository: mu).hops.map(\.switches), [2])
+            expect(
+                "the hop count is no gate of readiness",
+                try await store.readiness(of: [mu]).first?.missing.contains { $0.hasPrefix("hops") },
+                false
+            )
             return violations
         }
     }

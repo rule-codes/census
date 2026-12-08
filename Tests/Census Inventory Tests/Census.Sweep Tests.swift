@@ -174,6 +174,26 @@
             #expect(sweep.uncounted.map(\.reason) == ["generic"])
         }
 
+        @Test func `a record holds the hop count of each repository`() throws {
+            let sweep = try Self.parsed(
+                #"""
+                {
+                  "platform": "macos", "run": "https://invented.example/runs/10", "finished": "2026-01-02T04:05:06Z", "results": [],
+                  "hops": [
+                    {"name": "alpha", "sha": "000000000000000000000000000000000000000a", "state": "green", "detail": "3 of 9 functions can change executor",
+                     "functions": 9, "switches": 3, "spawns": 1, "unknown": 2, "neither": 3},
+                    {"name": "beta", "sha": "000000000000000000000000000000000000000b", "state": "notrun", "detail": "not built"}
+                  ]
+                }
+                """#
+            )
+            #expect(sweep.gates.map(\.kind) == [.hops, .hops])
+            #expect(sweep.gates.map(\.state) == [.green, .notrun])
+            #expect(sweep.hops.map(\.repository) == ["rule-codes/alpha"])
+            #expect(sweep.hops.map(\.switches) == [3])
+            #expect(sweep.hops.map(\.neither) == [3])
+        }
+
         @Test func `a reason is read from a result's state and detail`() {
             #expect(Census.Result.Reason(state: .green, detail: "its tests pass") == nil)
             #expect(Census.Result.Reason(state: .red, detail: "a test fails: ✘ Test x failed") == .test)

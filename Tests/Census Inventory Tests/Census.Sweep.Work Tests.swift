@@ -101,6 +101,18 @@
             #expect(String(state["lint"]["alpha"]) == "000000000000000000000000000000000000000a 000000000000000000000000000000000000000e")
         }
 
+        @Test func `the state keeps the key of each hop count made, and the keys it held`() throws {
+            var work = try Self.work()
+            work.hops = [
+                try JSON.parse(#"{"name": "alpha", "sha": "a", "key": "Xcode 27.2 a 00", "state": "green", "functions": 1, "switches": 0, "spawns": 0, "unknown": 0, "neither": 1}"#),
+                try JSON.parse(#"{"name": "beta", "sha": "b", "key": "Xcode 27.2 b 00", "state": "notrun", "detail": "not built in release"}"#),
+            ]
+            let held = try JSON.parse(#"{"heads": {}, "green": {}, "hops": {"old": "Xcode 27.1 o 00"}}"#)
+            let state = JSON(state: held, after: work, record: "f")
+            #expect(state["hops"].object?.map(\.key) == ["old", "alpha"])
+            #expect(String(state["hops"]["alpha"]) == "Xcode 27.2 a 00")
+        }
+
         @Test func `a partial sweep keeps the last heads, and a probe changes nothing`() throws {
             let held = try JSON.parse(#"{"heads": {"old": "1"}, "green": {}}"#)
             let partial = JSON(state: held, after: try Self.work(partial: true), record: "f")

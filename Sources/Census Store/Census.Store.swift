@@ -750,6 +750,7 @@
             let linted = try upsert(counted.compactMap { lint[$0] }, on: connection)
             try replaceRules(of: sweep, on: connection)
             try replaceAllocations(of: sweep, on: connection)
+            try replaceHops(of: sweep, on: connection)
             let recorded = { (results: Swift.Int) in
                 Census.Sweep.Recorded(checks: Cardinal(Swift.UInt(checked)), lint: Cardinal(Swift.UInt(linted)), results: Cardinal(Swift.UInt(results)))
             }

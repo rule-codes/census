@@ -41,6 +41,9 @@
             public var allocations: [JSON]
             /// One object per repository `package validate` checked: `name`, `sha`, `state` and `detail`.
             public var validate: [JSON]
+            /// One object per repository whose hops were counted on macOS: `name`, `sha`, `state`, `detail`, and the
+            /// `functions`, `switches`, `spawns`, `unknown` and `neither` `rule codes hops --json` printed.
+            public var hops: [JSON]
 
             public init(
                 platform: Swift.String,
@@ -58,7 +61,8 @@
                 jobs: [GitHub.Workflow.Run.Job] = [],
                 lint: [JSON] = [],
                 allocations: [JSON] = [],
-                validate: [JSON] = []
+                validate: [JSON] = [],
+                hops: [JSON] = []
             ) {
                 self.platform = platform
                 self.probe = probe
@@ -76,6 +80,7 @@
                 self.lint = lint
                 self.allocations = allocations
                 self.validate = validate
+                self.hops = hops
             }
         }
     }

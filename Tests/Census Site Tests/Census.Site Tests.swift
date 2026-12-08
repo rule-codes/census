@@ -3,6 +3,7 @@
     import Cardinal
     import Census
     import Census_API
+    import Census_HTML
     import Census_Inventory
     import Census_MCP
     import Census_Pages

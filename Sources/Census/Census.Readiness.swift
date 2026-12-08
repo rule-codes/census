@@ -54,7 +54,8 @@ extension Census.Readiness {
             if let held = states[check.kind], held.isVerdict, !check.state.isVerdict { continue }
             states[check.kind] = check.state
         }
-        for kind in Census.Check.Kind.allCases {
+        // WHY: a hop count measures a package and holds nothing back, so it is no gate.
+        for kind in Census.Check.Kind.allCases where kind != .hops {
             let allowed: Set<Census.Check.State> = kind == .validate ? [.green] : [.green, .excepted]
             guard let state = states[kind] else {
                 missing.append("\(kind): no check")

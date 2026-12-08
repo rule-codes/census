@@ -121,7 +121,8 @@
             var gates: [Census.Check] = []
             var counts: [Census.Allocation.Count] = []
             var uncounted: [Census.Allocation.Uncounted] = []
-            for (gate, key) in [(Census.Check.Kind.allocations, "allocations"), (.validate, "validate")] {
+            var hops: [Census.Hop.Count] = []
+            for (gate, key) in [(Census.Check.Kind.allocations, "allocations"), (.validate, "validate"), (.hops, "hops")] {
                 for result in record[key].array ?? [] {
                     guard
                         let repository = repository(result),
@@ -131,6 +132,27 @@
                     gates.append(
                         .init(repository: repository, head: head, kind: gate, state: state, detail: Swift.String(result["detail"]), run: run, at: at)
                     )
+                    if gate == .hops, state == .green,
+                        let functions = Self.cardinal(result["functions"]),
+                        let switches = Self.cardinal(result["switches"]),
+                        let spawns = Self.cardinal(result["spawns"]),
+                        let unknown = Self.cardinal(result["unknown"]),
+                        let neither = Self.cardinal(result["neither"])
+                    {
+                        hops.append(
+                            .init(
+                                repository: repository,
+                                head: head,
+                                functions: functions,
+                                switches: switches,
+                                spawns: spawns,
+                                unknown: unknown,
+                                neither: neither,
+                                run: run,
+                                at: at
+                            )
+                        )
+                    }
                     guard gate == .allocations else { continue }
                     for line in result["lines"].array ?? [] {
                         let target = Swift.String(line["target"])
@@ -184,7 +206,8 @@
                 rules: rules,
                 gates: gates,
                 counts: counts,
-                uncounted: uncounted
+                uncounted: uncounted,
+                hops: hops
             )
         }
 

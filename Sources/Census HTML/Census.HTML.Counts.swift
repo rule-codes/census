@@ -7,12 +7,14 @@
 
     extension Census.HTML {
         /// The allocation counts: one row per repository with its calls counted, held and over and its declarations not
-        /// counted; then the declarations not counted by repository and reason; then every call counted.
+        /// counted; then the declarations not counted by repository and reason; then every call counted; then the hop
+        /// count of each repository.
         public struct Counts: Sendable {
             let summary: Swift.String
             let repositories: Table
             let reasons: Table
             let calls: Table
+            let hops: Table
 
             public init(_ allocations: Census.Allocations) {
                 let counts = allocations.counts
@@ -51,6 +53,20 @@
                     heads: ["Repository", "Reason", "Declarations"],
                     rows: byReason.map { Row(cells: [$0.0.underlying, $0.1, Swift.String($0.2)], link: (0, Census.Pages.address(counts: $0.0))) }
                 )
+                hops = Table(
+                    heads: ["Repository", "Functions", "Can change executor", "Start a task", "Unknown", "Neither", "Head"],
+                    rows: allocations.hops.map { count in
+                        Row(
+                            cells: [
+                                count.repository.underlying, Swift.String(Swift.Int(clamping: count.functions)),
+                                Swift.String(Swift.Int(clamping: count.switches)), Swift.String(Swift.Int(clamping: count.spawns)),
+                                Swift.String(Swift.Int(clamping: count.unknown)), Swift.String(Swift.Int(clamping: count.neither)),
+                                count.head.description,
+                            ],
+                            link: (0, Census.Pages.address(counts: count.repository))
+                        )
+                    }
+                )
                 calls = Table(
                     heads: ["Repository", "Target", "Call", "Count", "Expected", "State"],
                     rows: counts.map { count in
@@ -75,6 +91,11 @@
             reasons
             HTML.h2 { "Calls" }
             calls
+            HTML.h2 { "Hops" }
+            HTML.p {
+                "The Swift functions of each package's release build on macOS that can change executor, start a task, reach code the count cannot see, or do neither (rule codes hops)."
+            }
+            hops
         }
     }
 #endif
