@@ -36,9 +36,6 @@ column failures 001 revision integer NOT NULL
 column failures 002 package text NOT NULL
 column failures 003 reason text NOT NULL
 column failures 004 isFixture boolean NOT NULL
-column governed 001 revision integer NOT NULL
-column governed 002 place integer NOT NULL
-column governed 003 organization text NOT NULL
 column harnessResults 001 repository text NOT NULL
 column harnessResults 002 tool text NOT NULL
 column harnessResults 003 head text NOT NULL
@@ -112,7 +109,6 @@ column placements 002 name text NOT NULL
 column placements 003 visibility text NOT NULL
 column placements 004 archived boolean NOT NULL
 column placements 005 class text
-column placements 006 destination text
 column placements 007 at timestamp with time zone NOT NULL
 column products 001 revision integer NOT NULL
 column products 002 package text NOT NULL
@@ -122,9 +118,7 @@ column products 005 library text
 column products 006 targets text NOT NULL
 column repositoryRevisions 001 id integer NOT NULL
 column repositoryRevisions 002 repository text NOT NULL
-column repositoryRevisions 003 layer text
 column repositoryRevisions 004 class text
-column repositoryRevisions 005 destination text
 column repositoryRevisions 006 unread text
 column repositoryRevisions 007 concept text NOT NULL
 column repositoryRevisions 008 head text NOT NULL
@@ -207,8 +201,6 @@ column targets 011 gates text NOT NULL DEFAULT '[]'::text
 column targets 012 reads text NOT NULL DEFAULT '[]'::text
 constraint declarations declarations_revision_fkey1 FOREIGN KEY (revision) REFERENCES "repositoryRevisions"(id) ON DELETE CASCADE
 constraint failures failures_revision_fkey FOREIGN KEY (revision) REFERENCES "repositoryRevisions"(id) ON DELETE CASCADE
-constraint governed governed_pkey PRIMARY KEY (revision, place)
-constraint governed governed_revision_fkey FOREIGN KEY (revision) REFERENCES "repositoryRevisions"(id) ON DELETE CASCADE
 constraint imports imports_revision_fkey FOREIGN KEY (revision) REFERENCES "repositoryRevisions"(id) ON DELETE CASCADE
 constraint packageDependencies packageDependencies_revision_fkey FOREIGN KEY (revision) REFERENCES "repositoryRevisions"(id) ON DELETE CASCADE
 constraint packageTraits packageTraits_revision_fkey FOREIGN KEY (revision) REFERENCES "repositoryRevisions"(id) ON DELETE CASCADE
@@ -228,7 +220,6 @@ index checksKey CREATE UNIQUE INDEX "checksKey" ON public.checks USING btree (re
 index checksLatest CREATE INDEX "checksLatest" ON public.checks USING btree (repository, kind, at)
 index declarationsTarget CREATE INDEX "declarationsTarget" ON public.declarations USING btree (revision, package, target)
 index failuresPackage CREATE INDEX "failuresPackage" ON public.failures USING btree (revision, package)
-index governed_pkey CREATE UNIQUE INDEX governed_pkey ON public.governed USING btree (revision, place)
 index harnessResultsKey CREATE UNIQUE INDEX "harnessResultsKey" ON public."harnessResults" USING btree (repository, tool)
 index hopCountsRepository CREATE INDEX "hopCountsRepository" ON public."hopCounts" USING btree (repository)
 index importsPackage CREATE INDEX "importsPackage" ON public.imports USING btree (revision, package, target)

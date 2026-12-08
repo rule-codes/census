@@ -49,24 +49,20 @@ extension Census.Server.CLI {
         }
     }
 
-    /// The roster a command names: the fleet `control` governs with `accounts`, when a control organization is
+    /// The roster a command names: the repositories of `control` with those of `accounts`, when a control organization is
     /// given, then the repositories given as arguments, then those the file lists.
     static func roster(
         control: Swift.String,
         accounts: [Swift.String],
         names: [Swift.String],
-        file: Swift.String,
-        cache: Census.Reader.Cache,
-        jobs: Swift.Int
+        file: Swift.String
     ) async throws(Census.Server.Error) -> Census.Reader.Roster {
         let named = try await roster(names: names, file: file)
         guard !control.isEmpty else { return named }
         let fleet = try await Census.Server.Fleet.roster(
             control: .init(control),
             accounts: accounts.map { .init($0) },
-            cache: cache,
             token: try Census.Server.Token.read(),
-            fanout: .init(jobs: Cardinal(UInt(clamping: jobs))),
             progress: say
         )
         return fleet + named

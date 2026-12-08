@@ -17,6 +17,10 @@ import Testing
 import Time
 
 @Suite(.timeLimit(.minutes(1))) struct `Census.Server Tests` {
+    /// What the rules find in the unsound reading when no placement is stored: all but `private dependency`, which
+    /// needs a placement that says a repository is private.
+    static var unplaced: [Census.Finding] { Census.Run.Reading.Unsound.findings.filter { $0.rule != .privateDependency } }
+
     @Test func `a PostgreSQL URL names a server, and anything else a SQLite file`() throws {
         var expected = PostgreSQL.Configuration(host: "localhost", port: 5433, user: "invented", password: "secret", database: "fleet")
         #expect(try Census.Server.Database("postgres://invented@localhost:5433/fleet", password: "secret") == .postgreSQL(expected))
@@ -42,10 +46,10 @@ import Time
             let file = "\(scratch.path.string)/census.sqlite"
             let session = try await Census.Server.Session(try Census.Server.Database(file, password: nil))
             #expect(try await session.runs() == [])
-            #expect(try await session.ingest(.sound) == .init(run: 1, stored: 10, known: 0))
+            #expect(try await session.ingest(.sound) == .init(run: 1, stored: 7, known: 0))
             #expect(try await session.findings() == [])
-            #expect(try await session.ingest(.unsound) == .init(run: 2, stored: 10, known: 0))
-            #expect(try await session.findings() == Census.Run.Reading.Unsound.findings)
+            #expect(try await session.ingest(.unsound) == .init(run: 2, stored: 7, known: 0))
+            #expect(try await session.findings() == Self.unplaced)
             #expect(try await session.findings(of: [.gluePackage], in: 1) == [])
             await session.close()
             #expect(File.System.Stat.exists(at: try File.Path(file)))
@@ -53,7 +57,7 @@ import Time
 
             let again = try await Census.Server.Session(try Census.Server.Database(file, password: nil))
             #expect(try await again.runs().map(\.name) == ["sound", "unsound"])
-            #expect(try await again.tally().revisions == 20)
+            #expect(try await again.tally().revisions == 14)
             await again.close()
         }
     }
@@ -71,18 +75,19 @@ import Time
             #expect(Set(worklist.items) == Set(findings.map(Census.Worklist.Item.init)))
             #expect(worklist.items.count == findings.count)
             #expect(
-                worklist.items.prefix(4).map { JSON($0).serialize() } == [
-                    #"{"rule":"package cycle","package":"swift-atoms/swift-alpha","action":"break the cycle: a package cycle is allowed only for glue behind a trait","detail":"swift-molecules/swift-alpha-beta"}"#,
-                    #"{"rule":"package cycle","package":"swift-compositions/swift-gamma","action":"break the cycle: a package cycle is allowed only for glue behind a trait","detail":"swift-atoms/swift-alpha"}"#,
-                    #"{"rule":"duplicate path","package":"swift-compositions/swift-gamma","action":"nest the type under a path the package owns, or use the owner's","detail":"Alpha.Beta"}"#,
-                    #"{"rule":"layer placement","package":"swift-compositions/swift-gamma","action":"move the package down to the layer it can sit in: it needs nothing above that layer","detail":"atoms"}"#,
+                worklist.items.prefix(5).map { JSON($0).serialize() } == [
+                    #"{"rule":"package cycle","package":"rule-codes/alpha","action":"break the cycle: a package cycle is allowed only for glue behind a trait","detail":"rule-codes/alpha-beta"}"#,
+                    #"{"rule":"package cycle","package":"rule-codes/alpha-beta","action":"break the cycle: a package cycle is allowed only for glue behind a trait","detail":"rule-codes/alpha"}"#,
+                    #"{"rule":"package cycle","package":"rule-codes/gamma","action":"break the cycle: a package cycle is allowed only for glue behind a trait","detail":"rule-codes/alpha"}"#,
+                    #"{"rule":"duplicate path","package":"rule-codes/gamma","action":"nest the type under a path the package owns, or use the owner's","detail":"Alpha.Beta"}"#,
+                    #"{"rule":"class placement","package":"rule-codes/gamma","action":"state the class it can have: it needs nothing beyond that class","detail":"atom"}"#,
                 ]
             )
-            #expect(kinds.map { JSON($0).serialize() }.last == #"{"package":"swift-molecules/swift-alpha-delta","parent":"swift-atoms/swift-alpha","standing":"fold","round":1}"#)
-            #expect(kinds.map { JSON($0).serialize() }.first == #"{"package":"swift-molecules/swift-alpha-beta","parent":"swift-atoms/swift-alpha","standing":"cycle"}"#)
+            #expect(kinds.map { JSON($0).serialize() }.last == #"{"package":"rule-codes/alpha-delta","parent":"rule-codes/alpha","standing":"fold","round":1}"#)
+            #expect(kinds.map { JSON($0).serialize() }.first == #"{"package":"rule-codes/alpha-beta","parent":"rule-codes/alpha","standing":"cycle"}"#)
             let summary = Census.Server.CLI.Worklist.summary(of: worklist, findings: findings, kinds: kinds)
-            #expect(summary.first == "layer direction: 1 findings, 1 packages, 1 details")
-            #expect(summary.suffix(2) == ["kinds: 2 packages: 1 fold, 1 cycle, 0 layer", "9 items in 6 packages"])
+            #expect(summary.first == "package cycle: 3 findings, 3 packages, 2 details")
+            #expect(summary.suffix(2) == ["kinds: 2 packages: 1 fold, 1 cycle, 0 class", "8 items in 6 packages"])
             #expect(Census.Server.CLI.Worklist.summary(of: .init([]), findings: [], kinds: []) == ["0 items in 0 packages"])
         }
     }
@@ -96,7 +101,7 @@ import Time
                 revision: .init(repository: first.revision.repository, commit: first.revision.commit, dirty: true),
                 packages: first.packages
             )
-            await #expect(throws: Census.Server.Error.dirty(["swift-atoms/swift-alpha"])) { try await session.ingest(reading) }
+            await #expect(throws: Census.Server.Error.dirty(["rule-codes/alpha"])) { try await session.ingest(reading) }
             #expect(try await session.runs() == [])
             #expect(try await session.tally() == Census.Tally())
             await session.close()
@@ -129,15 +134,9 @@ import Time
             try await command.run()
             let session = try await Census.Server.Session(try Census.Server.Database(file, password: nil))
             #expect(try await session.runs().map(\.name) == ["invented"])
-            #expect(try await session.findings() == Census.Run.Reading.Unsound.findings)
+            #expect(try await session.findings() == Self.unplaced)
             await session.close()
         }
-    }
-
-    @Test func `a control organization's fleet is itself and what it says it governs, and one organization needs no list`() {
-        #expect(Census.Server.Fleet.governed(by: "rule-codes", stating: []) == [])
-        #expect(Census.Server.Fleet.governed(by: "invented", stating: ["alpha", "beta"]) == ["alpha", "beta"])
-        #expect(Census.Server.Fleet.governed(by: "invented", stating: ["alpha", "Invented", "ALPHA", "beta"]) == ["alpha", "beta"])
     }
 
     @Test func `a repository is placed with the class its own metadata states, and with none when it states none or cannot be read`() {
@@ -151,18 +150,6 @@ import Time
         #expect(bare == Census.Placement(repository: .init("invented/beta")!, visibility: .private, archived: true, class: nil))
         #expect(Census.Server.Placement.placement(node("gamma", "PUBLIC", metadata: "class: nothing-known\n"), of: "invented")?.class == nil)
         #expect(Census.Server.Placement.placement(node("", "PUBLIC", metadata: nil), of: "invented") == nil)
-    }
-
-    @Test func `a session answers the same over the fleet in one organization as over the fleet of today`() async throws {
-        try await File.Directory.temporary { scratch in
-            let session = try await Census.Server.Session(try Census.Server.Database("\(scratch.path.string)/census.sqlite", password: nil))
-            #expect(try await session.ingest(.sound(in: .one)) == .init(run: 1, stored: 8, known: 0))
-            #expect(try await session.findings() == [])
-            #expect(try await session.ingest(.unsound(in: .one)) == .init(run: 2, stored: 8, known: 0))
-            #expect(try await session.findings() == Census.Run.Reading.Unsound.findings(in: .one))
-            #expect(try await session.kinds() == Census.Run.Reading.Unsound.kinds(in: .one))
-            await session.close()
-        }
     }
 
     @Test func `the commands parse what the guide spells`() throws {

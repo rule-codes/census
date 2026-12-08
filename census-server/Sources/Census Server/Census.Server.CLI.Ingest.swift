@@ -63,7 +63,7 @@ extension Census.Server.CLI.Ingest {
             abstract: "Read a fleet and store what was read as one run.",
             discussion: """
                 The fleet is read from exactly one of three places. --cache reads the fleet at its pushed heads: the \
-                fleet that --control governs, with every --account, or a roster, is fetched into the cache as \
+                repositories of the --control organization, with every --account, or a roster, is fetched into the cache as \
                 census fetch does, and the cache is read. --root reads a directory of checkouts as they are, for a machine that holds clones \
                 already; nothing in them is written. --tables reads a run written earlier as the sixteen JSON tables. \
                 Whichever it is, the reading is stored only when every repository in it was clean: one with \
@@ -108,7 +108,7 @@ extension Census.Server.CLI.Ingest {
                 \.control,
                 name: .long(.literal("control")),
                 placeholder: "organization",
-                help: .init(abstract: "With --cache: the fleet is this organization's repositories, and those of the organizations its .github repository says it governs.")
+                help: .init(abstract: "With --cache: the fleet is this organization's repositories.")
             )
             Command::Command.Option.Many(
                 \.accounts,
@@ -183,9 +183,7 @@ extension Census.Server.CLI.Ingest {
                 control: control,
                 accounts: accounts,
                 names: repositories,
-                file: roster,
-                cache: heads,
-                jobs: jobs
+                file: roster
             )
             return .heads(heads, roster)
         }

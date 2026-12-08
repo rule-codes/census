@@ -28,28 +28,14 @@
             #expect(Census.Revision.Metadata(yaml: "{class: pre-institute, destination: rule-codes}") == .init(class: .preRuleCodes))
         }
 
-        @Test func `a metadata that states only the retired layer reads as the class it maps to, until every metadata states its class`() {
-            #expect(Census.Revision.Metadata(yaml: "{layer: atoms}") == .init(class: .atom))
-            #expect(Census.Revision.Metadata(yaml: "{layer: molecules}") == .init(class: .atom))
-            #expect(Census.Revision.Metadata(yaml: "layer: standards\n") == .init(class: .standard))
-            #expect(Census.Revision.Metadata(yaml: "{layer: compositions}") == .init(class: .composition))
-            #expect(Census.Revision.Metadata(yaml: "{layer: control}") == .init(class: .control))
-            #expect(Census.Revision.Metadata(yaml: "{layer: fork}") == .init(class: .fork))
-        }
-
-        @Test func `a class goes before a layer stated beside it`() {
-            #expect(Census.Revision.Metadata(yaml: "{layer: compositions, class: extensions}") == .init(class: .extensions))
-            #expect(Census.Revision.Metadata(yaml: "{layer: compositions, class: pre-institute}") == .init(class: .preRuleCodes))
-            #expect(Census.Revision.Metadata(yaml: "{layer: nucleons, class: atom}") == .init(class: .atom))
-        }
-
         @Test func `metadata without a class states nothing, whatever else it holds`() {
             #expect(Census.Revision.Metadata(yaml: #"{description: "invented", topics: [alpha, beta]}"#) == .init())
             #expect(Census.Revision.Metadata(yaml: "{}") == .init())
             #expect(Census.Revision.Metadata(yaml: "{governs: [rule-codes]}") == .init())
+            #expect(Census.Revision.Metadata(yaml: "{layer: atoms}") == .init())
         }
 
-        @Test(arguments: ["{layer: nucleons}", "{class: library}", "{class: library-ish}", "{class: [product]}", "[layer, atoms]", "{class: atom"])
+        @Test(arguments: ["{class: library}", "{class: library-ish}", "{class: [product]}", "[layer, atoms]", "{class: atom"])
         func `metadata that is not what it should be is unread, with why, and states nothing`(_ text: String) {
             let metadata = Census.Revision.Metadata(yaml: text)
             #expect(metadata.unread != nil)

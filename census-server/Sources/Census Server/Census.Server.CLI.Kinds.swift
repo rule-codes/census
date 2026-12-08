@@ -26,9 +26,9 @@ extension Census.Server.CLI.Kinds {
             discussion: """
                 A kind package is a package swift-x-y that declares X.Y and takes swift-x. One line per kind goes to \
                 standard output: package, parent, standing, and round. The kinds fold in rounds: a kind folds when \
-                none of its other dependencies reaches its parent and none is in a layer above its parent's, once the \
+                none of its other dependencies reaches its parent and, when its parent is an atom, every other one is an atom, once the \
                 kinds of earlier rounds are part of their parents; round is the round it folds in. A kind that cannot \
-                fold stands on cycle or on layer, and has no round. The rule `kind package` finds those that fold.
+                fold stands on cycle or on class, and has no round. The rule `kind package` finds those that fold.
                 """
         )
     }

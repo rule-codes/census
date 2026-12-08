@@ -65,7 +65,7 @@
         }
 
         /// An invented fleet under names with `swift-`: the organization's own `.github` repository, an atom that takes
-        /// a composition and names a target for a stratum, and a composition that still states the retired layer, owns
+        /// a composition and names a target for a stratum, and a composition that owns
         /// a top-level type and depends on nothing. A file named `Package.swift` in the atom's `Sources` is a source
         /// file, not a manifest.
         static func fleet(under root: File.Directory) throws -> [Git.Object.ID] {
@@ -102,7 +102,7 @@
                 try repository(
                     .init(owner: "invented", name: "swift-beta"),
                     holding: [
-                        (".github/metadata.yaml", "{layer: compositions}\n"),
+                        (".github/metadata.yaml", "{class: composition}\n"),
                         (
                             "Package.swift",
                             """
@@ -197,7 +197,7 @@
                 try repository(
                     .init(owner: "rule-codes", name: "alpha"),
                     holding: [
-                        (".github/metadata.yaml", "{layer: atoms, class: atom}\n"),
+                        (".github/metadata.yaml", "{class: atom}\n"),
                         (
                             "Package.swift",
                             """

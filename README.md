@@ -197,8 +197,8 @@ of at most 100 runs. A command on the Mac keeps every run.
 - **A repository states its class in metadata.** A class is the `class:` key of the repository's own
   `.github/metadata.yaml`: a library is an `atom`, a `standard`, a `composition`, `extensions` or `pre-institute` (on
   its way to rule.codes); every other repository is `control`, `fork`, `product`, `instance`, `host`, `house`, `film`,
-  `statute`, `statute-composition` or `none`. It is a fact of the revision that holds the file. A metadata that states
-  only the retired `layer:` is read as the class that layer maps to, until every repository states its class.
+  `statute`, `statute-composition` or `none`. It is a fact of the revision that holds the file. Any other key, the
+  retired `layer:` included, is another reader's.
 - **The rules judge libraries.** A repository of a library class is judged. A repository of any other class, one
   that states no class, and one whose metadata could not be read, is stored and not judged, and a dependency on it is
   no finding (but for `private dependency`, which asks the placement).

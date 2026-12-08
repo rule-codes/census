@@ -41,10 +41,8 @@ extension Census.Server.CLI.Fetch {
             name: "fetch",
             abstract: "Bring a cache of shallow clones to the pushed heads of a fleet's repositories.",
             discussion: """
-                The fleet is what --control governs: the control organization itself, and the organizations its \
-                .github repository's metadata names under governs:, each listed over GitHub's API, with the repositories \
-                of every --account; archived repositories are left out. One organization that holds the whole fleet \
-                needs no governs: list. The token is GH_TOKEN, or else what \
+                The fleet is every repository of the --control organization, listed over GitHub's API, with the \
+                repositories of every --account; archived repositories are left out. The token is GH_TOKEN, or else what \
                 gh auth token prints. A --roster file and owner/name arguments add repositories, or name the fleet \
                 alone without --control. Each repository of the roster is cloned into <cache>/<owner>/<name> at depth 1 when it has no clone \
                 there, and otherwise fetched and fast-forwarded on the branch it was cloned at. Nothing outside the \
@@ -67,7 +65,7 @@ extension Census.Server.CLI.Fetch {
                 \.control,
                 name: .long(.literal("control")),
                 placeholder: "organization",
-                help: .init(abstract: "The control organization: the fleet is its repositories, and those of the organizations its .github repository says it governs.")
+                help: .init(abstract: "The control organization: the fleet is its repositories.")
             )
             Command::Command.Option.Many(
                 \.accounts,
@@ -119,9 +117,7 @@ extension Census.Server.CLI.Fetch {
                 control: control,
                 accounts: accounts,
                 names: repositories,
-                file: roster,
-                cache: cache,
-                jobs: jobs
+                file: roster
             )
             let fetched: [Census.Fetched]
             do throws(Census.Reader.Error) {

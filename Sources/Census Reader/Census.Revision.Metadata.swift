@@ -28,7 +28,7 @@
             }
             var stated: [Swift.String: Swift.String] = [:]
             for entry in entries {
-                guard case .scalar(let key) = graph[entry.key]?.kind, ["class", "layer"].contains(key) else { continue }
+                guard case .scalar(let key) = graph[entry.key]?.kind, key == "class" else { continue }
                 guard case .scalar(let value) = graph[entry.value]?.kind else {
                     self.init(unread: "\(key) holds no word")
                     return
@@ -42,29 +42,6 @@
                     return
                 }
                 self.class = named
-            } else if let word = stated["layer"] {
-                // The retired `layer:`, read as the class it maps to while the fleet's metadata still states it. This
-                // branch is removed once every metadata.yaml states its class.
-                guard let named = Census.Repository.Class(layer: word) else {
-                    self.init(unread: "\(word) is no layer")
-                    return
-                }
-                self.class = named
-            }
-        }
-    }
-
-    extension Census.Repository.Class {
-        /// The class a metadata that states the retired `layer:` and no class has; none for a word that was no layer.
-        /// Removed once every metadata.yaml states its class.
-        init?(layer word: Swift.String) {
-            switch word {
-            case "atoms", "molecules": self = .atom
-            case "standards": self = .standard
-            case "compositions": self = .composition
-            case "control": self = .control
-            case "fork": self = .fork
-            default: return nil
             }
         }
     }
