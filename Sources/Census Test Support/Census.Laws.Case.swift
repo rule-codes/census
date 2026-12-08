@@ -845,7 +845,7 @@
         }
 
         /// The sound fleet and one more repository, `<organization>/omega`, that does what a rule forbids a library: it
-        /// declares a path the molecule claims. It takes a composition, so it is no atom a composition could be.
+        /// declares a path alpha-beta claims. It takes a composition, so it is no atom a composition could be.
         static func fleet(
             with organization: GitHub.Owner.Login = Census.Laws.organization,
             class: Census.Repository.Class?,
