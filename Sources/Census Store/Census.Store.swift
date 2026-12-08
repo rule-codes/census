@@ -4,6 +4,7 @@
     import Census_SQL
     import Census_Schema
     import Git
+    public import GitHub
     public import ISO_9075_Call_Level_Interface
     public import SQL
     import SQL_Macros
@@ -1025,6 +1026,62 @@
                         if first.tool != second.tool { return first.tool.rawValue < second.tool.rawValue }
                         if first.findings != second.findings { return first.findings > second.findings }
                         return first.rule.utf8.lexicographicallyPrecedes(second.rule.utf8)
+                    }
+            }
+        }
+    }
+
+    extension Census.Store {
+        /// Puts `listing` in the place of every placement held of the owners it names, in one write, and answers how
+        /// many rows it wrote. An owner it names with no repository keeps none; an owner it does not name keeps its
+        /// rows. Of two placements of one repository the last is kept.
+        public func place(_ listing: Census.Placement.Listing) async throws(ISO.`9075`.Error) -> Cardinal {
+            try await database.write { connection throws(ISO.`9075`.Error) in try Self.place(listing, on: connection) }
+        }
+
+        public static func place(
+            _ listing: Census.Placement.Listing,
+            on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
+        ) throws(ISO.`9075`.Error) -> Cardinal {
+            for owner in Swift.Set(listing.owners.map { $0.underlying.lowercased() }).sorted() {
+                try proceed()
+                try #sql(
+                    """
+                    DELETE FROM \(Census.Placement.Record.self) WHERE "owner" = \(bind: owner)
+                    """,
+                    as: Void.self
+                )
+                .execute(connection)
+            }
+            var rows: [Swift.String: Census.Placement.Record] = [:]
+            var order: [Swift.String] = []
+            for row in listing.placements.map({ Census.Placement.Record($0, at: listing.at) }) {
+                let key = "\(row.owner)/\(row.name.lowercased())"
+                if rows.updateValue(row, forKey: key) == nil { order.append(key) }
+            }
+            let kept = order.compactMap { rows[$0] }
+            try insert(kept, on: connection)
+            return Cardinal(Swift.UInt(kept.count))
+        }
+
+        /// Every placement held, of every owner or of `owner`, of every repository or of `repository`, each compared
+        /// as GitHub compares names; by owner and then by name, each by its bytes lowercased.
+        public func placements(
+            owner: GitHub.Owner.Login? = nil,
+            repository: Census.Repository.ID? = nil
+        ) async throws(ISO.`9075`.Error) -> [Census.Placement] {
+            try await database.read { connection throws(ISO.`9075`.Error) in
+                // WHY: one row per repository, about a thousand in all: filtered here rather than in SQL.
+                try Census.Placement.Record.fetch.all(connection)
+                    .compactMap(Census.Placement.init)
+                    .filter { placement in
+                        (owner.map { placement.repository.owner.underlying.lowercased() == $0.underlying.lowercased() } ?? true)
+                            && (repository.map { placement.repository.description.lowercased() == $0.underlying.lowercased() } ?? true)
+                    }
+                    .sorted { first, second in
+                        let (a, b) = (first.repository.owner.underlying.lowercased(), second.repository.owner.underlying.lowercased())
+                        if a != b { return a.utf8.lexicographicallyPrecedes(b.utf8) }
+                        return first.repository.name.underlying.lowercased().utf8.lexicographicallyPrecedes(second.repository.name.underlying.lowercased().utf8)
                     }
             }
         }

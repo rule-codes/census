@@ -122,6 +122,14 @@ TABLE "packages"
   "isNested" BOOL NOT NULL
   "isFixture" BOOL NOT NULL
   "tools" TEXT NOT NULL
+TABLE "placements"
+  "owner" TEXT NOT NULL
+  "name" TEXT NOT NULL
+  "visibility" TEXT NOT NULL
+  "archived" BOOL NOT NULL
+  "class" TEXT
+  "destination" TEXT
+  "at" TIMESTAMP NOT NULL
 TABLE "products"
   "revision" INT NOT NULL
   "package" TEXT NOT NULL

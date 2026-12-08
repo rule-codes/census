@@ -156,13 +156,21 @@
             self = .object([("days", .array(days.map(JSON.init)))])
         }
 
-        /// The page of one repository: its work list's `items`, and its latest `checks` and `lint` counts.
-        public init(_ worklist: Census.Worklist, checks: [Census.Check], lint: [Census.Lint]) {
-            self = .object([
+        /// The page of one repository: its work list's `items`, its latest `checks` and `lint` counts, and, when it is
+        /// placed, its `placement`.
+        public init(_ worklist: Census.Worklist, checks: [Census.Check], lint: [Census.Lint], placement: Census.Placement? = nil) {
+            var fields: [(Swift.String, JSON)] = [
                 ("items", .array(worklist.items.map(JSON.init))),
                 ("checks", .array(checks.map(JSON.init))),
                 ("lint", .array(lint.map(JSON.init))),
-            ])
+            ]
+            if let placement { fields.append(("placement", JSON(placement))) }
+            self = .object(fields)
+        }
+
+        /// Where repositories are held: `{"placement": [...]}`, by owner and then by name.
+        public init(placement: [Census.Placement]) {
+            self = .object([("placement", .array(placement.map(JSON.init)))])
         }
     }
 
@@ -203,6 +211,30 @@
             ]
             if let round = kind.round { fields.append(("round", .number(Int(clamping: round)))) }
             self.init(fields)
+        }
+
+        /// Where a repository is held: `repository` as `owner/name`, `owner`, `visibility` (public, private or
+        /// internal), whether it is `archived`, its `class` and, with `pre-institute`, its `destination`; null when it
+        /// states none.
+        public init(_ placement: Census.Placement) {
+            self.init([
+                ("repository", .text(placement.repository.description)),
+                ("owner", .text(placement.repository.owner.underlying)),
+                ("visibility", .init(word: placement.visibility)),
+                ("archived", .flag(placement.archived)),
+                ("class", placement.class.map { .init(word: Census.Repository.Word($0)) } ?? .absent),
+                ("destination", placement.class?.destination.map { .text($0.underlying) } ?? .absent),
+            ])
+        }
+
+        /// A listing as a document: the `owners` it lists in full, `at` in seconds since the Unix epoch, and its
+        /// `placements`, each as a page's row.
+        public init(_ listing: Census.Placement.Listing) {
+            self = .object([
+                ("owners", .array(listing.owners.map { .string($0.underlying) })),
+                ("at", .number(Int(clamping: listing.at.seconds))),
+                ("placements", .array(listing.placements.map(JSON.init))),
+            ])
         }
 
         /// A stored run: `run`, `name`, and `at` in seconds since the Unix epoch.

@@ -11,6 +11,7 @@
     import Census_Store
     import Census_Test_Support
     import Git
+    import GitHub
     import HTML_CSS
     import HTML_Site
     import JSON
@@ -381,6 +382,92 @@
 
             static func text(_ answer: Census.Site.Answer?) -> String {
                 `Census.Site Tests`.text(answer)
+            }
+        }
+    }
+
+    extension `Census.Site Tests` {
+        /// Where each repository is held is a page, a JSON copy and a tool, of the public repositories alone; an
+        /// answerer told to show every visibility answers the private ones too.
+        @Suite(.timeLimit(.minutes(1))) struct Placement {
+            static let open = Census.Placement(repository: .init("invented/open")!, visibility: .public, archived: false, class: .product)
+            static let closed = Census.Placement(repository: .init("invented/closed")!, visibility: .private, archived: false, class: .host)
+            static let kept = Census.Placement(repository: .init("someone/kept")!, visibility: .public, archived: true, class: nil)
+            static let secret = Census.Placement(repository: .init("someone/secret")!, visibility: .private, archived: false, class: nil)
+            static let inside = Census.Placement(repository: .init("someone/inside")!, visibility: .internal, archived: false, class: nil)
+
+            static var listing: Census.Placement.Listing {
+                .init(owners: ["invented", "someone"], placements: [closed, open, secret, kept, inside], at: .init(secondsSinceUnixEpoch: 1_000))
+            }
+
+            static func site(showing shown: Set<GitHub.Repository.Visibility> = [.public]) async throws -> (Census.Site, Census.Pages) {
+                let database = try SQLite.Database()
+                let store = Census.Store(database)
+                try await store.install()
+                _ = try await store.ingest(.unsound)
+                _ = try await store.place(try Census.Placement.Listing(parsing: Array(JSON(listing).serialize().utf8)))
+                let pages = Census.Pages(database, hiding: [], showing: shown)
+                return (Census.Site(pages: pages), pages)
+            }
+
+            @Test func `a private repository is in no public answer, and its address answers as one that was never placed`() async throws {
+                let (site, pages) = try await Self.site()
+                #expect(try await pages.placement(owner: nil, repository: nil) == [Self.open, Self.kept])
+                let copy = `Census.Site Tests`.text(await `Census.Site Tests`.get(Census.Pages.address(placement: nil, form: .json), from: site))
+                #expect(copy == JSON(placement: [Self.open, Self.kept]).serialize())
+                let page = `Census.Site Tests`.text(await `Census.Site Tests`.get(Census.Pages.address(placement: nil), from: site))
+                let tool = try await Census.MCP.answer(.placement(.init(owner: nil, repository: nil)), from: pages).serialize()
+                for answer in [copy, page, tool] {
+                    #expect(answer.contains("invented/open"))
+                    #expect(!answer.contains("invented/closed") && !answer.contains("someone/secret") && !answer.contains("someone/inside"))
+                }
+                for repository in ["invented/closed", "someone/secret", "someone/inside"] {
+                    for form in [Census.Pages.Form.page, .json] {
+                        let asked = await `Census.Site Tests`.get(Census.Pages.address(worklist: Census.Repository.ID(repository), form: form), from: site)
+                        let never = await `Census.Site Tests`.get(Census.Pages.address(worklist: "nobody/nothing", form: form), from: site)
+                        #expect(asked?.status == .notFound)
+                        #expect(asked?.content == never?.content)
+                    }
+                    let call = Census.Pages.Call.placement(.init(owner: nil, repository: Census.Repository.ID(repository)))
+                    await #expect(throws: Census.Absence.notFound) { try await Census.MCP.answer(call, from: pages) }
+                }
+                let owned = await `Census.Site Tests`.get(Census.Pages.address(placement: "someone", form: .json), from: site)
+                #expect(`Census.Site Tests`.text(owned) == JSON(placement: [Self.kept]).serialize())
+            }
+
+            @Test func `an answerer that shows every visibility answers the private repositories`() async throws {
+                let (site, pages) = try await Self.site(showing: [.public, .private, .internal])
+                #expect(try await pages.placement(owner: nil, repository: nil) == [Self.closed, Self.open, Self.inside, Self.kept, Self.secret])
+                let tool = try await Census.MCP.answer(.placement(.init(owner: "someone", repository: nil)), from: pages)
+                #expect(tool == JSON(placement: [Self.inside, Self.kept, Self.secret]))
+                let one = await `Census.Site Tests`.get(Census.Pages.address(placement: nil, form: .json), from: site)
+                #expect(`Census.Site Tests`.text(one).contains("invented/closed"))
+            }
+
+            @Test func `a public repository's page and copy say where it is held, also when no run holds it`() async throws {
+                let (site, pages) = try await Self.site()
+                let repository = Census.Repository.ID("invented/open")
+                let copy = await `Census.Site Tests`.get(Census.Pages.address(worklist: repository, form: .json), from: site)
+                #expect(copy?.status == .ok)
+                let expected = JSON(try await pages.worklist(run: nil, repository: repository), checks: [], lint: [], placement: Self.open)
+                #expect(`Census.Site Tests`.text(copy) == expected.serialize())
+                #expect(`Census.Site Tests`.text(copy).contains(#""class":"product""#))
+                #expect(try await Census.MCP.answer(.worklist(.init(run: nil, repository: repository)), from: pages) == expected)
+                let page = `Census.Site Tests`.text(await `Census.Site Tests`.get(Census.Pages.address(worklist: repository), from: site))
+                #expect(page.contains("Placement") && page.contains("product"))
+            }
+
+            @Test func `a listing replaces what was held of the owners it names, and keeps the rest`() async throws {
+                let database = try SQLite.Database()
+                let store = Census.Store(database)
+                try await store.install()
+                _ = try await store.place(Self.listing)
+                let moved = Census.Placement(repository: .init("invented/moved")!, visibility: .public, archived: false, class: .library)
+                #expect(try await store.place(.init(owners: ["invented"], placements: [moved], at: .init(secondsSinceUnixEpoch: 2_000))) == 1)
+                #expect(try await store.placements().map(\.repository.description) == ["invented/moved", "someone/inside", "someone/kept", "someone/secret"])
+                #expect(throws: Census.Inventory.Error.self) {
+                    try Census.Placement.Listing(parsing: Array(JSON(Census.Placement.Listing(owners: ["invented"], placements: [Self.kept], at: .init(secondsSinceUnixEpoch: 1))).serialize().utf8))
+                }
             }
         }
     }

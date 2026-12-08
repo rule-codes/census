@@ -9,7 +9,7 @@
         /// What the text of a `.github/metadata.yaml` states: its `layer:`, its `class:` and, with `pre-institute`, its
         /// `destination:`. Every other key is another reader's. The text is read by the Institute's YAML package; what
         /// that package refuses, and a word that is no layer or no class, leaves the metadata unread, with why.
-        init(yaml text: Swift.String) {
+        public init(yaml text: Swift.String) {
             let stream: YAML.Serialization.Stream
             do throws(YAML.Parse.Error) {
                 stream = try YAML.Parse.events(text)

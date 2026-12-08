@@ -21,6 +21,9 @@
             case sweep(Swift.String)
             /// The record of a harness run is none: no JSON object, no tool or run, or no time it started.
             case harness(Swift.String)
+            /// The listing of where repositories are held is none: no JSON object, no owners or time, a placement whose
+            /// visibility or class this census does not know, or one of an owner it does not name.
+            case placement(Swift.String)
         }
     }
 #endif

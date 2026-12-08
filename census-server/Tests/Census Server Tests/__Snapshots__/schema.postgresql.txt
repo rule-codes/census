@@ -1,3 +1,19 @@
+column allocationCounts 001 repository text NOT NULL
+column allocationCounts 002 head text NOT NULL
+column allocationCounts 003 target text NOT NULL
+column allocationCounts 004 call text NOT NULL
+column allocationCounts 005 count integer NOT NULL
+column allocationCounts 006 expected integer NOT NULL
+column allocationCounts 007 held boolean NOT NULL
+column allocationCounts 008 run text NOT NULL
+column allocationCounts 009 at timestamp with time zone NOT NULL
+column allocationUncounted 001 repository text NOT NULL
+column allocationUncounted 002 head text NOT NULL
+column allocationUncounted 003 target text NOT NULL
+column allocationUncounted 004 declaration text NOT NULL
+column allocationUncounted 005 reason text NOT NULL
+column allocationUncounted 006 run text NOT NULL
+column allocationUncounted 007 at timestamp with time zone NOT NULL
 column checks 001 repository text NOT NULL
 column checks 002 head text NOT NULL
 column checks 003 kind text NOT NULL
@@ -32,6 +48,15 @@ column harnessResults 006 before integer NOT NULL
 column harnessResults 007 after integer NOT NULL
 column harnessResults 008 run text NOT NULL
 column harnessResults 009 at timestamp with time zone NOT NULL
+column hopCounts 001 repository text NOT NULL
+column hopCounts 002 head text NOT NULL
+column hopCounts 003 functions integer NOT NULL
+column hopCounts 004 switches integer NOT NULL
+column hopCounts 005 spawns integer NOT NULL
+column hopCounts 006 unknown integer NOT NULL
+column hopCounts 007 neither integer NOT NULL
+column hopCounts 008 run text NOT NULL
+column hopCounts 009 at timestamp with time zone NOT NULL
 column imports 001 revision integer NOT NULL
 column imports 002 package text NOT NULL
 column imports 003 target text NOT NULL
@@ -82,6 +107,13 @@ column packages 003 name text NOT NULL
 column packages 004 isNested boolean NOT NULL
 column packages 005 isFixture boolean NOT NULL
 column packages 006 tools text NOT NULL
+column placements 001 owner text NOT NULL
+column placements 002 name text NOT NULL
+column placements 003 visibility text NOT NULL
+column placements 004 archived boolean NOT NULL
+column placements 005 class text
+column placements 006 destination text
+column placements 007 at timestamp with time zone NOT NULL
 column products 001 revision integer NOT NULL
 column products 002 package text NOT NULL
 column products 003 name text NOT NULL
@@ -98,6 +130,7 @@ column repositoryRevisions 007 concept text NOT NULL
 column repositoryRevisions 008 head text NOT NULL
 column repositoryRevisions 009 reader integer NOT NULL
 column repositoryRevisions 010 dirty boolean NOT NULL
+column repositoryRevisions 011 description text
 column resultDays 001 repository text NOT NULL
 column resultDays 002 kind text NOT NULL
 column resultDays 003 day integer NOT NULL
@@ -189,12 +222,15 @@ constraint runMembers runMembers_run_fkey FOREIGN KEY (run) REFERENCES runs(id) 
 constraint runs runs_pkey PRIMARY KEY (id)
 constraint targetDependencies targetDependencies_revision_fkey FOREIGN KEY (revision) REFERENCES "repositoryRevisions"(id) ON DELETE CASCADE
 constraint targets targets_revision_fkey1 FOREIGN KEY (revision) REFERENCES "repositoryRevisions"(id) ON DELETE CASCADE
+index allocationCountsRepository CREATE INDEX "allocationCountsRepository" ON public."allocationCounts" USING btree (repository)
+index allocationUncountedRepository CREATE INDEX "allocationUncountedRepository" ON public."allocationUncounted" USING btree (repository)
 index checksKey CREATE UNIQUE INDEX "checksKey" ON public.checks USING btree (repository, head, kind)
 index checksLatest CREATE INDEX "checksLatest" ON public.checks USING btree (repository, kind, at)
 index declarationsTarget CREATE INDEX "declarationsTarget" ON public.declarations USING btree (revision, package, target)
 index failuresPackage CREATE INDEX "failuresPackage" ON public.failures USING btree (revision, package)
 index governed_pkey CREATE UNIQUE INDEX governed_pkey ON public.governed USING btree (revision, place)
 index harnessResultsKey CREATE UNIQUE INDEX "harnessResultsKey" ON public."harnessResults" USING btree (repository, tool)
+index hopCountsRepository CREATE INDEX "hopCountsRepository" ON public."hopCounts" USING btree (repository)
 index importsPackage CREATE INDEX "importsPackage" ON public.imports USING btree (revision, package, target)
 index lintKey CREATE UNIQUE INDEX "lintKey" ON public.lint USING btree (repository, head, tool)
 index lintLatest CREATE INDEX "lintLatest" ON public.lint USING btree (repository, tool, at)
@@ -205,6 +241,7 @@ index packageDependenciesKey CREATE UNIQUE INDEX "packageDependenciesKey" ON pub
 index packageDependenciesRepository CREATE INDEX "packageDependenciesRepository" ON public."packageDependencies" USING btree (repository)
 index packageTraitsKey CREATE UNIQUE INDEX "packageTraitsKey" ON public."packageTraits" USING btree (revision, package, name)
 index packages_pkey CREATE UNIQUE INDEX packages_pkey ON public.packages USING btree (revision, package)
+index placementsKey CREATE UNIQUE INDEX "placementsKey" ON public.placements USING btree (owner, name)
 index productsKey CREATE UNIQUE INDEX "productsKey" ON public.products USING btree (revision, package, name)
 index repositoryRevisionsClean CREATE UNIQUE INDEX "repositoryRevisionsClean" ON public."repositoryRevisions" USING btree (repository, head, reader) WHERE (NOT dirty)
 index repositoryRevisions_pkey CREATE UNIQUE INDEX "repositoryRevisions_pkey" ON public."repositoryRevisions" USING btree (id)

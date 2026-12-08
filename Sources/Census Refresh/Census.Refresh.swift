@@ -255,6 +255,29 @@
     }
 
     extension Census.Refresh {
+        /// Stores the listing whose document is `bytes`, of where every repository of the owners it names is held, in
+        /// the place of what was held of those owners, and answers how many placements it wrote. A placement says
+        /// nothing of a repository's code, so the listing may name private and hidden repositories: the pages show
+        /// only what their answerer is told to. A document that is no listing is refused whole.
+        public func placed(_ bytes: [Swift.UInt8]) async throws(Census.Refresh.Failure) -> Cardinal {
+            let listing: Census.Placement.Listing
+            do throws(Census.Inventory.Error) {
+                listing = try Census.Placement.Listing(parsing: bytes)
+            } catch {
+                throw .document("\(error)")
+            }
+            let written: Cardinal
+            do throws(ISO.`9075`.Error) {
+                written = try await Self.place(listing, on: database)
+            } catch {
+                throw .database("\(error)")
+            }
+            say("census: a listing of \(listing.owners.count) owners placed \(written) repositories")
+            return written
+        }
+    }
+
+    extension Census.Refresh {
         func hides(_ repository: Swift.String) -> Swift.Bool {
             source.hidden.contains { $0.underlying.lowercased() == repository.lowercased() }
         }
@@ -290,6 +313,13 @@
             on database: Database
         ) async throws(ISO.`9075`.Error) -> Census.Sweep.Recorded {
             try await Census.Store(database).record(sweep)
+        }
+
+        static func place<Database: ISO.`9075`.Database>(
+            _ listing: Census.Placement.Listing,
+            on database: Database
+        ) async throws(ISO.`9075`.Error) -> Cardinal {
+            try await Census.Store(database).place(listing)
         }
 
         static func record<Database: ISO.`9075`.Database>(

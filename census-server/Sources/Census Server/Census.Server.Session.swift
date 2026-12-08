@@ -1,3 +1,4 @@
+public import Cardinal
 public import Census
 import Census_Rules
 import Census_Store
@@ -107,6 +108,11 @@ extension Census.Server.Session {
     public func tally() async throws(Census.Server.Error) -> Census.Tally {
         try await Self.tally(on: database)
     }
+
+    /// Stores `listing` in the place of every placement held of the owners it names, and answers how many it wrote.
+    public func place(_ listing: Census.Placement.Listing) async throws(Census.Server.Error) -> Cardinal {
+        try await Self.place(listing, on: database)
+    }
 }
 
 extension Census.Server.Session {
@@ -161,6 +167,17 @@ extension Census.Server.Session {
     static func runs<Database: ISO.`9075`.Database>(on database: Database) async throws(Census.Server.Error) -> [Census.Run] {
         do throws(ISO.`9075`.Error) {
             return try await Census.Store(database).runs()
+        } catch {
+            throw .database("\(error)")
+        }
+    }
+
+    static func place<Database: ISO.`9075`.Database>(
+        _ listing: Census.Placement.Listing,
+        on database: Database
+    ) async throws(Census.Server.Error) -> Cardinal {
+        do throws(ISO.`9075`.Error) {
+            return try await Census.Store(database).place(listing)
         } catch {
             throw .database("\(error)")
         }

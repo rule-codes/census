@@ -8,6 +8,7 @@ import Command
 import Environment
 import File_System
 import File_System_Test_Support
+import GitHub
 import JSON
 import Path
 import PostgreSQL
@@ -137,6 +138,19 @@ import Time
         #expect(Census.Server.Fleet.governed(by: "rule-codes", stating: []) == [])
         #expect(Census.Server.Fleet.governed(by: "invented", stating: ["alpha", "beta"]) == ["alpha", "beta"])
         #expect(Census.Server.Fleet.governed(by: "invented", stating: ["alpha", "Invented", "ALPHA", "beta"]) == ["alpha", "beta"])
+    }
+
+    @Test func `a repository is placed with the class its own metadata states, and with none when it states none or cannot be read`() {
+        func node(_ name: Swift.String, _ visibility: Swift.String, archived: Bool = false, metadata: Swift.String?) -> JSON {
+            let object: JSON = metadata.map { .object([("text", .string($0))]) } ?? .null
+            return .object([("name", .string(name)), ("visibility", .string(visibility)), ("isArchived", .bool(archived)), ("object", object)])
+        }
+        let product = Census.Server.Placement.placement(node("alpha", "PUBLIC", metadata: "description: invented\nclass: product\n"), of: "invented")
+        #expect(product == Census.Placement(repository: .init("invented/alpha")!, visibility: .public, archived: false, class: .product))
+        let bare = Census.Server.Placement.placement(node("beta", "PRIVATE", archived: true, metadata: nil), of: "invented")
+        #expect(bare == Census.Placement(repository: .init("invented/beta")!, visibility: .private, archived: true, class: nil))
+        #expect(Census.Server.Placement.placement(node("gamma", "PUBLIC", metadata: "class: nothing-known\n"), of: "invented")?.class == nil)
+        #expect(Census.Server.Placement.placement(node("", "PUBLIC", metadata: nil), of: "invented") == nil)
     }
 
     @Test func `a session answers the same over the fleet in one organization as over the fleet of today`() async throws {

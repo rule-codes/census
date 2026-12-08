@@ -62,12 +62,13 @@
                     }
                     let checks = try await pages.checks(repository: repository, kind: nil, state: nil)
                     let lint = try await pages.lint(repository: repository, tool: nil)
-                    if json { return Self.copy(JSON(worklist, checks: checks, lint: lint)) }
+                    let placement = try await Census.Pages.placed(repository, in: pages)
+                    if json { return Self.copy(JSON(worklist, checks: checks, lint: lint, placement: placement)) }
                     return Self.page(
                         in: setting,
                         title: "Work list of \(repository.underlying)",
                         copy: Census.Pages.address(worklist: repository, run: application.input.run, form: .json),
-                        content: Census.HTML.Repository(worklist, checks: checks, lint: lint)
+                        content: Census.HTML.Repository(worklist, checks: checks, lint: lint, placement: placement)
                     )
                 },
                 findings: { application in
@@ -228,6 +229,17 @@
                         copy: Census.Pages.address(status: .json),
                         current: Census.Pages.address(status: .page),
                         content: Census.HTML.Status(status)
+                    )
+                },
+                placement: { application in
+                    let placement = try await application.run(on: pages)
+                    let input = application.input
+                    if json { return Self.copy(JSON(placement: placement)) }
+                    return Self.page(
+                        in: setting,
+                        title: input.owner.map { "Placement of \($0.underlying)" } ?? "Placement",
+                        copy: Census.Pages.address(placement: input.owner, form: .json),
+                        content: Census.HTML.Placement(placement)
                     )
                 }
             )

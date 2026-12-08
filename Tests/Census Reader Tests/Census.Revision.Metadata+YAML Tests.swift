@@ -10,6 +10,14 @@
     @testable import Census_Reader
 
     @Suite struct `Census.Revision.Metadata+YAML Tests` {
+        @Test func `a control organization names whose repositories census places, organizations and accounts apart`() throws {
+            let text = "layer: control\nplaces:\n  organizations:\n    - invented\n    - other\n  accounts:\n    - someone\n"
+            #expect(try Census.Placement.Owners(yaml: text) == .init(organizations: ["invented", "other"], accounts: ["someone"]))
+            #expect(try Census.Placement.Owners(yaml: "layer: control\n") == .init(organizations: [], accounts: []))
+            #expect(throws: Census.Reader.Error.self) { try Census.Placement.Owners(yaml: "places: [invented]") }
+            #expect(throws: Census.Reader.Error.self) { try Census.Placement.Owners(yaml: "places: {members: [invented]}") }
+        }
+
         @Test func `an organization's repository states its layer`() {
             #expect(Census.Revision.Metadata(yaml: "{layer: atoms}") == .init(layer: .atoms))
             #expect(Census.Revision.Metadata(yaml: "{layer: control, class: none}") == .init(layer: .control, class: Census.Repository.Class.none))

@@ -126,6 +126,33 @@ tools `census_worklist`, `census_findings`, `census_runs`, `census_checks` and `
 `{"checks": [...]}` or `{"lint": [...]}`, each row as the command prints it. A server composes them with the store it
 opens.
 
+## Placement
+
+Which organization or account holds each repository, whether it is public or archived, and its class are census's
+placement. `census place` lists every repository of the owners that the control organization's `.github` repository
+names in its `.github/metadata.yaml`:
+
+    places:
+      organizations: [rule-codes, …]
+      accounts: [coenttb]
+
+It asks GitHub's GraphQL API for each repository's visibility, whether it is archived, and the text of its own
+`.github/metadata.yaml`, whose `class:` it reads; it clones and reads no repository, so a private repository gives
+its placement and nothing of its code. An account's private repositories are listed only for the account signed in.
+`census place` stores the listing in the database, or with `--out` writes it to a file for
+`census post --kind placement`, which sends it to `<census>/placement`. A listing replaces everything held of the
+owners it names (`Census.Store.place(_:)`, the table `placements`).
+
+    census place --control rule-codes                          # into CENSUS_DATABASE
+    census place --control rule-codes --out placement.json     # then: census post --kind placement placement.json
+
+`Census.Pages(_:hiding:showing:)` answers the placement of the visibilities it is told to show, public alone unless
+the composition names more: `/repositories/placement` (`?owner=<login>`), its JSON copy `{"placement": [...]}`, the
+tool `census_placement`, and the page of one repository, which shows its placement and answers for a public
+repository that no run holds. A repository not shown is not found, exactly as one that is not placed. A server that
+answers the people allowed to see every repository builds a second `Census.Pages` that shows them, and mounts its
+`Census.MCP.placement(_:)` where only they are answered.
+
 A sweep is one workflow run that builds and tests every repository of the fleet on one kind of build (`linux`,
 `macos`, `windows`, `embedded`, `linux-release`, `linux-default`), and on some Linux sweeps counts each repository's
 lint findings. `Census.Refresh.swept(_:)` takes its record (`Census.Sweep(parsing:organization:)` reads it, naming
@@ -267,7 +294,7 @@ not among the facts.
 
 | Target | Role | Holds |
 | --- | --- | --- |
-| `Census` | core | the values: `Repository`, `Layer`, `Revision` with its `Metadata` and `Facts`, `Check`, `Lint`, `Sweep`, `Package`, `Product`, `Target`, `Declaration`, `Extension`, `Member`, `Import`, `Reference`, `Run`, `Run.Reading`, `Rule` and its `Action`, `Finding` and its `Count`, `Worklist`, `Kind` and its `Standing`, `Graph`, `Tally` |
+| `Census` | core | the values: `Repository`, `Placement` with its `Listing` and `Owners`, `Layer`, `Revision` with its `Metadata` and `Facts`, `Check`, `Lint`, `Sweep`, `Package`, `Product`, `Target`, `Declaration`, `Extension`, `Member`, `Import`, `Reference`, `Run`, `Run.Reading`, `Rule` and its `Action`, `Finding` and its `Count`, `Worklist`, `Kind` and its `Standing`, `Graph`, `Tally` |
 | `Census SQL` | rows and statements | a `Record` per table, `Rule.statement(for:in:)`, the one query of each rule a statement answers, and `Graph.nodes(of:)`, `edges(of:)` and `candidates(of:)`. It runs nothing |
 | `Census Schema` | the migrator | `Census_Schema.migrator(for:)`: one migration per version, as `#sql`, naming no row type |
 | `Census Store` | the store | `Census.Store` over any ISO 9075 database: `install`, `ingest`, `runs`, `tally`, `record` (a sweep), `checks`, `lint` |
@@ -292,6 +319,8 @@ database the caller opened.
 
 ## What is stored
 
+Schema version 11 adds `placements`: one row per repository, unique by owner (lowercased) and name, with its
+visibility, whether it is archived, and its class and destination; it names no run, so pruning leaves it.
 Schema version 3 adds `checks` and `lint`, what the sweeps found, unique by repository, head and kind (or tool), and
 indexed on repository, kind (or tool) and `at` for the latest of each. They name no revision or run: pruning leaves
 them, and they are never pruned. Version 2: `repositoryRevisions`, `runs`, `runMembers`, and per revision `packages`, `packageDependencies`,

@@ -123,6 +123,7 @@ let package = Package(
         .target(
             name: "Census Store",
             dependencies: [
+                .product(name: "GitHub", package: "github"),
                 .target(name: "Census"),
                 .target(name: "Census SQL"),
                 .target(name: "Census Schema"),
@@ -191,6 +192,7 @@ let package = Package(
         .target(
             name: "Census Pages",
             dependencies: [
+                .product(name: "GitHub", package: "github"),
                 .target(name: "Census"),
                 .product(name: "Cardinal", package: "cardinal"),
                 .target(name: "Census Store"),
@@ -202,6 +204,7 @@ let package = Package(
         .target(
             name: "Census API",
             dependencies: [
+                .product(name: "GitHub", package: "github"),
                 .target(name: "Census"),
                 .product(name: "IETF RFC 9110", package: "ietf-rfc-9110"),
                 .product(name: "Tagged", package: "tagged"),
@@ -210,6 +213,7 @@ let package = Package(
         .target(
             name: "Census HTML",
             dependencies: [
+                .product(name: "GitHub", package: "github"),
                 .target(name: "Census"),
                 .product(name: "Cardinal", package: "cardinal"),
                 .target(name: "Census API"),
@@ -226,6 +230,7 @@ let package = Package(
         .target(
             name: "Census Site",
             dependencies: [
+                .product(name: "GitHub", package: "github"),
                 .product(name: "Operation", package: "operation"),
                 .target(name: "Census"),
                 .target(name: "Census API"),
@@ -243,6 +248,7 @@ let package = Package(
         .target(
             name: "Census MCP",
             dependencies: [
+                .product(name: "GitHub", package: "github"),
                 .product(name: "Operation", package: "operation"),
                 .target(name: "Census"),
                 .target(name: "Census API"),

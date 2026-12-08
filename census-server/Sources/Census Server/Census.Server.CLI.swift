@@ -15,6 +15,7 @@ extension Census.Server {
         case tally(Tally)
         case record(Record)
         case post(Post)
+        case place(Place)
 
         public static var configuration: Command::Command.Configuration {
             .init(
@@ -81,6 +82,12 @@ extension Census.Server {
                         map: Self.post
                     )
                     Command::Command.Subcommand.Case(
+                        "place",
+                        help: .init(abstract: "List where every repository of the owners a control organization names is held."),
+                        initial: { .init() },
+                        map: Self.place
+                    )
+                    Command::Command.Subcommand.Case(
                         "tally",
                         help: .init(abstract: "Print how many rows each table holds."),
                         initial: { .init() },
@@ -131,6 +138,10 @@ extension Census.Server {
             case .post(var command):
                 try await command.run()
                 self = .post(command)
+
+            case .place(var command):
+                try await command.run()
+                self = .place(command)
             }
         }
     }

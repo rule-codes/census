@@ -2,6 +2,7 @@
     public import Census
     import Census_API
     import Census_Inventory
+    import GitHub
     public import JSON
     public import MCP
     import Operation
@@ -42,7 +43,8 @@
                     one repository in the last 14 days, with its reason, tests and test seconds; census_days its \
                     daily summaries over 90 days. census_catalogue is the fleet's libraries, the lowest layer first, each \
                     with its layer, its products, what it takes and what takes it; census_package is one of them; \
-                    census_status is what the latest checks found, kind by kind.
+                    census_status is what the latest checks found, kind by kind. census_placement is where each \
+                    public repository is held: its owner, whether it is archived and the class its metadata states.
                     """,
                 tools: tools(pages)
             )
@@ -227,7 +229,28 @@
                     guard let repository = Self.text(arguments["repository"]) else { throw .unreadable("repository is needed") }
                     return .days(.init(repository: .init(repository), kind: try Self.word(arguments, "kind", as: Census.Check.Kind.self)))
                 },
-            ].map { $0(pages) }
+            ].map { $0(pages) } + [placement(pages)]
+        }
+
+        /// The tool that answers where each repository is held, as `pages` shows it: a server mounts it over the pages
+        /// it answers its callers with, so that one who may see every repository is answered every repository.
+        public static func placement(_ pages: Census.Pages) -> MCP.Server.Tool {
+            let tool = Self.tool(
+                "census_placement",
+                "Where each repository is held, by owner and then by name: its owner, whether it is public, whether it is archived, and the class its .github/metadata.yaml states (null for most).",
+                [
+                    ("owner", .object([("type", "string"), ("description", "One organization or account, such as rule-codes; every owner when not given.")])),
+                    ("repository", .object([("type", "string"), ("description", "owner/name of one repository; every repository when not given.")])),
+                ]
+            ) { arguments throws(Refusal) in
+                .placement(
+                    .init(
+                        owner: Self.text(arguments["owner"]).map { GitHub.Owner.Login($0) },
+                        repository: Self.text(arguments["repository"]).map { Census.Repository.ID($0) }
+                    )
+                )
+            }
+            return tool(pages)
         }
     }
 
@@ -277,7 +300,8 @@
                     JSON(
                         try await pages.worklist(run: application.input.run, repository: repository),
                         checks: try await pages.checks(repository: repository, kind: nil, state: nil),
-                        lint: try await pages.lint(repository: repository, tool: nil)
+                        lint: try await pages.lint(repository: repository, tool: nil),
+                        placement: try await Census.Pages.placed(repository, in: pages)
                     )
                 } else {
                     JSON(try await pages.worklist(run: application.input.run, repository: nil))
@@ -337,6 +361,9 @@
 
             case .days(let application):
                 JSON(days: try await pages.days(repository: application.input.repository, kind: application.input.kind))
+
+            case .placement(let application):
+                JSON(placement: try await pages.placement(owner: application.input.owner, repository: application.input.repository))
             }
         }
 

@@ -1,5 +1,6 @@
 #if IETF_RFC_9110
     public import Census
+    public import GitHub
     public import IETF_RFC_9110
     public import Tagged
 
@@ -12,7 +13,8 @@
         /// counts, `/repositories/rules` the lint counts by rule, `/repositories/sweeps` the sweeps,
         /// `/repositories/harness` the latest results of the harness, `/repositories/counts` the allocation counts,
         /// `/repositories/ready` whether each repository is ready for its tag, and `/repositories/results` and
-        /// `/repositories/days` the results and days of one repository. `?run=<number>` asks an earlier run, and
+        /// `/repositories/days` the results and days of one repository, and `/repositories/placement` where each repository is
+        /// held, with `?owner=<login>` those of one owner. `?run=<number>` asks an earlier run, and
         /// `?rule=<rule>` on the findings one rule, spelled with hyphens (`layer-direction`). The checks take
         /// `?repository=<owner>/<name>`, `?kind=<kind>` and `?state=<state>`, and the lint counts `?repository=` and
         /// `?tool=<tool>`; the rules also `?rule=<rule>`; the sweeps `?kind=` and `?sweep=<number>`; the harness
@@ -150,6 +152,10 @@
             case 1 where segments[0] == "ready":
                 self.init(call: .ready(.init(repository: query["repository"].map { Census.Repository.ID($0) })), form: form)
 
+            case 1 where segments[0] == "placement":
+                let owner = query["owner"].flatMap { $0.isEmpty ? nil : GitHub.Owner.Login($0) }
+                self.init(call: .placement(.init(owner: owner, repository: nil)), form: form)
+
             case 1 where segments[0] == "traits":
                 guard let repository = query["repository"], !repository.isEmpty else { return nil }
                 self.init(call: .traits(.init(run: run, repository: Census.Repository.ID(repository))), form: form)
@@ -235,6 +241,15 @@
     }
 
     extension Census.Pages {
+        /// Where `pages` say `repository` is held; none when it is not placed, or is not shown.
+        public static func placed(_ repository: Census.Repository.ID, in pages: Census.Pages) async throws(Census.Absence) -> Census.Placement? {
+            do throws(Census.Absence) {
+                return try await pages.placement(owner: nil, repository: repository).first
+            } catch .notFound {
+                return nil
+            }
+        }
+
         /// A rule as an address spells it: its name with hyphens for spaces.
         public static func slug(_ rule: Census.Rule) -> Swift.String {
             Swift.String(rule.rawValue.map { $0 == " " ? "-" : $0 })
@@ -305,6 +320,11 @@
             var parameters = ["repository=\(repository.underlying)"]
             if let run { parameters.append("run=\(run.underlying)") }
             return root + "/traits" + (form == .json ? ".json" : "") + "?" + parameters.joined(separator: "&")
+        }
+
+        /// The address of where each repository of `owner`, or of every owner, is held.
+        public static func address(placement owner: GitHub.Owner.Login?, form: Form = .page) -> Swift.String {
+            root + "/placement" + (form == .json ? ".json" : "") + (owner.map { "?owner=\(Asked.encoded($0.underlying))" } ?? "")
         }
 
         /// The address of the allocation counts of `repository`, or of every repository.

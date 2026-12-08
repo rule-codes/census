@@ -1,8 +1,9 @@
+public import GitHub
 public import Interface
 
 extension Census {
     /// What a client may ask of the census: the work list, the findings, the runs, the latest checks and lint
-    /// counts of the sweeps, the lint by rule, the sweeps themselves, the latest results of the harness, the allocation counts, whether each repository is ready for its tag, the trait sets of a repository's manifests, and each repository's results and days. Each
+    /// counts of the sweeps, the lint by rule, the sweeps themselves, the latest results of the harness, the allocation counts, whether each repository is ready for its tag, the trait sets of a repository's manifests, each repository's results and days, and where each repository is held. Each
     /// question is a public reading page, served as a page, as its JSON copy and as an MCP tool, all from this one
     /// declaration.
     @Interface(inputConformances: ["Swift.Equatable", "Swift.Sendable"])
@@ -65,6 +66,10 @@ extension Census {
             func entry(repository: Census.Repository.ID) async throws(Census.Absence) -> Census.Catalogue.Entry
             /// How the catalogue's libraries stand at their latest checks, platform by platform.
             func status() async throws(Census.Absence) -> Census.Status
+            /// Where each repository is held, by owner and then by name: its owner, whether it is public, whether it is
+            /// archived and the class it states; of every owner or of `owner`, of every repository or of `repository`.
+            /// A repository that is not placed, or is not shown to the one who asks, is not found.
+            func placement(owner: GitHub.Owner.Login?, repository: Census.Repository.ID?) async throws(Census.Absence) -> [Census.Placement]
         }
     }
 }

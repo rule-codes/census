@@ -3,6 +3,7 @@
     public import Census
     import Census_Rules
     import Census_Store
+    public import GitHub
     public import ISO_9075_Call_Level_Interface
     public import Tagged
 
@@ -14,9 +15,15 @@
         /// held, or is hidden, is not found; a repository with no check or count has none.
         ///
         /// The sweeps are answered with the size of the database in bytes, as `measuring` gives it; none without it.
+        ///
+        /// Where a repository is held is answered for the repositories whose visibility `showing` names, and for no
+        /// hidden one: public ones alone unless the caller, which knows who asks, names more. A repository not shown is
+        /// not found, as one that is not placed. A repository placed and shown that no run holds has a work list with
+        /// nothing in it.
         public init<Database: ISO.`9075`.Database>(
             _ database: Database,
             hiding hidden: Swift.Set<Census.Repository.ID>,
+            showing visibilities: Swift.Set<GitHub.Repository.Visibility> = [.public],
             measuring size: (@Sendable () async -> Cardinal?)? = nil
         ) {
             let catalogues = Kept<Census.Catalogue>()
@@ -32,7 +39,8 @@
                     // WHY: signals are of the latest sweeps, so a work list of an earlier run has none.
                     let signals = input.run == nil ? try await Self.signals(on: database, of: input.repository, hiding: hidden) : []
                     if let repository = input.repository, shown.isEmpty, signals.isEmpty,
-                        try await !Self.holds(repository, on: database, in: input.run)
+                        try await !Self.holds(repository, on: database, in: input.run),
+                        try await Self.placements(on: database, owner: nil, repository: repository, hiding: hidden, showing: visibilities).isEmpty
                     {
                         throw .notFound
                     }
@@ -193,12 +201,40 @@
                         if let latest { await works.keep(work, of: latest) }
                     }
                     return Census.Status(packages: Cardinal(Swift.UInt(catalogue.entries.count)), checks: checks, work: work)
+                },
+                placement: { input throws(Census.Absence) in
+                    let placed = try await Self.placements(
+                        on: database,
+                        owner: input.owner,
+                        repository: input.repository,
+                        hiding: hidden,
+                        showing: visibilities
+                    )
+                    if input.repository != nil, placed.isEmpty { throw .notFound }
+                    return placed
                 }
             )
         }
     }
 
     extension Census.Pages {
+        /// The placements held, of every owner or of `owner`, of every repository or of `repository`, whose visibility
+        /// `shown` names and that `hidden` does not name.
+        static func placements<Database: ISO.`9075`.Database>(
+            on database: Database,
+            owner: GitHub.Owner.Login?,
+            repository: Census.Repository.ID?,
+            hiding hidden: Swift.Set<Census.Repository.ID>,
+            showing shown: Swift.Set<GitHub.Repository.Visibility>
+        ) async throws(Census.Absence) -> [Census.Placement] {
+            do throws(ISO.`9075`.Error) {
+                return try await Census.Store(database).placements(owner: owner, repository: repository)
+                    .filter { shown.contains($0.visibility) && !hides(hidden, Census.Repository.ID($0.repository.description)) }
+            } catch {
+                throw .unreadable
+            }
+        }
+
         /// Whether `hidden` names `repository`, compared as GitHub compares names.
         static func hides(_ hidden: Swift.Set<Census.Repository.ID>, _ repository: Census.Repository.ID) -> Swift.Bool {
             hidden.contains { $0.underlying.lowercased() == repository.underlying.lowercased() }
