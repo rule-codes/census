@@ -13,8 +13,6 @@
             case roster(Swift.String)
             /// These repositories could not be brought to their remote's head, each with why.
             case unfetched([Swift.String])
-            /// A metadata file does not say what is asked of it, with why.
-            case metadata(Swift.String)
         }
     }
 
@@ -26,7 +24,6 @@
             case .unversioned(let path): "\(path) is a package in no repository"
             case .roster(let name): "\(name) is no owner/name"
             case .unfetched(let reasons): "could not fetch: " + reasons.joined(separator: "; ")
-            case .metadata(let reason): reason
             }
         }
     }

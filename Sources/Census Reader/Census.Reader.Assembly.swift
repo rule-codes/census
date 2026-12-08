@@ -13,7 +13,7 @@
         /// resolved across them.
         struct Assembly {
             var root: Swift.String
-            /// The repositories, in the order of their paths, each with what its metadata states and no other fact yet.
+            /// The repositories, in the order of their paths, each with no fact yet.
             var revisions: [Census.Revision.Facts]
             var manifests: [Manifest]
             var sources: [Sources]
@@ -35,7 +35,6 @@
             summary.files = files.count
             summary.failures = failures.count
 
-            summary.unread = revisions.count { $0.metadata.unread != nil }
             var facts = revisions
             var repositories: [Swift.String: Swift.Int] = [:]
             for (offset, revision) in revisions.enumerated() { repositories[revision.revision.repository.id.underlying] = offset }

@@ -169,9 +169,14 @@
             self = .object(fields)
         }
 
-        /// Where repositories are held: `{"placement": [...]}`, by owner and then by name.
+        /// census's inventory: `{"owners": [...], "placement": [...]}`, the owners of the repositories it holds and each
+        /// repository, by owner and then by name.
         public init(placement: [Census.Placement]) {
-            self = .object([("placement", .array(placement.map(JSON.init)))])
+            var owners: [Swift.String] = []
+            for placement in placement where !owners.contains(placement.repository.owner.underlying.lowercased()) {
+                owners.append(placement.repository.owner.underlying.lowercased())
+            }
+            self = .object([("owners", .array(owners.map(JSON.string))), ("placement", .array(placement.map(JSON.init)))])
         }
     }
 
@@ -214,27 +219,36 @@
             self.init(fields)
         }
 
-        /// Where a repository is held: `repository` as `owner/name`, `owner`, `visibility` (public, private or
-        /// internal), whether it is `archived`, its `class`, null when it states none, and its `depth` in the latest run,
-        /// left out when it has none.
+        /// A repository of census's inventory: `repository` as `owner/name`, `owner`, `visibility` (public, private or
+        /// internal), whether it is `archived`, its `class`, null when none is stated; what else is stated of it, each
+        /// left out when nothing is: `readme` (its README's family), `platforms` (a list), `embedded-target`,
+        /// `upstream`, `matches` and `ci`; and its `depth` in the latest run, left out when it has none.
         public init(_ placement: Census.Placement) {
+            let statement = placement.statement
             var fields: [(Swift.String, Census.Inventory.Field)] = [
                 ("repository", .text(placement.repository.description)),
                 ("owner", .text(placement.repository.owner.underlying)),
                 ("visibility", .init(word: placement.visibility)),
                 ("archived", .flag(placement.archived)),
-                ("class", placement.class.map { .init(word: $0) } ?? .absent),
+                ("class", statement.class.map { .init(word: $0) } ?? .absent),
             ]
+            if let readme = statement.readme { fields.append(("readme", .text(readme))) }
+            if !statement.platforms.isEmpty { fields.append(("platforms", .list(statement.platforms))) }
+            if let target = statement.embeddedTarget { fields.append(("embedded-target", .text(target))) }
+            if let upstream = statement.upstream { fields.append(("upstream", .text(upstream))) }
+            if let matches = statement.matches { fields.append(("matches", .text(matches))) }
+            if let ci = statement.ci { fields.append(("ci", .text(ci))) }
             if let depth = placement.depth { fields.append(("depth", .number(depth))) }
             self.init(fields)
         }
 
-        /// A listing as a document: the `owners` it lists in full, `at` in seconds since the Unix epoch, and its
-        /// `placements`, each as a page's row.
+        /// A listing as a document: the `owners` it lists, `at` in seconds since the Unix epoch, whether it is
+        /// `complete`, and its `placements`, each as a page's row.
         public init(_ listing: Census.Placement.Listing) {
             self = .object([
                 ("owners", .array(listing.owners.map { .string($0.underlying) })),
                 ("at", .number(Int(clamping: listing.at.seconds))),
+                ("complete", .bool(listing.complete)),
                 ("placements", .array(listing.placements.map(JSON.init))),
             ])
         }

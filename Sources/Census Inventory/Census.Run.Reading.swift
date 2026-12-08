@@ -11,8 +11,8 @@
     extension Census.Run.Reading {
         /// The run an inventory's tables describe: each repository at its head, with the facts of its packages. A package
         /// row must name a repository of the run, and every other row a package of the run. Text becomes a list or a path
-        /// here, once: a flat row holds a path dotted and a list joined. A repository's `class` is the class its own
-        /// metadata states.
+        /// here, once: a flat row holds a path dotted and a list joined. A repository's class is not the document's: the
+        /// store gives it the class census's inventory holds.
         public init(_ tables: Census.Inventory.Tables, name: Swift.String, at: Time.Instant) throws(Census.Inventory.Error) {
             var revisions: [Census.Revision.Facts] = []
             var repositories: [Swift.String: Int] = [:]
@@ -32,7 +32,6 @@
                             commit: try row.commit("head"),
                             dirty: try row.bool("dirty")
                         ),
-                        metadata: try Self.metadata(of: row),
                         description: description.isEmpty ? nil : description
                     )
                 )
@@ -289,20 +288,6 @@
             if path == name { return .init([name]) }
             guard path.hasSuffix("." + name) else { throw .column(row.table, row: row.index, "name") }
             return .init(Census.Declaration.Path(dotted: path.dropLast(name.count + 1)).components + [name])
-        }
-
-        /// What a `repositories` row says its revision's metadata states. An empty column states nothing; a word that is
-        /// no class is refused.
-        static func metadata(of row: Census.Inventory.Row) throws(Census.Inventory.Error) -> Census.Revision.Metadata {
-            let (name, unread) = (try row.string("class"), try row.string("metadata_unread"))
-            var metadata = Census.Revision.Metadata(unread: unread.isEmpty ? nil : unread)
-            if !name.isEmpty {
-                guard let stated = Census.Repository.Class(rawValue: name) else {
-                    throw .column(row.table, row: row.index, "class")
-                }
-                metadata.class = stated
-            }
-            return metadata
         }
 
         /// The kind a `products` row states: a library with how it is linked, or an executable or a plugin with nothing

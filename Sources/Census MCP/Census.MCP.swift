@@ -2,7 +2,7 @@
     public import Census
     import Census_API
     import Census_Inventory
-    import GitHub
+    public import GitHub
     public import JSON
     public import MCP
     import Operation
@@ -43,8 +43,9 @@
                     one repository in the last 14 days, with its reason, tests and test seconds; census_days its \
                     daily summaries over 90 days. census_catalogue is the fleet's libraries, by class, each with its \
                     class, its depth, its products, what it takes and what takes it; census_package is one of them; \
-                    census_status is what the latest checks found, kind by kind. census_placement is where each \
-                    public repository is held: its owner, whether it is archived, the class its metadata states and its depth.
+                    census_status is what the latest checks found, kind by kind. census_placement is census's \
+                    inventory of each public repository: where it is held, its class, the family of its README, its \
+                    platforms, Embedded target, a fork's upstream and the version it matches, how its CI runs, and its depth.
                     """,
                 tools: tools(pages)
             )
@@ -241,7 +242,7 @@
         public static func placement(_ pages: Census.Pages) -> MCP.Server.Tool {
             let tool = Self.tool(
                 "census_placement",
-                "Where each repository is held, by owner and then by name: its owner, whether it is public, whether it is archived, the class its .github/metadata.yaml states (null for most), and its depth in the latest run when it is a library the run places.",
+                "census's inventory of each repository, by owner and then by name, the one place a repository's data is kept: its owner, whether it is public, whether it is archived, its class (null when none is stated), and, where stated, its README's family (readme), platforms, embedded-target, a fork's upstream and the version it matches, and how its CI runs (ci); and its depth in the latest run when it is a library the run places.",
                 [
                     ("owner", .object([("type", "string"), ("description", "One organization or account, such as rule-codes; every owner when not given.")])),
                     ("repository", .object([("type", "string"), ("description", "owner/name of one repository; every repository when not given.")])),
@@ -255,6 +256,77 @@
                 )
             }
             return tool(pages)
+        }
+    }
+
+    extension Census.MCP {
+        /// What a write of census's inventory does: states each statement of its repository, adding a repository held
+        /// nowhere yet where the placements say, and answers how many it stated, or which repositories it holds
+        /// nowhere; nil when the database could not be written.
+        public typealias Stating = @Sendable (
+            _ statements: [(GitHub.Repository.Slug, Census.Repository.Statement)],
+            _ placing: [Census.Placement]
+        ) async -> Swift.Result<Swift.Int, Census.Repository.Statement.Refusal>?
+
+        /// The tool that writes census's inventory with `state`: a server mounts it only for those who may write it.
+        /// Each repository's statement takes the place of what was stated of it, whole.
+        public static func state(_ state: @escaping Stating) -> MCP.Server.Tool {
+            let word: JSON = .object([("type", "string")])
+            let row: JSON = .object([
+                ("type", "object"),
+                ("required", .array(["repository"])),
+                (
+                    "properties",
+                    .object([
+                        ("repository", .object([("type", "string"), ("description", "owner/name, such as rule-codes/buffer.")])),
+                        ("class", .object([("type", "string"), ("enum", .array(Census.Repository.Class.allCases.map { .string($0.description) }))])),
+                        ("readme", .object([("type", "string"), ("description", "The README's family, a letter such as E.")])),
+                        ("platforms", .object([("type", "array"), ("items", word), ("description", "Such as apple, linux, windows, embedded; none is every platform.")])),
+                        ("embedded-target", .object([("type", "string"), ("description", "The target the Embedded sweep builds.")])),
+                        ("upstream", .object([("type", "string"), ("description", "A fork's upstream, as its URL.")])),
+                        ("matches", .object([("type", "string"), ("description", "The upstream version a fork matches.")])),
+                        ("ci", .object([("type", "string"), ("description", "per-issue for reproducers its own workflow runs one by one.")])),
+                        ("visibility", .object([("type", "string"), ("enum", .array(["public", "private", "internal"])), ("description", "Where it is held, for a repository the inventory does not hold yet.")])),
+                        ("archived", .object([("type", "boolean"), ("description", "Whether it is archived, for a repository the inventory does not hold yet.")])),
+                    ])
+                ),
+            ])
+            return MCP.Server.Tool(
+                name: "census_state",
+                description: "States what census's inventory holds of repositories: each one's class, README family, platforms, Embedded target, a fork's upstream and the version it matches, and how its CI runs, in the place of what was stated of it. A repository the inventory does not hold yet needs its visibility and whether it is archived.",
+                input: .object([
+                    ("type", "object"),
+                    ("required", .array(["repositories"])),
+                    ("properties", .object([("repositories", .object([("type", "array"), ("items", row)]))])),
+                ]),
+                environment: .modified,
+                call: { arguments in
+                    var statements: [(GitHub.Repository.Slug, Census.Repository.Statement)] = []
+                    var placing: [Census.Placement] = []
+                    for (index, row) in (arguments["repositories"].array ?? []).enumerated() {
+                        guard let repository = GitHub.Repository.Slug(Swift.String(row["repository"])) else {
+                            return failure("repository \(index) is no owner/name")
+                        }
+                        do throws(Census.Inventory.Error) {
+                            statements.append((repository, try Census.Repository.Statement(row, of: repository)))
+                        } catch {
+                            return failure("\(error)")
+                        }
+                        if let visibility = GitHub.Repository.Visibility(rawValue: Swift.String(row["visibility"])) {
+                            placing.append(.init(repository: repository, visibility: visibility, archived: Bool(row["archived"]) ?? false))
+                        }
+                    }
+                    guard !statements.isEmpty else { return failure("repositories names none") }
+                    switch await state(statements, placing) {
+                    case .success(let count)?:
+                        return LinuxFoundation.ModelContextProtocol.Tool.Call.Result(value: .object([("stated", .number(count))]), layout: .pretty)
+                    case .failure(let refusal)?:
+                        return failure("\(refusal)")
+                    case nil:
+                        return failure("census's inventory could not be written just now; try again")
+                    }
+                }
+            )
         }
     }
 

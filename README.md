@@ -123,23 +123,24 @@ opens.
 
 ## Placement
 
-Which organization or account holds each repository, whether it is public or archived, and its class are census's
-placement. `census place` lists every repository of the owners that the control organization's `.github` repository
-names in its `.github/metadata.yaml`:
+census's inventory, the table `placements`, is the one place a repository's data is kept: which organization or
+account holds it, whether it is public or archived, and what is stated of it (`Census.Repository.Statement`): its
+class, the family of its README, the platforms it builds for, its Embedded target, a fork's upstream and the version
+it matches, and how its CI runs. No repository holds a file that states these.
 
-    places:
-      organizations: [rule-codes, …]
-      accounts: [coenttb]
+`census place` lists where every repository of some owners is held: those `--owners` names, else those the inventory
+holds, as `--inventory` (rule.codes' public placement) serves them. It asks GitHub's GraphQL API for each repository's
+visibility and whether it is archived; it clones and reads no repository, and states nothing of any. An account's
+private repositories are listed only for the account signed in; `--public` lists the public ones alone. It stores the
+listing in the database, or with `--out` writes it to a file for `census post --kind placement`, which sends it to
+`<census>/placement`. A listing keeps what the inventory states of a repository, but where its row states something;
+only a complete listing (not `--public`) removes a repository of its owners that it does not list, and one it lists
+under another of its owners keeps what was stated of it (`Census.Store.place(_:)`). What is stated of a repository is
+written by `Census.Store.state(_:placing:at:)`, which a server mounts as the tool `census_state`
+(`Census.MCP.state(_:)`) for those who may write it.
 
-It asks GitHub's GraphQL API for each repository's visibility, whether it is archived, and the text of its own
-`.github/metadata.yaml`, whose `class:` it reads; it clones and reads no repository, so a private repository gives
-its placement and nothing of its code. An account's private repositories are listed only for the account signed in.
-`census place` stores the listing in the database, or with `--out` writes it to a file for
-`census post --kind placement`, which sends it to `<census>/placement`. A listing replaces everything held of the
-owners it names (`Census.Store.place(_:)`, the table `placements`).
-
-    census place --control rule-codes                          # into CENSUS_DATABASE
-    census place --control rule-codes --out placement.json     # then: census post --kind placement placement.json
+    census place --out placement.json                          # then: census post --kind placement placement.json
+    census place --public --owners rule-codes --out placement.json
 
 `Census.Pages(_:hiding:showing:)` answers the placement of the visibilities it is told to show, public alone unless
 the composition names more: `/repositories/placement` (`?owner=<login>`), its JSON copy `{"placement": [...]}`, the
@@ -194,13 +195,13 @@ of at most 100 runs. A command on the Mac keeps every run.
 - **Only what a rule reads is stored.** A reading holds every fact of its sources, and the JSON tables keep them
   whole; the store keeps what the rules ask of. A rule that needs a fact the store does not keep comes with a
   migration that adds it and a bump of the reader version, so the next run reads every repository again.
-- **A repository states its class in metadata.** A class is the `class:` key of the repository's own
-  `.github/metadata.yaml`: a library is an `atom`, a `standard`, a `composition`, `extensions` or `pre-institute` (on
-  its way to rule.codes); every other repository is `control`, `fork`, `product`, `instance`, `host`, `house`, `film`,
-  `statute`, `statute-composition` or `none`. It is a fact of the revision that holds the file. Any other key, the
-  retired `layer:` included, is another reader's.
-- **The rules judge libraries.** A repository of a library class is judged. A repository of any other class, one
-  that states no class, and one whose metadata could not be read, is stored and not judged, and a dependency on it is
+- **A repository's class is the inventory's.** A library is an `atom`, a `standard`, a `composition`, `extensions` or
+  `pre-institute` (on its way to rule.codes); every other repository is `control`, `fork`, `product`, `instance`,
+  `host`, `house`, `film`, `statute`, `statute-composition` or `none`. A stored revision takes the class the inventory
+  states of its repository when it is stored, and again whenever the inventory changes, so an earlier run is asked
+  with today's class. The reader reads no class.
+- **The rules judge libraries.** A repository of a library class is judged. A repository of any other class, and one
+  the inventory states no class of, is stored and not judged, and a dependency on it is
   no finding (but for `private dependency`, which asks the placement).
 - **A package's depth is derived per run, never stored.** It is 0 when the package takes no library of the run, and
   otherwise one more than the deepest library it takes, over every edge, gated or not. Packages on a cycle share one
@@ -209,8 +210,6 @@ of at most 100 runs. A command on the Mac keeps every run.
   package of a repository, nested or not. Every other rule asks root packages alone.
 - **A test fixture is never judged.** A package under a directory named `Tests` in its repository is stored, and no
   rule asks it.
-- **Metadata that cannot be read is said, not guessed.** A file rule.codes' YAML package refuses, and a word that is
-  no class, leave the revision's metadata `unread`, with why.
 - **One model.** The core's values are the only statement of a fact. The reader produces them, the store's records and
   the JSON tables are written from them, and text is made of them only there, once at each edge.
 - **The tables are read strictly.** A row that lacks a column, holds another kind of value there, or names a package or
@@ -314,7 +313,7 @@ them, and they are never pruned. Version 2: `repositoryRevisions`, `runs`, `runM
 public ones alone), `failures`. A target holds how many public members it declares (its column `members`),
 which the glue rule asks; the members themselves, member uses, extensions and written references are not stored
 (version 1 stored them, and no rule, page or command read them). A
-revision's row holds what its metadata states (`class`, `unread`) and the `reader` version that read it. Where a checkout was hosted, its
+revision's row holds the class the inventory states of its repository (`class`) and the `reader` version that read it. Where a checkout was hosted, its
 `origin` and `organization`, is no fact of its commit: a run's member row holds it, lowercased as GitHub compares
 names, and the rules place a library through it. A list (parameters, defaults, generics, traits and the like) is the
 text of a JSON array. A declaration holds the `requirements` of the extension that declares it.
@@ -343,7 +342,7 @@ a debug build stored the run in a new SQLite file in 13 minutes and answered `ce
 was not stored in PostgreSQL.
 
 `Census.Inventory.Tables(directory:)` reads a run written by `Census.Reader.run`. A run written by
-census before these columns lacks `class` and `metadata_unread` on repositories, `where_clause` on types,
+census before these columns lacks `where_clause` on types,
 `parameter_names` and `parameter_defaults` on members and `member` on references: add them.
 A dotted path is split at every dot but a type's last name; a member whose types do not count to its `parameters` is
 refused.

@@ -10,7 +10,7 @@
     import SQL_Macros
     public import SQL_Migrations
     public import Tagged
-    import Time
+    public import Time
 
     extension Census {
         /// The census over any ISO 9075 database: it installs the schema, ingests what a run read, and reads runs back.
@@ -153,6 +153,7 @@
                 try leave(run.id, repositories: reading.revisions.map { $0.revision.repository.id.underlying }, on: connection)
             }
             try insert(revisions, on: connection)
+            if let first = revisions.first?.id { try stamp(from: first, on: connection) }
             try insert(joined, on: connection)
             try insert(packages, on: connection)
             try insert(dependencies, on: connection)
@@ -164,6 +165,31 @@
             try insert(imports, on: connection)
             try insert(failures, on: connection)
             return .init(run: run.id, stored: Cardinal(UInt(revisions.count)), known: Cardinal(UInt(joined.count - revisions.count)))
+        }
+
+        /// Gives each revision from the id `first` on the class census's inventory holds for its repository, where it
+        /// holds one. A revision of a repository the inventory states no class of keeps the class it was given: none,
+        /// for one read from a checkout.
+        static func stamp(
+            from first: Int,
+            on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
+        ) throws(ISO.`9075`.Error) {
+            try proceed()
+            try #sql(
+                """
+                UPDATE \(Census.Revision.Record.self) SET "class" = (
+                    SELECT p."class" FROM \(Census.Placement.Record.self) p
+                    WHERE p."owner" || '/' || LOWER(p."name") = LOWER(\(Census.Revision.Record.self)."repository")
+                )
+                WHERE "id" >= \(bind: first) AND EXISTS (
+                    SELECT 1 FROM \(Census.Placement.Record.self) p
+                    WHERE p."owner" || '/' || LOWER(p."name") = LOWER(\(Census.Revision.Record.self)."repository")
+                        AND p."class" IS NOT NULL
+                )
+                """,
+                as: Void.self
+            )
+            .execute(connection)
         }
 
         /// Inserts `rows` in batches, a statement each.
@@ -1028,9 +1054,11 @@
     }
 
     extension Census.Store {
-        /// Puts `listing` in the place of every placement held of the owners it names, in one write, and answers how
-        /// many rows it wrote. An owner it names with no repository keeps none; an owner it does not name keeps its
-        /// rows. Of two placements of one repository the last is kept.
+        /// Stores `listing` in census's inventory, in one write, and answers how many rows it wrote. Each repository it
+        /// lists is held where it says; what the inventory states of it changes only where the row states something.
+        /// A complete listing removes the repositories of the owners it names that it does not list; a repository it
+        /// lists under another owner than the one held, and that states nothing, keeps what was stated of it. An owner
+        /// it does not name keeps its rows. Of two placements of one repository the last is kept.
         public func place(_ listing: Census.Placement.Listing) async throws(ISO.`9075`.Error) -> Cardinal {
             try await database.write { connection throws(ISO.`9075`.Error) in try Self.place(listing, on: connection) }
         }
@@ -1039,25 +1067,116 @@
             _ listing: Census.Placement.Listing,
             on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
         ) throws(ISO.`9075`.Error) -> Cardinal {
-            for owner in Swift.Set(listing.owners.map { $0.underlying.lowercased() }).sorted() {
+            try proceed()
+            var held = Inventory(try Census.Placement.Record.fetch.all(connection))
+            let named = Swift.Set(listing.owners.map { $0.underlying.lowercased() })
+            var listed: [Swift.String: Census.Placement.Record] = [:]
+            for placement in listing.placements {
+                let row = Census.Placement.Record(placement, at: listing.at)
+                listed[Inventory.key(row)] = placement.statement == .init() ? held.rows[Inventory.key(row)].map { row.stating($0) } ?? row : row
+            }
+            var moved: [Swift.String: Census.Placement.Record] = [:]
+            if listing.complete {
+                for (key, row) in held.rows where named.contains(row.owner) && listed[key] == nil {
+                    moved[row.name.lowercased()] = moved[row.name.lowercased()] == nil ? row : nil
+                    held.rows[key] = nil
+                }
+            }
+            for (key, row) in listed {
+                if held.rows[key] == nil, let from = moved[row.name.lowercased()], row.class == nil, row.readme == nil {
+                    held.rows[key] = row.stating(from)
+                } else {
+                    held.rows[key] = row
+                }
+            }
+            try held.write(on: connection)
+            return Cardinal(Swift.UInt(listed.count))
+        }
+
+        /// States `statements` in census's inventory, in one write, each in the place of what was stated of its
+        /// repository, and answers how many it stated. A repository the inventory does not hold is added where
+        /// `placing` says it is held; when one is held nowhere the answer names it, and nothing is written.
+        public func state(
+            _ statements: [(GitHub.Repository.Slug, Census.Repository.Statement)],
+            placing placements: [Census.Placement] = [],
+            at: Time.Instant
+        ) async throws(ISO.`9075`.Error) -> Swift.Result<Cardinal, Census.Repository.Statement.Refusal> {
+            try await database.write { connection throws(ISO.`9075`.Error) in
+                try Self.state(statements, placing: placements, at: at, on: connection)
+            }
+        }
+
+        public static func state(
+            _ statements: [(GitHub.Repository.Slug, Census.Repository.Statement)],
+            placing placements: [Census.Placement] = [],
+            at: Time.Instant,
+            on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
+        ) throws(ISO.`9075`.Error) -> Swift.Result<Cardinal, Census.Repository.Statement.Refusal> {
+            try proceed()
+            var held = Inventory(try Census.Placement.Record.fetch.all(connection))
+            let placing = Swift.Dictionary(
+                placements.map { (Inventory.key(Census.Placement.Record($0, at: at)), $0) },
+                uniquingKeysWith: { _, last in last }
+            )
+            var unplaced: [Swift.String] = []
+            for (repository, statement) in statements {
+                let key = "\(repository.owner.underlying.lowercased())/\(repository.name.underlying.lowercased())"
+                let base: Census.Placement
+                if let row = held.rows[key], let placement = Census.Placement(row) {
+                    base = placing[key] ?? placement
+                } else if let placement = placing[key] {
+                    base = placement
+                } else {
+                    unplaced.append(repository.description)
+                    continue
+                }
+                held.rows[key] = Census.Placement.Record(
+                    Census.Placement(repository: base.repository, visibility: base.visibility, archived: base.archived, statement: statement),
+                    at: held.rows[key]?.at ?? at
+                )
+            }
+            guard unplaced.isEmpty else { return .failure(.init(unplaced: unplaced)) }
+            try held.write(on: connection)
+            try clear(statements.filter { $0.1.class == nil }.map(\.0), on: connection)
+            return .success(Cardinal(Swift.UInt(statements.count)))
+        }
+
+        /// Takes the class from each revision of `repositories`: the inventory states none of them.
+        static func clear(
+            _ repositories: [GitHub.Repository.Slug],
+            on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
+        ) throws(ISO.`9075`.Error) {
+            for repository in repositories {
                 try proceed()
                 try #sql(
                     """
-                    DELETE FROM \(Census.Placement.Record.self) WHERE "owner" = \(bind: owner)
+                    UPDATE \(Census.Revision.Record.self) SET "class" = NULL
+                    WHERE LOWER("repository") = \(bind: repository.description.lowercased())
                     """,
                     as: Void.self
                 )
                 .execute(connection)
             }
-            var rows: [Swift.String: Census.Placement.Record] = [:]
-            var order: [Swift.String] = []
-            for row in listing.placements.map({ Census.Placement.Record($0, at: listing.at) }) {
-                let key = "\(row.owner)/\(row.name.lowercased())"
-                if rows.updateValue(row, forKey: key) == nil { order.append(key) }
+        }
+
+        /// The rows of census's inventory, by owner and name lowercased, written back whole.
+        struct Inventory {
+            var rows: [Swift.String: Census.Placement.Record]
+
+            init(_ rows: [Census.Placement.Record]) {
+                self.rows = Swift.Dictionary(rows.map { (Self.key($0), $0) }, uniquingKeysWith: { _, last in last })
             }
-            let kept = order.compactMap { rows[$0] }
-            try insert(kept, on: connection)
-            return Cardinal(Swift.UInt(kept.count))
+
+            static func key(_ row: Census.Placement.Record) -> Swift.String { "\(row.owner)/\(row.name.lowercased())" }
+
+            /// Puts the rows in the place of every row held, and gives every revision the class its repository's row
+            /// states, where one states one.
+            func write(on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable) throws(ISO.`9075`.Error) {
+                try proceed()
+                try #sql("DELETE FROM \(Census.Placement.Record.self)", as: Void.self).execute(connection)
+                try insert(rows.keys.sorted().compactMap { rows[$0] }, on: connection)
+                try stamp(from: 0, on: connection)
+            }
         }
 
         /// Every placement held, of every owner or of `owner`, of every repository or of `repository`, each compared

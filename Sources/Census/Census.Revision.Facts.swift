@@ -6,8 +6,9 @@ extension Census.Revision {
     /// Everything read from one revision: its packages and what they declare.
     public struct Facts: Hashable, Sendable {
         public let revision: Census.Revision
-        /// What the revision's metadata states of its repository.
-        public var metadata: Census.Revision.Metadata
+        /// The class census's inventory holds for its repository. The store sets it from the inventory when it stores
+        /// the run and whenever the inventory changes; a revision read from a checkout has none.
+        public var `class`: Census.Repository.Class?
         /// The one line GitHub shows of the repository, as its listing stated it when the revision was read; none
         /// when it has none or the reader was given none.
         public var description: String?
@@ -27,7 +28,7 @@ extension Census.Revision {
 
         public init(
             revision: Census.Revision,
-            metadata: Census.Revision.Metadata = .init(),
+            class: Census.Repository.Class? = nil,
             description: String? = nil,
             packages: [Census.Package] = [],
             dependencies: [Census.Dependency] = [],
@@ -44,7 +45,7 @@ extension Census.Revision {
             failures: [Census.Failure] = []
         ) {
             self.revision = revision
-            self.metadata = metadata
+            self.class = `class`
             self.description = description
             self.packages = packages
             self.dependencies = dependencies

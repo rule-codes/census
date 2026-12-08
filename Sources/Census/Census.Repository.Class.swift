@@ -1,6 +1,6 @@
 extension Census.Repository {
-    /// What kind of repository one is, as it states with `class:` in its own `.github/metadata.yaml`. A class says
-    /// what a package is, never where it sits: where it sits is its depth, which the census computes per run.
+    /// What kind of repository one is, as census's inventory states it. A class says what a package is, never where it
+    /// sits: where it sits is its depth, which the census computes per run.
     public enum Class: String, CaseIterable, Hashable, Sendable {
         /// What must exist, and what is built from it alone.
         case atom
@@ -16,7 +16,7 @@ extension Census.Repository {
         case control
         /// A drop-in fork of a library from outside. It is placed nowhere.
         case fork
-        /// A library on its way to rule.codes. The metadata still spells it `pre-institute`.
+        /// A library on its way to rule.codes. The inventory still spells it `pre-institute`.
         case preRuleCodes = "pre-institute"
         case product
         case instance
@@ -36,6 +36,6 @@ extension Census.Repository.Class {
 }
 
 extension Census.Repository.Class: CustomStringConvertible {
-    /// The word the metadata and the fleet's pages spell it with.
+    /// The word the inventory and the fleet's pages spell it with.
     public var description: String { rawValue }
 }

@@ -394,11 +394,11 @@
         /// Where each repository is held is a page, a JSON copy and a tool, of the public repositories alone; an
         /// answerer told to show every visibility answers the private ones too.
         @Suite(.timeLimit(.minutes(1))) struct Placement {
-            static let open = Census.Placement(repository: .init("invented/open")!, visibility: .public, archived: false, class: .product)
-            static let closed = Census.Placement(repository: .init("invented/closed")!, visibility: .private, archived: false, class: .host)
-            static let kept = Census.Placement(repository: .init("someone/kept")!, visibility: .public, archived: true, class: nil)
-            static let secret = Census.Placement(repository: .init("someone/secret")!, visibility: .private, archived: false, class: nil)
-            static let inside = Census.Placement(repository: .init("someone/inside")!, visibility: .internal, archived: false, class: nil)
+            static let open = Census.Placement(repository: .init("invented/open")!, visibility: .public, archived: false, statement: .init(class: .product))
+            static let closed = Census.Placement(repository: .init("invented/closed")!, visibility: .private, archived: false, statement: .init(class: .host))
+            static let kept = Census.Placement(repository: .init("someone/kept")!, visibility: .public, archived: true)
+            static let secret = Census.Placement(repository: .init("someone/secret")!, visibility: .private, archived: false)
+            static let inside = Census.Placement(repository: .init("someone/inside")!, visibility: .internal, archived: false)
 
             static var listing: Census.Placement.Listing {
                 .init(owners: ["invented", "someone"], placements: [closed, open, secret, kept, inside], at: .init(secondsSinceUnixEpoch: 1_000))
@@ -444,8 +444,8 @@
                 let store = Census.Store(database)
                 try await store.install()
                 _ = try await store.ingest(.unsound)
-                let alpha = Census.Placement(repository: .init("rule-codes/alpha")!, visibility: .public, archived: false, class: .atom)
-                let kappa = Census.Placement(repository: .init("rule-codes/kappa")!, visibility: .public, archived: false, class: .atom)
+                let alpha = Census.Placement(repository: .init("rule-codes/alpha")!, visibility: .public, archived: false, statement: .init(class: .atom))
+                let kappa = Census.Placement(repository: .init("rule-codes/kappa")!, visibility: .public, archived: false, statement: .init(class: .atom))
                 _ = try await store.place(.init(owners: ["rule-codes", "invented"], placements: [alpha, kappa, Self.open], at: .init(secondsSinceUnixEpoch: 1)))
                 let pages = Census.Pages(database, hiding: [])
                 let placed = try await pages.placement(owner: nil, repository: nil)
@@ -483,7 +483,7 @@
                 let store = Census.Store(database)
                 try await store.install()
                 _ = try await store.place(Self.listing)
-                let moved = Census.Placement(repository: .init("invented/moved")!, visibility: .public, archived: false, class: .atom)
+                let moved = Census.Placement(repository: .init("invented/moved")!, visibility: .public, archived: false, statement: .init(class: .atom))
                 #expect(try await store.place(.init(owners: ["invented"], placements: [moved], at: .init(secondsSinceUnixEpoch: 2_000))) == 1)
                 #expect(try await store.placements().map(\.repository.description) == ["invented/moved", "someone/inside", "someone/kept", "someone/secret"])
                 #expect(throws: Census.Inventory.Error.self) {

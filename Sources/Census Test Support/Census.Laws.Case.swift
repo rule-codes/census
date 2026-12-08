@@ -179,7 +179,7 @@
             )
 
             var product = Census.Run.Reading.unsound
-            product.revisions[1].metadata.class = .product
+            product.revisions[1].class = .product
 
             let libraries = Census.Repository.Class.libraries
             let others: [Census.Repository.Class] = [
@@ -207,9 +207,11 @@
                     packages: 9
                 ),
                 .init(
-                    "a repository whose metadata could not be read is not judged: nothing is assumed of it",
-                    fleet(class: .atom, unread: "invented"),
-                    finds: []
+                    "a repository takes the class census's inventory states of it, whatever it was read with",
+                    fleet(class: nil),
+                    placing: [.init(repository: Census.Laws.slug("omega"), visibility: .public, archived: false, statement: .init(class: .atom))],
+                    finds: judged(Census.Laws.package("omega")),
+                    ordered: false
                 ),
             ]
                 + libraries.map { stated in
@@ -233,7 +235,7 @@
         /// What `private dependency` finds: a package of a public repository that names a repository held as not public.
         static var privacy: [Self] {
             func held(_ repository: GitHub.Repository.Slug, _ visibility: GitHub.Repository.Visibility) -> Census.Placement {
-                .init(repository: repository, visibility: visibility, archived: false, class: .atom)
+                .init(repository: repository, visibility: visibility, archived: false, statement: .init(class: .atom))
             }
             func held(_ words: String, _ visibility: GitHub.Repository.Visibility) -> Census.Placement {
                 held(Census.Laws.slug(words), visibility)
@@ -257,7 +259,7 @@
             let reading = fleet([nu, tested, product, invented(.atom, "omicron", takes: [Census.Laws.slug("nu")])])
             let placements = [
                 held("nu", .public), held("xi", .public), held("omicron", .public), held(secret, .private),
-                .init(repository: .init(owner: "invented", name: "pi"), visibility: .public, archived: false, class: .product),
+                .init(repository: .init(owner: "invented", name: "pi"), visibility: .public, archived: false, statement: .init(class: .product)),
             ]
             return [
                 .init(
@@ -310,8 +312,8 @@
                 .init("\(Census.Laws.package("alpha"))/Examples/Tests/Nested"),
             ]
             let placements: [Census.Placement] = [
-                .init(repository: Census.Laws.slug("alpha"), visibility: .public, archived: false, class: .atom),
-                .init(repository: Census.Laws.slug("gamma"), visibility: .private, archived: false, class: .composition),
+                .init(repository: Census.Laws.slug("alpha"), visibility: .public, archived: false, statement: .init(class: .atom)),
+                .init(repository: Census.Laws.slug("gamma"), visibility: .private, archived: false, statement: .init(class: .composition)),
             ]
             return [
                 .init(
@@ -623,7 +625,7 @@
         /// `facts` as a library that states the class `extensions`.
         static func extended(_ facts: Census.Revision.Facts) -> Census.Revision.Facts {
             var facts = facts
-            facts.metadata.class = .extensions
+            facts.class = .extensions
             return facts
         }
 
@@ -848,11 +850,10 @@
         /// declares a path alpha-beta claims. It takes a composition, so it is no atom a composition could be.
         static func fleet(
             with organization: GitHub.Owner.Login = Census.Laws.organization,
-            class: Census.Repository.Class?,
-            unread: String? = nil
+            class: Census.Repository.Class?
         ) -> Census.Run.Reading {
             var reading = Census.Run.Reading.sound
-            var offender = Census.Revision.Facts.invented(
+            let offender = Census.Revision.Facts.invented(
                 organization: organization,
                 name: "omega",
                 class: `class`,
@@ -861,12 +862,11 @@
                 targets: ["Omega Core"],
                 types: ["Alpha.Beta"]
             )
-            offender.metadata.unread = unread
             reading.revisions.append(offender)
             return reading
         }
 
-        /// What the rules find when the offender of ``fleet(with:class:unread:)`` is judged.
+        /// What the rules find when the offender of ``fleet(with:class:)`` is judged.
         static func judged(_ package: Census.Package.ID) -> [Census.Finding] {
             [.init(rule: .duplicatePath, package: package, detail: "Alpha.Beta")]
         }

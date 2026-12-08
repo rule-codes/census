@@ -26,10 +26,9 @@
         }
 
         /// The run's libraries, as a common table expression without the `WITH`: `placed` is every revision of the run
-        /// whose metadata was read and states a class of ``Census/Repository/Class/libraries``. A repository of any
-        /// other class, one that states none, and one whose metadata could not be read, is placed nowhere: it is
-        /// stored, and no rule judges it or a dependency on it. The class is a fact of the revision that states it, so a
-        /// run that read an earlier revision keeps its answer.
+        /// whose class, as census's inventory holds it, is one of ``Census/Repository/Class/libraries``. A repository
+        /// of any other class, and one the inventory states no class of, is placed nowhere: it is stored, and no rule
+        /// judges it or a dependency on it. The class is the inventory's today, so an earlier run is asked with it too.
         static func placed(in run: Census.Run.ID) -> ISO.`9075`.Fragment {
             let libraries = Census.Repository.Class.libraries
                 .map { stated -> ISO.`9075`.Fragment in "\(bind: stated.rawValue)" }
@@ -40,7 +39,7 @@
                         r."class" AS "class"
                     FROM \(Census.Revision.Record.self) r
                     JOIN \(Census.Run.Member.self) m ON m."revision" = r."id" AND m."run" = \(bind: run.underlying)
-                    WHERE r."unread" IS NULL AND r."class" IN (\(libraries))
+                    WHERE r."class" IN (\(libraries))
                 )
                 """
         }

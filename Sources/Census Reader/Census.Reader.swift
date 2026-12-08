@@ -158,8 +158,8 @@
             return best ?? ""
         }
 
-        /// The repository at `path` as Git reports it now, with what its `.github/metadata.yaml` states; none when it
-        /// has no commit.
+        /// The repository at `path` as Git reports it now; none when it has no commit. Its class is census's
+        /// inventory's, which the store gives it.
         static func revision(_ path: Swift.String, root: Swift.String) -> Census.Revision.Facts? {
             let git = Git.Client()
             guard let directory = Discovery.path(absolute(path, root: root)) else { return nil }
@@ -177,14 +177,12 @@
             do throws(Git.Client.Error) {
                 dirty = !(try git.status(at: directory).isEmpty)
             } catch {}
-            let metadata = Discovery.text(at: absolute(path, root: root) + "/.github/metadata.yaml")
             return .init(
                 revision: .init(
                     repository: .init(id: .init(path), origin: origin, organization: origin?.owner ?? ""),
                     commit: head,
                     dirty: dirty
-                ),
-                metadata: metadata.map(Census.Revision.Metadata.init(yaml:)) ?? .init()
+                )
             )
         }
 

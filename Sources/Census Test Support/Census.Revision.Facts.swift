@@ -31,7 +31,7 @@
                     repository: .init(id: .init(slug.description), origin: slug, organization: organization),
                     commit: commit
                 ),
-                metadata: .init(class: `class`)
+                class: `class`
             )
             facts.hold(
                 .init(id: .init(slug.description), name: .init(name.underlying), tools: .init(major: 6, minor: 4, patch: 0)),

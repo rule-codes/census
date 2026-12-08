@@ -20,10 +20,13 @@
         }
 
         /// Where the repositories of ``Census/Run/Reading/sound`` are held: every library public, so no package
-        /// depends on a private one.
+        /// depends on a private one. Each states the class the fleet reads it with.
         public static var placements: [Census.Placement] {
-            ["alpha", "alpha-beta", "gamma", "eta", "mu", "eta-theta"].map { words in
-                .init(repository: Census.Laws.slug(words), visibility: .public, archived: false, class: .atom)
+            func stated(_ words: String) -> Census.Repository.Class? {
+                Census.Run.Reading.sound.revisions.first { $0.revision.repository.id.underlying == Census.Laws.slug(words).description }?.class
+            }
+            return ["alpha", "alpha-beta", "gamma", "eta", "mu", "eta-theta"].map { words -> Census.Placement in
+                Census.Placement(repository: Census.Laws.slug(words), visibility: .public, archived: false, statement: .init(class: stated(words)))
             }
         }
     }

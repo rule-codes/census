@@ -126,6 +126,11 @@ import Time
             try File.Directory(try File.Path(tables)).create.recursive()
             try Census.Inventory.Tables(.unsound).write(into: try File.Directory(validating: tables))
             let file = "\(scratch.path.string)/census.sqlite"
+            // The tables carry no class: census's inventory states each one, and the store gives it to the run.
+            let inventory = try await Census.Server.Session(try Census.Server.Database(file, password: nil))
+            let placements = Census.Run.Reading.Unsound.placements.filter { $0.visibility == .public }
+            _ = try await inventory.place(.init(owners: [Census.Laws.organization], placements: placements, at: .init(secondsSinceUnixEpoch: 0)))
+            await inventory.close()
             var command = try Command.parse(
                 Census.Server.CLI.self,
                 from: ["ingest", "--database", file, "--tables", tables, "--name", "invented"],
@@ -139,17 +144,15 @@ import Time
         }
     }
 
-    @Test func `a repository is placed with the class its own metadata states, and with none when it states none or cannot be read`() {
-        func node(_ name: Swift.String, _ visibility: Swift.String, archived: Bool = false, metadata: Swift.String?) -> JSON {
-            let object: JSON = metadata.map { .object([("text", .string($0))]) } ?? .null
-            return .object([("name", .string(name)), ("visibility", .string(visibility)), ("isArchived", .bool(archived)), ("object", object)])
+    @Test func `a repository is placed where GitHub holds it, and the listing states nothing of it`() {
+        func node(_ name: Swift.String, _ visibility: Swift.String, archived: Bool = false) -> JSON {
+            .object([("name", .string(name)), ("visibility", .string(visibility)), ("isArchived", .bool(archived))])
         }
-        let product = Census.Server.Placement.placement(node("alpha", "PUBLIC", metadata: "description: invented\nclass: product\n"), of: "invented")
-        #expect(product == Census.Placement(repository: .init("invented/alpha")!, visibility: .public, archived: false, class: .product))
-        let bare = Census.Server.Placement.placement(node("beta", "PRIVATE", archived: true, metadata: nil), of: "invented")
-        #expect(bare == Census.Placement(repository: .init("invented/beta")!, visibility: .private, archived: true, class: nil))
-        #expect(Census.Server.Placement.placement(node("gamma", "PUBLIC", metadata: "class: nothing-known\n"), of: "invented")?.class == nil)
-        #expect(Census.Server.Placement.placement(node("", "PUBLIC", metadata: nil), of: "invented") == nil)
+        let alpha = Census.Server.Placement.placement(node("alpha", "PUBLIC"), of: "invented")
+        #expect(alpha == Census.Placement(repository: .init("invented/alpha")!, visibility: .public, archived: false))
+        let beta = Census.Server.Placement.placement(node("beta", "PRIVATE", archived: true), of: "invented")
+        #expect(beta == Census.Placement(repository: .init("invented/beta")!, visibility: .private, archived: true))
+        #expect(Census.Server.Placement.placement(node("", "PUBLIC"), of: "invented") == nil)
     }
 
     @Test func `the commands parse what the guide spells`() throws {

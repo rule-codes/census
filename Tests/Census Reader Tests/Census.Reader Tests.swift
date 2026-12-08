@@ -5,6 +5,7 @@
     import Census_Reader
     import Census_Rules
     import Census_Store
+    import Census_Test_Support
     import File_System
     import File_System_Test_Support
     import Git
@@ -70,10 +71,11 @@
         /// file, not a manifest.
         static func fleet(under root: File.Directory) throws -> [Git.Object.ID] {
             [
-                try repository(.init(owner: "invented", name: ".github"), holding: [(".github/metadata.yaml", "# invented\nclass: control\n")], under: root),
+                try repository(.init(owner: "invented", name: ".github"), holding: [("profile/README.md", "# invented\n")], under: root),
                 try repository(
                     .init(owner: "invented", name: "swift-alpha"),
                     holding: [
+                        // A file the reader once took the class from; census's inventory holds it now.
                         (".github/metadata.yaml", "{class: atom}\n"),
                         (
                             "Package.swift",
@@ -102,7 +104,6 @@
                 try repository(
                     .init(owner: "invented", name: "swift-beta"),
                     holding: [
-                        (".github/metadata.yaml", "{class: composition}\n"),
                         (
                             "Package.swift",
                             """
@@ -143,7 +144,7 @@
                 #expect(reading.revisions.map(\.revision.dirty) == [false, false, false])
                 #expect(reading.revisions.map(\.revision.repository.origin?.description) == reading.revisions.map(\.revision.repository.id.underlying))
                 #expect(reading.revisions.map(\.revision.repository.organization) == ["invented", "invented", "invented"])
-                #expect(reading.revisions.map(\.metadata) == [.init(class: .control), .init(class: .atom), .init(class: .composition)])
+                #expect(reading.revisions.allSatisfy { $0.class == nil })
 
                 let alpha = reading.revisions[1]
                 #expect(alpha.packages == [.init(id: "invented/swift-alpha", name: "swift-alpha", tools: .init(major: 6, minor: 4, patch: 0))])
@@ -176,11 +177,11 @@
                 #expect(summary.repositories == 3)
                 #expect(summary.packages == 2)
                 #expect(summary.failures == 0)
-                #expect(summary.unread == 0)
 
                 let database = try SQLite.Database()
                 let store = Census.Store(database)
                 try await store.install()
+                try await store.state(classes: [("invented/.github", .control), ("invented/swift-alpha", .atom), ("invented/swift-beta", .composition)])
                 #expect(try await store.ingest(reading) == .init(run: 1, stored: 3, known: 0))
                 #expect(
                     try await Census.Rules(database).findings() == [
@@ -197,7 +198,6 @@
                 try repository(
                     .init(owner: "rule-codes", name: "alpha"),
                     holding: [
-                        (".github/metadata.yaml", "{class: atom}\n"),
                         (
                             "Package.swift",
                             """
@@ -224,7 +224,6 @@
                 try repository(
                     .init(owner: "rule-codes", name: "beta"),
                     holding: [
-                        (".github/metadata.yaml", "# invented\nclass: composition\n"),
                         (
                             "Package.swift",
                             """
@@ -259,7 +258,7 @@
                 #expect(reading.revisions.map(\.revision.repository.id) == ["rule-codes/alpha", "rule-codes/beta"])
                 #expect(reading.revisions.map(\.revision.commit) == commits)
                 #expect(reading.revisions.map(\.revision.repository.organization) == ["rule-codes", "rule-codes"])
-                #expect(reading.revisions.map(\.metadata) == [.init(class: .atom), .init(class: .composition)])
+                #expect(reading.revisions.allSatisfy { $0.class == nil })
                 #expect(reading.revisions[0].packages == [.init(id: "rule-codes/alpha", name: "alpha", tools: .init(major: 6, minor: 4, patch: 0))])
                 #expect(reading.revisions[0].dependencies.map(\.identity) == ["beta"])
                 #expect(reading.revisions[0].requirements.map(\.provider) == [nil, "beta"])
@@ -268,11 +267,11 @@
                 #expect(summary.repositories == 2)
                 #expect(summary.packages == 2)
                 #expect(summary.failures == 0)
-                #expect(summary.unread == 0)
 
                 let database = try SQLite.Database()
                 let store = Census.Store(database)
                 try await store.install()
+                try await store.state(classes: [("rule-codes/alpha", .atom), ("rule-codes/beta", .composition)])
                 #expect(try await store.ingest(reading) == .init(run: 1, stored: 2, known: 0))
                 #expect(
                     try await Census.Rules(database).findings() == [

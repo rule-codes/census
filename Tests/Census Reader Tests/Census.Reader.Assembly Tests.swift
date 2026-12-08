@@ -4,6 +4,7 @@
     import Census_Inventory
     import Census_Rules
     import Census_Store
+    import Census_Test_Support
     import Git
     import GitHub
     import Package
@@ -62,15 +63,13 @@
                                 organization: "invented"
                             ),
                             commit: commit
-                        ),
-                        metadata: .init(yaml: "{class: atom}")
+                        )
                     ),
                     .init(
                         revision: .init(
                             repository: .init(id: "invented/.github", origin: .init(owner: "invented", name: ".github"), organization: "invented"),
                             commit: commit
-                        ),
-                        metadata: .init(yaml: "{class: control}")
+                        )
                     ),
                 ],
                 manifests: [manifest],
@@ -83,7 +82,6 @@
         @Test func `what was read is assembled into the census's own values`() throws {
             let (reading, summary) = try Self.assembly().reading(name: "invented", at: .init(secondsSinceUnixEpoch: 0))
             let facts = try #require(reading.revisions.first)
-            #expect(reading.revisions.map(\.metadata.class) == [.atom, .control])
             #expect(facts.packages == [.init(id: "invented/swift-alpha-beta", name: "swift-alpha-beta", tools: .init(major: 6, minor: 4, patch: 0))])
             #expect(facts.products == [.init(package: "invented/swift-alpha-beta", name: "Beta", targets: ["Beta"])])
             #expect(facts.targets == [.init(package: "invented/swift-alpha-beta", name: "Beta", path: "Sources/Beta", files: 1, lines: 8)])
@@ -133,6 +131,7 @@
             let database = try SQLite.Database()
             let store = Census.Store(database)
             try await store.install()
+            try await store.state(classes: [("invented/swift-alpha-beta", .atom), ("invented/.github", .control)])
             _ = try await store.ingest(reading)
             let findings = try await Census.Rules(database).findings()
             #expect(findings == [.init(rule: .unreadManifest, package: "invented/swift-alpha-beta/Examples", detail: "invented")])

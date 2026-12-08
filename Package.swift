@@ -46,7 +46,6 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/iso-9075", branch: "main"),
         .package(url: "https://github.com/rule-codes/json", branch: "main"),
         .package(url: "https://github.com/rule-codes/file-system", branch: "main", traits: ["Threads"]),
-        .package(url: "https://github.com/rule-codes/yaml-org-yaml", branch: "main"),
         .package(url: "https://github.com/rule-codes/cardinal", branch: "main"),
         .package(url: "https://github.com/rule-codes/byte", branch: "main"),
         .package(url: "https://github.com/rule-codes/async", branch: "main"),
@@ -186,7 +185,6 @@ let package = Package(
                 .product(name: "SwiftParser", package: "swift-syntax"),
                 .product(name: "SwiftSyntax", package: "swift-syntax"),
                 .product(name: "Time", package: "time"),
-                .product(name: "YAML", package: "yaml-org-yaml"),
             ]
         ),
         .target(
@@ -364,6 +362,7 @@ let package = Package(
             name: "Census Inventory Tests",
             dependencies: [
                 .target(name: "Census"),
+                .target(name: "Census Test Support"),
                 .target(name: "Census Store"),
                 .target(name: "Census Rules"),
                 .target(name: "Census Inventory"),
@@ -433,6 +432,7 @@ let package = Package(
             name: "Census Reader Tests",
             dependencies: [
                 .target(name: "Census"),
+                .target(name: "Census Test Support"),
                 .target(name: "Census Inventory"),
                 .target(name: "Census Reader"),
                 .target(name: "Census Store"),

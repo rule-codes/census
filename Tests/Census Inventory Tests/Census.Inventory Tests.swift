@@ -4,6 +4,7 @@
     import Census_Inventory
     import Census_Rules
     import Census_Store
+    import Census_Test_Support
     import File_System
     import File_System_Test_Support
     import Git
@@ -23,11 +24,11 @@
         static let text: [Census.Inventory.Table: Swift.String] = [
             .repositories: """
             [
-            {"path":"invented/swift-alpha","origin":"invented/swift-alpha","organization":"invented","head":"000000000000000000000000000000000000000a","dirty":false,"class":"atom","metadata_unread":"","description":"An invented atom."},
-            {"path":"invented/swift-alpha-beta","origin":"invented/swift-alpha-beta","organization":"invented","head":"000000000000000000000000000000000000000b","dirty":false,"class":"atom","metadata_unread":"","description":""},
-            {"path":"invented/swift-delta","origin":"","organization":"invented","head":"000000000000000000000000000000000000000c","dirty":true,"class":"pre-institute","metadata_unread":"","description":""},
-            {"path":"invented/.github","origin":"invented/.github","organization":"invented","head":"000000000000000000000000000000000000000d","dirty":false,"class":"control","metadata_unread":"","description":""},
-            {"path":"invented/swift-epsilon","origin":"invented/swift-epsilon","organization":"invented","head":"000000000000000000000000000000000000000e","dirty":false,"class":"","metadata_unread":"invented: unread","description":""}
+            {"path":"invented/swift-alpha","origin":"invented/swift-alpha","organization":"invented","head":"000000000000000000000000000000000000000a","dirty":false,"description":"An invented atom."},
+            {"path":"invented/swift-alpha-beta","origin":"invented/swift-alpha-beta","organization":"invented","head":"000000000000000000000000000000000000000b","dirty":false,"description":""},
+            {"path":"invented/swift-delta","origin":"","organization":"invented","head":"000000000000000000000000000000000000000c","dirty":true,"description":""},
+            {"path":"invented/.github","origin":"invented/.github","organization":"invented","head":"000000000000000000000000000000000000000d","dirty":false,"description":""},
+            {"path":"invented/swift-epsilon","origin":"invented/swift-epsilon","organization":"invented","head":"000000000000000000000000000000000000000e","dirty":false,"description":""}
             ]
             """,
             .packages: """
@@ -84,8 +85,7 @@
                     "invented/swift-epsilon",
                 ]
             )
-            #expect(reading.revisions.map(\.metadata.class) == [.atom, .atom, .preRuleCodes, .control, nil])
-            #expect(reading.revisions.map(\.metadata.unread) == [nil, nil, nil, nil, "invented: unread"])
+            #expect(reading.revisions.allSatisfy { $0.class == nil })
             #expect(reading.revisions.map(\.description) == ["An invented atom.", nil, nil, nil, nil])
             #expect(reading.revisions.prefix(3).map(\.revision.repository.origin?.description) == ["invented/swift-alpha", "invented/swift-alpha-beta", nil])
             #expect(reading.revisions.map(\.revision.dirty) == [false, false, true, false, false])
@@ -188,6 +188,10 @@
             let database = try SQLite.Database()
             let store = Census.Store(database)
             try await store.install()
+            try await store.state(classes: [
+                ("invented/swift-alpha", .atom), ("invented/swift-alpha-beta", .atom), ("invented/swift-delta", .preRuleCodes),
+                ("invented/.github", .control),
+            ])
             #expect(try await store.ingest(reading) == .init(run: 1, stored: 5, known: 0))
             #expect(try await store.ingest(reading) == .init(run: 2, stored: 1, known: 4))
             #expect(
@@ -210,18 +214,6 @@
                     .init(rule: .unreadManifest, package: "invented/swift-alpha/Examples/Broken", detail: "invented")
                 ]
             )
-        }
-
-        @Test(arguments: ["library", "library-ish"])
-        func `metadata that states no class is refused`(_ value: Swift.String) throws {
-            var text = Self.text
-            text[.repositories] = #"""
-                [{"path":"invented/swift-alpha","origin":"invented/swift-alpha","organization":"invented","head":"000000000000000000000000000000000000000a","dirty":false,"class":"","metadata_unread":"","description":""}]
-                """#.replacing(#""class":"""#, with: #""class":"\#(value)""#)
-            for table in Census.Inventory.Table.allCases where table != .repositories { text[table] = "[]" }
-            #expect(throws: Census.Inventory.Error.column(.repositories, row: 0, "class")) {
-                try Census.Run.Reading(Census.Inventory.Tables(text: text), name: "invented", at: .init(secondsSinceUnixEpoch: 0))
-            }
         }
 
         @Test(arguments: [

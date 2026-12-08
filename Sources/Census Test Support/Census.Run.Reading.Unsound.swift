@@ -40,11 +40,14 @@
         }
 
         /// Where the repositories of ``Census/Run/Reading/unsound`` are held: its libraries public, and the repository
-        /// `rule-codes/secret`, which `zeta` depends on, private.
+        /// `rule-codes/secret`, which `zeta` depends on, private. Each states the class the fleet reads it with.
         public static var placements: [Census.Placement] {
-            ["alpha", "alpha-beta", "gamma", "alpha-delta", "alpha-gamma", "zeta", "kappa"].map { words in
-                .init(repository: Census.Laws.slug(words), visibility: .public, archived: false, class: .atom)
-            } + [.init(repository: Census.Laws.slug("secret"), visibility: .private, archived: false, class: .atom)]
+            func stated(_ words: String) -> Census.Repository.Class? {
+                Census.Run.Reading.unsound.revisions.first { $0.revision.repository.id.underlying == Census.Laws.slug(words).description }?.class
+            }
+            return ["alpha", "alpha-beta", "gamma", "alpha-delta", "alpha-gamma", "zeta", "kappa"].map { words -> Census.Placement in
+                Census.Placement(repository: Census.Laws.slug(words), visibility: .public, archived: false, statement: .init(class: stated(words)))
+            } + [.init(repository: Census.Laws.slug("secret"), visibility: .private, archived: false, statement: .init(class: .atom))]
         }
     }
 #endif

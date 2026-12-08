@@ -13,10 +13,9 @@
         public struct Record: SQL::SQL.Table, Equatable, Sendable {
             public let id: Int
             public let repository: String
-            /// The class the revision states; none when it states none.
+            /// The class census's inventory holds for its repository; none when it holds none. The store sets it when
+            /// it stores the revision and whenever the inventory changes.
             public let `class`: String?
-            /// Why its metadata could not be read; none when it was read or it has none.
-            public let unread: String?
             /// The one line GitHub shows of the repository; none when it has none.
             public let description: String?
             public let concept: String
@@ -30,8 +29,7 @@
                 let revision = facts.revision
                 self.id = id.underlying
                 repository = revision.repository.id.underlying
-                `class` = facts.metadata.class?.rawValue
-                unread = facts.metadata.unread
+                `class` = facts.class?.rawValue
                 description = facts.description
                 concept = Package::Package.Concept(revision.repository.id).text
                 head = revision.commit.rawValue

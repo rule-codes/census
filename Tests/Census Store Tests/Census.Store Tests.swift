@@ -23,6 +23,58 @@
             #expect(violations == [])
         }
 
+        @Test func `a listing keeps what the inventory states, and only a complete one removes a repository`() async throws {
+            let store = Census.Store(try SQLite.Database())
+            try await store.install()
+            let alpha = GitHub.Repository.Slug(owner: "invented", name: "alpha")
+            let beta = GitHub.Repository.Slug(owner: "invented", name: "beta")
+            let stated = Census.Repository.Statement(class: .atom, readme: "E", platforms: ["apple", "linux"], embeddedTarget: "Alpha")
+            let placed = Census.Placement(repository: alpha, visibility: .public, archived: false)
+            #expect(try await store.state([(alpha, stated)], at: .init(secondsSinceUnixEpoch: 1)) == .failure(.init(unplaced: ["invented/alpha"])))
+            #expect(try await store.state([(alpha, stated)], placing: [placed], at: .init(secondsSinceUnixEpoch: 1)) == .success(1))
+            let archived = Census.Placement(repository: alpha, visibility: .public, archived: true)
+            let hidden = Census.Placement(repository: beta, visibility: .private, archived: false)
+            _ = try await store.place(.init(owners: ["invented"], placements: [archived, hidden], at: .init(secondsSinceUnixEpoch: 2)))
+            #expect(try await store.placements() == [.init(repository: alpha, visibility: .public, archived: true, statement: stated), hidden])
+            _ = try await store.place(.init(owners: ["invented"], placements: [archived], at: .init(secondsSinceUnixEpoch: 3), complete: false))
+            #expect(try await store.placements().map(\.repository) == [alpha, beta])
+            _ = try await store.place(.init(owners: ["invented"], placements: [hidden], at: .init(secondsSinceUnixEpoch: 4)))
+            #expect(try await store.placements() == [hidden])
+            let moved = Census.Placement(repository: .init(owner: "elsewhere", name: "beta"), visibility: .private, archived: true)
+            _ = try await store.state([(beta, .init(class: .product))], at: .init(secondsSinceUnixEpoch: 5))
+            _ = try await store.place(.init(owners: ["invented", "elsewhere"], placements: [moved], at: .init(secondsSinceUnixEpoch: 6)))
+            #expect(try await store.placements().map(\.statement) == [.init(class: .product)])
+        }
+
+        @Test func `a revision takes its class from the inventory when it is stored, and again when the inventory changes`() async throws {
+            let database = try SQLite.Database()
+            let store = Census.Store(database)
+            try await store.install()
+            var reading = Census.Run.Reading.sound
+            for index in reading.revisions.indices { reading.revisions[index].class = nil }
+            let first = try #require(reading.revisions.first).revision.repository.id
+            let slug = try #require(GitHub.Repository.Slug(first.underlying))
+            let placed = Census.Placement(repository: slug, visibility: .public, archived: false)
+            _ = try await store.state([(slug, .init(class: .composition))], placing: [placed], at: .init(secondsSinceUnixEpoch: 1))
+            _ = try await store.ingest(reading)
+            func stored() async throws -> [Swift.String?] {
+                try await database.read { connection in
+                    try #sql(
+                        """
+                        SELECT "class" FROM "repositoryRevisions" WHERE "repository" = \(bind: first.underlying)
+                        """,
+                        as: Swift.String?.self
+                    )
+                    .fetch.all(connection)
+                }
+            }
+            #expect(try await stored() == ["composition"])
+            _ = try await store.state([(slug, .init(class: .atom))], at: .init(secondsSinceUnixEpoch: 2))
+            #expect(try await stored() == ["atom"])
+            _ = try await store.state([(slug, .init())], at: .init(secondsSinceUnixEpoch: 3))
+            #expect(try await stored() == [nil])
+        }
+
         @Test func `two revisions of one repository in a reading are both stored`() async throws {
             let store = Census.Store(try SQLite.Database())
             try await store.install()

@@ -15,8 +15,6 @@
             public var ambiguous = 0
             public var unresolved = 0
             public var failures = 0
-            /// Repositories whose metadata file could not be read.
-            public var unread = 0
         }
     }
 
@@ -24,8 +22,7 @@
         public var description: Swift.String {
             "\(repositories) repositories, \(packages) packages, \(targets) targets, \(files) files, "
                 + "\(types) types, \(members) members, \(references) references (aggregated rows: \(resolved) resolved, "
-                + "\(ambiguous) of them ambiguous, \(unresolved) unresolved), \(failures) failures, "
-                + "\(unread) repositories with metadata that could not be read"
+                + "\(ambiguous) of them ambiguous, \(unresolved) unresolved), \(failures) failures"
         }
     }
 #endif

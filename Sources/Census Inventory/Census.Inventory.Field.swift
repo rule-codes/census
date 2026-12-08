@@ -8,6 +8,8 @@
             case text(Swift.String)
             case number(Int)
             case flag(Bool)
+            /// Words, as a list.
+            case list([Swift.String])
             /// A value the row does not have.
             case absent
         }
@@ -39,6 +41,7 @@
             case .text(let value): .string(value)
             case .number(let value): .number(value)
             case .flag(let value): .bool(value)
+            case .list(let values): .array(values.map(JSON.string))
             case .absent: JSON.null
             }
         }

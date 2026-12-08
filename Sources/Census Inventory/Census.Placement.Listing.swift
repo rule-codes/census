@@ -1,15 +1,16 @@
 #if Inventory
     public import Census
-    import GitHub
-    import JSON
+    public import GitHub
+    public import JSON
     import Tagged
     import Time
 
     extension Census.Placement.Listing {
         /// The listing the document in `bytes` holds, as ``JSON/init(_:)-(Census.Placement.Listing)`` writes it: its
-        /// `owners`, `at` in seconds since the Unix epoch, and its `placements`. A document without owners or a time,
-        /// a placement that is no `owner/name`, whose visibility or class this census does not know, or whose owner
-        /// the listing does not name, is refused whole.
+        /// `owners`, `at` in seconds since the Unix epoch, whether it is `complete` (true when it does not say), and its
+        /// `placements`, each of which may state what ``JSON/init(_:)-(Census.Placement)`` names. A document without
+        /// owners or a time, a placement that is no `owner/name`, whose visibility or class this census does not know,
+        /// or whose owner the listing does not name, is refused whole.
         public init(parsing bytes: [Swift.UInt8]) throws(Census.Inventory.Error) {
             let document: JSON
             do throws(JSON.Error) {
@@ -38,16 +39,50 @@
                     throw .placement("\(repository) has no visibility this census knows")
                 }
                 guard let archived = Bool(row["archived"]) else { throw .placement("\(repository) does not say whether it is archived") }
-                var stated: Census.Repository.Class?
-                if !row["class"].isNull {
-                    guard let named = Census.Repository.Class(rawValue: Swift.String(row["class"])) else {
-                        throw .placement("\(repository) states a class this census does not know")
-                    }
-                    stated = named
-                }
-                placements.append(.init(repository: repository, visibility: visibility, archived: archived, class: stated))
+                placements.append(
+                    .init(repository: repository, visibility: visibility, archived: archived, statement: try .init(row, of: repository))
+                )
             }
-            self.init(owners: owners, placements: placements, at: Time.Instant(secondsSinceUnixEpoch: seconds))
+            self.init(
+                owners: owners,
+                placements: placements,
+                at: Time.Instant(secondsSinceUnixEpoch: seconds),
+                complete: Bool(document["complete"]) ?? true
+            )
+        }
+    }
+
+    extension Census.Repository.Statement {
+        /// What `row` states of `repository`: its `class`, `readme`, `platforms` (a list), `embedded-target`,
+        /// `upstream`, `matches` and `ci`, each none when the row leaves it out or holds null. A class this census
+        /// does not know, and platforms that are no list of words, are refused.
+        public init(_ row: JSON, of repository: GitHub.Repository.Slug) throws(Census.Inventory.Error) {
+            func text(_ key: Swift.String) -> Swift.String? {
+                row[key].isString && !Swift.String(row[key]).isEmpty ? Swift.String(row[key]) : nil
+            }
+            var stated: Census.Repository.Class?
+            if let word = text("class") {
+                guard let named = Census.Repository.Class(rawValue: word) else {
+                    throw .placement("\(repository) states a class this census does not know")
+                }
+                stated = named
+            }
+            var platforms: [Swift.String] = []
+            if !row["platforms"].isNull {
+                guard let listed = row["platforms"].array, listed.allSatisfy(\.isString) else {
+                    throw .placement("\(repository) states platforms that are no list of words")
+                }
+                platforms = listed.map { Swift.String($0) }
+            }
+            self.init(
+                class: stated,
+                readme: text("readme"),
+                platforms: platforms,
+                embeddedTarget: text("embedded-target"),
+                upstream: text("upstream"),
+                matches: text("matches"),
+                ci: text("ci")
+            )
         }
     }
 #endif

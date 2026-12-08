@@ -165,15 +165,13 @@
 
             var rows: [Census.Inventory.Table: [JSON]] = [:]
             rows[.repositories] = revisions.map { facts in
-                let (revision, metadata) = (facts.revision, facts.metadata)
+                let revision = facts.revision
                 return JSON([
                     ("path", .text(revision.repository.id.underlying)),
                     ("origin", .text(revision.repository.origin?.description ?? "")),
                     ("organization", .text(revision.repository.organization.underlying)),
                     ("head", .init(word: revision.commit)),
                     ("dirty", .flag(revision.dirty)),
-                    ("class", .init(word: metadata.class)),
-                    ("metadata_unread", .text(metadata.unread ?? "")),
                     ("description", .text(facts.description ?? "")),
                 ])
             }

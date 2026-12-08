@@ -110,6 +110,12 @@ column placements 003 visibility text NOT NULL
 column placements 004 archived boolean NOT NULL
 column placements 005 class text
 column placements 007 at timestamp with time zone NOT NULL
+column placements 008 readme text
+column placements 009 platforms text
+column placements 010 embeddedTarget text
+column placements 011 upstream text
+column placements 012 matches text
+column placements 013 ci text
 column products 001 revision integer NOT NULL
 column products 002 package text NOT NULL
 column products 003 name text NOT NULL
@@ -119,7 +125,6 @@ column products 006 targets text NOT NULL
 column repositoryRevisions 001 id integer NOT NULL
 column repositoryRevisions 002 repository text NOT NULL
 column repositoryRevisions 004 class text
-column repositoryRevisions 006 unread text
 column repositoryRevisions 007 concept text NOT NULL
 column repositoryRevisions 008 head text NOT NULL
 column repositoryRevisions 009 reader integer NOT NULL

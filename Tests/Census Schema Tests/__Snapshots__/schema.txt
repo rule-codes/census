@@ -125,6 +125,12 @@ TABLE "placements"
   "archived" BOOL NOT NULL
   "class" TEXT
   "at" TIMESTAMP NOT NULL
+  "readme" TEXT
+  "platforms" TEXT
+  "embeddedTarget" TEXT
+  "upstream" TEXT
+  "matches" TEXT
+  "ci" TEXT
 TABLE "products"
   "revision" INT NOT NULL
   "package" TEXT NOT NULL
@@ -136,7 +142,6 @@ TABLE "repositoryRevisions"
   "id" INT NOT NULL
   "repository" TEXT NOT NULL
   "class" TEXT
-  "unread" TEXT
   "concept" TEXT NOT NULL
   "head" TEXT NOT NULL
   "reader" INT NOT NULL
