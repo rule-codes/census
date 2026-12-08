@@ -66,7 +66,7 @@ extension Census.Server.CLI.Place {
                 at: Census.Server.Clock.now(),
                 http: .network(limit: 33_554_432, timeout: .seconds(120)),
                 token: try Census.Server.Token.read(),
-                progress: { Census.Server.CLI.say("census: \($0)") }
+                progress: { Census.Server.CLI.say($0) }
             )
             let placed: Swift.Int
             if out.isEmpty {
