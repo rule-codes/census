@@ -202,8 +202,8 @@ of at most 100 runs. A command on the Mac keeps every run.
 - **The rules judge libraries.** A repository of a library class is judged. A repository of any other class, one
   that states no class, and one whose metadata could not be read, is stored and not judged, and a dependency on it is
   no finding (but for `private dependency`, which asks the placement).
-- **A package's depth is derived per run, never stored.** It is 0 when the package takes no package of the run, and
-  otherwise one more than the deepest package it takes, over every edge, gated or not. Packages on a cycle share one
+- **A package's depth is derived per run, never stored.** It is 0 when the package takes no library of the run, and
+  otherwise one more than the deepest library it takes, over every edge, gated or not. Packages on a cycle share one
   depth. No edge is judged for its direction.
 - **A nested package is judged for what it takes, not for what it is called.** `private dependency` asks every
   package of a repository, nested or not. Every other rule asks root packages alone.

@@ -20,7 +20,7 @@
     @testable import Census_Reader
 
     @Suite(.timeLimit(.minutes(1))) struct `Census.Reader.Assembly Tests` {
-        /// What the reader holds after reading one invented repository, before it assembles it: a molecule named for
+        /// What the reader holds after reading one invented repository, before it assembles it: an atom named for
         /// nothing it vends, with one target of one file.
         static func assembly() throws -> Census.Reader.Assembly {
             let commit = try #require(Git.Object.ID(rawValue: "000000000000000000000000000000000000000b"))
