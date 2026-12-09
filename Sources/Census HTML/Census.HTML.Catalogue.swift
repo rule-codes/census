@@ -106,39 +106,26 @@
                 "\(whole.entries.count) Swift packages. Each is a package of its own, with its own checks; its depth is where it sits: 0 for one that depends on no package of the fleet."
             }
             .class(HTML.Site.Class.lead)
-            HTML.Tag.Element(tag: "form") {
+            HTML.form(action: .init(Census.Pages.address(catalogue: nil)), method: .get) {
                 if let stated = self.class {
-                    HTML.Tag.Element<Never>(tag: "input")
-                        .attribute("type", "hidden")
-                        .attribute("name", "class")
-                        .attribute("value", stated.description)
+                    HTML.input.hidden(name: "class", value: .init(stated.description))
                 }
                 if let platform {
-                    HTML.Tag.Element<Never>(tag: "input")
-                        .attribute("type", "hidden")
-                        .attribute("name", "platform")
-                        .attribute("value", platform.rawValue)
+                    HTML.input.hidden(name: "platform", value: .init(platform.rawValue))
                 }
                 if order != .name {
-                    HTML.Tag.Element<Never>(tag: "input")
-                        .attribute("type", "hidden")
-                        .attribute("name", "sort")
-                        .attribute("value", order.rawValue)
+                    HTML.input.hidden(name: "sort", value: .init(order.rawValue))
                 }
-                HTML.Tag.Element<Never>(tag: "input")
-                    .attribute("type", "search")
-                    .attribute("name", "name")
-                    .attribute("value", name ?? "")
-                    .attribute("placeholder", "Find a package by name, description or product")
-                    .attribute("aria-label", "Find a package by name, description or product")
-                    .class(HTML.Site.Class.field)
-                " "
-                HTML.Tag.Element(tag: "button") { "Find" }.attribute("type", "submit").class(
-                    HTML.Site.Class.action
+                HTML.input.search(
+                    name: "name",
+                    value: .init(name ?? ""),
+                    placeholder: "Find a package by name, description or product"
                 )
+                .attribute("aria-label", "Find a package by name, description or product")
+                .class(HTML.Site.Class.field)
+                " "
+                HTML.button(type: .submit) { "Find" }.class(HTML.Site.Class.action)
             }
-            .attribute("method", "get")
-            .attribute("action", Census.Pages.address(catalogue: nil))
             HTML.p {
                 if self.class == nil {
                     HTML.strong { "All (\(whole.entries.count))" }
@@ -223,7 +210,7 @@
             }
             Self.places.filter { place in shown.entries.contains { $0.class == place.class } }
                 .map { place in
-                    HTML.Tag.Element(tag: "section") {
+                    HTML.section {
                         HTML.h2 { place.title }
                         HTML.p { place.holds }.class(HTML.Site.Class.soft)
                         table(of: place.class)
