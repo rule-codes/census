@@ -28,6 +28,7 @@
         ) {
             let catalogues = Kept<Census.Catalogue>()
             let works = Kept<Cardinal>()
+            let statuses = Cached<Census.Status>(ttl: .seconds(30))
             self.init(
                 worklist: { input throws(Census.Absence) in
                     if let repository = input.repository, Self.hides(hidden, repository) { throw .notFound }
@@ -180,27 +181,32 @@
                     return entry
                 },
                 status: { _ throws(Census.Absence) in
-                    let catalogue = try await Self.catalogue(on: database, hiding: hidden, keeping: catalogues)
-                    let listed = Swift.Set(catalogue.entries.map { $0.repository.underlying.lowercased() })
-                    let checks: [Census.Check]
-                    do throws(ISO.`9075`.Error) {
-                        checks = try await Census.Store(database).checks(repository: nil, kind: nil, state: nil)
-                            .filter { listed.contains($0.repository.underlying.lowercased()) }
-                    } catch {
-                        throw .unreadable
+                    try await statuses.value { () async throws(Census.Absence) in
+                        let catalogue = try await Self.catalogue(on: database, hiding: hidden, keeping: catalogues)
+                        let listed = Swift.Set(catalogue.entries.map { $0.repository.underlying.lowercased() })
+                        let checks: [Census.Check]
+                        do throws(ISO.`9075`.Error) {
+                            checks = try await Census.Store(database).checks(repository: nil, kind: nil, state: nil)
+                                .filter { listed.contains($0.repository.underlying.lowercased()) }
+                        } catch {
+                            throw .unreadable
+                        }
+                        // WHY: the work list takes seconds to read; its length is kept with the run it was read at.
+                        let latest = try await Self.runs(on: database).map(\.id).max { $0.underlying < $1.underlying }
+                        let work: Cardinal
+                        if let latest {
+                            work = try await works.value(of: latest) { () async throws(Census.Absence) in
+                                let (findings, depths) = try await Self.worklist(on: database, in: nil, hiding: hidden)
+                                let signals = try await Self.signals(on: database, of: nil, hiding: hidden)
+                                return Cardinal(Swift.UInt(Census.Worklist(findings, signals: signals, depths: depths).items.count))
+                            }
+                        } else {
+                            let (findings, depths) = try await Self.worklist(on: database, in: nil, hiding: hidden)
+                            let signals = try await Self.signals(on: database, of: nil, hiding: hidden)
+                            work = Cardinal(Swift.UInt(Census.Worklist(findings, signals: signals, depths: depths).items.count))
+                        }
+                        return Census.Status(packages: Cardinal(Swift.UInt(catalogue.entries.count)), checks: checks, work: work)
                     }
-                    // WHY: the work list takes seconds to read; its length is kept with the run it was read at.
-                    let latest = try await Self.runs(on: database).map(\.id).max { $0.underlying < $1.underlying }
-                    let work: Cardinal
-                    if let latest, let kept = await works.value(of: latest) {
-                        work = kept
-                    } else {
-                        let (findings, depths) = try await Self.worklist(on: database, in: nil, hiding: hidden)
-                        let signals = try await Self.signals(on: database, of: nil, hiding: hidden)
-                        work = Cardinal(Swift.UInt(Census.Worklist(findings, signals: signals, depths: depths).items.count))
-                        if let latest { await works.keep(work, of: latest) }
-                    }
-                    return Census.Status(packages: Cardinal(Swift.UInt(catalogue.entries.count)), checks: checks, work: work)
                 },
                 placement: { input throws(Census.Absence) in
                     let placed = try await Self.placements(
@@ -251,16 +257,15 @@
             keeping kept: Kept<Census.Catalogue>
         ) async throws(Census.Absence) -> Census.Catalogue {
             guard let latest = try await runs(on: database).map(\.id).max(by: { $0.underlying < $1.underlying }) else { return Census.Catalogue([]) }
-            if let catalogue = await kept.value(of: latest) { return catalogue }
-            let catalogue: Census.Catalogue
-            do throws(ISO.`9075`.Error) {
-                catalogue = try await Census.Rules(database).catalogue(in: latest)
-            } catch {
-                throw .unreadable
+            return try await kept.value(of: latest) { () async throws(Census.Absence) in
+                let catalogue: Census.Catalogue
+                do throws(ISO.`9075`.Error) {
+                    catalogue = try await Census.Rules(database).catalogue(in: latest)
+                } catch {
+                    throw .unreadable
+                }
+                return catalogue.without { hides(hidden, $0) }
             }
-            let shown = catalogue.without { hides(hidden, $0) }
-            await kept.keep(shown, of: latest)
-            return shown
         }
 
         /// What `rules` find in `run`, or in the latest run, without the packages of the hidden repositories. A run that

@@ -57,6 +57,14 @@ extension Census.Catalogue {
 }
 
 extension Census.Catalogue {
+    /// How entries within each class are ordered.
+    public enum Order: String, CaseIterable, Hashable, Sendable {
+        case name
+        case used
+        case depth
+        case products
+    }
+
     /// The catalogue without the repositories `hidden` says to leave out: neither as an entry nor in another entry's
     /// lists.
     public func without(_ hidden: (Census.Repository.ID) -> Bool) -> Self {
@@ -75,16 +83,49 @@ extension Census.Catalogue {
         )
     }
 
-    /// The entries of `class`, when one is given, and whose name holds `name`, when one is given, compared without
-    /// case.
+    /// The entries of `class`, when one is given, and whose name, description or products hold `name`, when one is
+    /// given, compared without case.
     public func filtered(class: Census.Repository.Class? = nil, name: String? = nil) -> Self {
         let asked = name.map { $0.lowercased() }.flatMap { $0.isEmpty ? nil : $0 }
         return Self(
             entries.filter { entry in
-                (`class`.map { $0 == entry.class } ?? true)
-                    && (asked.map { entry.name.lowercased().contains($0) } ?? true)
+                let matchesClass = `class`.map { $0 == entry.class } ?? true
+                let matchesName =
+                    asked.map { query in
+                        entry.name.lowercased().contains(query)
+                            || (entry.description?.lowercased().contains(query) ?? false)
+                            || entry.products.contains { $0.lowercased().contains(query) }
+                    } ?? true
+                return matchesClass && matchesName
             }
         )
+    }
+
+    /// The entries of `stated`, ordered by `order` (with name as tie-breaker).
+    public func entries(of stated: Census.Repository.Class, orderedBy order: Order = .name) -> [Entry] {
+        let matching = entries.filter { $0.class == stated }
+        switch order {
+        case .name:
+            return matching
+        case .used:
+            return matching.sorted {
+                $0.taken.count != $1.taken.count
+                    ? $0.taken.count > $1.taken.count
+                    : $0.name.lowercased().utf8.lexicographicallyPrecedes($1.name.lowercased().utf8)
+            }
+        case .depth:
+            return matching.sorted {
+                $0.depth != $1.depth
+                    ? $0.depth < $1.depth
+                    : $0.name.lowercased().utf8.lexicographicallyPrecedes($1.name.lowercased().utf8)
+            }
+        case .products:
+            return matching.sorted {
+                $0.products.count != $1.products.count
+                    ? $0.products.count > $1.products.count
+                    : $0.name.lowercased().utf8.lexicographicallyPrecedes($1.name.lowercased().utf8)
+            }
+        }
     }
 
     /// The entry of `repository`, compared as GitHub compares names; none when the catalogue holds none.

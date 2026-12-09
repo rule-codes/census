@@ -39,14 +39,15 @@
         }
 
         /// What each of `rules` finds in `run`, rule by rule in the order given, and each rule's findings in the rule's
-        /// own order. The graph is read once, when the first rule that needs it is asked.
+        /// own order. The graph is read once, when the first rule that needs it is asked, unless already given.
         public static func findings(
             of rules: [Census.Rule],
             in run: Census.Run.ID,
-            on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
+            on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable,
+            graph preloaded: Census.Graph? = nil
         ) throws(ISO.`9075`.Error) -> [Census.Finding] {
             var findings: [Census.Finding] = []
-            var graph: Census.Graph?
+            var graph: Census.Graph? = preloaded
             var traits: Census.Traits?
             for rule in rules {
                 if let statement = Census.Rule.statement(for: rule, in: run) {
@@ -73,6 +74,18 @@
                 nodes: try Census.Graph.nodes(of: run).fetch.all(connection).compactMap(Census.Node.init),
                 edges: try Census.Graph.edges(of: run).fetch.all(connection).map(Census.Edge.init),
                 candidates: try Census.Graph.candidates(of: run).fetch.all(connection).map(Census.Candidate.init)
+            )
+        }
+
+        /// The nodes and edges of `run`'s libraries without kind candidates: enough for the catalogue and depths.
+        public static func structure(
+            of run: Census.Run.ID,
+            on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
+        ) throws(ISO.`9075`.Error) -> Census.Graph {
+            .init(
+                nodes: try Census.Graph.nodes(of: run).fetch.all(connection).compactMap(Census.Node.init),
+                edges: try Census.Graph.edges(of: run).fetch.all(connection).map(Census.Edge.init),
+                candidates: []
             )
         }
 
@@ -128,7 +141,7 @@
                 for row in try Census.Catalogue.descriptions(of: asked).fetch.all(connection) {
                     descriptions[Census.Package.ID(row.package)] = row.name
                 }
-                return Census.Catalogue(try Self.graph(of: asked, on: connection), products: products, descriptions: descriptions)
+                return Census.Catalogue(try Self.structure(of: asked, on: connection), products: products, descriptions: descriptions)
             }
         }
     }
@@ -156,7 +169,7 @@
                 let asked = if let run { run } else { try Self.latest(on: connection) }
                 guard let asked else { return ([], [], [:]) }
                 let graph = try Self.graph(of: asked, on: connection)
-                return (try Self.findings(of: Census.Rule.allCases, in: asked, on: connection), graph.kinds, graph.depths)
+                return (try Self.findings(of: Census.Rule.allCases, in: asked, on: connection, graph: graph), graph.kinds, graph.depths)
             }
         }
     }

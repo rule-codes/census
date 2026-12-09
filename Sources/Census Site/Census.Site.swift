@@ -204,8 +204,8 @@
                     return Self.page(
                         in: setting,
                         title: "Packages",
-                        copy: Census.Pages.address(catalogue: input.stated, name: input.name, form: .json),
-                        content: Census.HTML.Catalogue(catalogue, of: whole, class: input.stated, name: input.name)
+                        copy: Census.Pages.address(catalogue: input.stated, name: input.name, order: asked.order, form: .json),
+                        content: Census.HTML.Catalogue(catalogue, of: whole, class: input.stated, name: input.name, order: asked.order ?? .name)
                     )
                 },
                 entry: { application in
@@ -213,11 +213,12 @@
                     if json { return Self.copy(JSON(entry, licence: licence)) }
                     let checks = try await pages.checks(repository: entry.repository, kind: nil, state: nil)
                     let lint = try await pages.lint(repository: entry.repository, tool: nil)
+                    let placement = try await Census.Pages.placed(entry.repository, in: pages)
                     return Self.page(
                         in: setting,
                         title: entry.name,
                         copy: Census.Pages.address(entry: entry.repository, form: .json),
-                        content: Census.HTML.Entry(entry, licence: licence, checks: checks, lint: lint)
+                        content: Census.HTML.Entry(entry, licence: licence, checks: checks, lint: lint, placement: placement)
                     )
                 },
                 status: { application in
@@ -254,8 +255,9 @@
     }
 
     extension Census.Site {
-        /// Every answer may be kept for a minute: the census changes with a run, at most every few minutes.
-        static let caching = "public, max-age=60"
+        /// Every answer may be kept for a minute and served stale while revalidating: the census changes with a run,
+        /// at most every few minutes.
+        static let caching = "public, max-age=60, stale-while-revalidate=300"
 
         static func copy(_ json: JSON) -> Answer {
             answer(.ok, type: "application/json", bytes: [Byte](utf8: json.serialize()))

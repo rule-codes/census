@@ -44,7 +44,16 @@ import Time
     @Test func `a class and a name each keep what they hold`() {
         #expect(Self.catalogue.filtered(class: .atom).entries.map(\.name) == ["array", "buffer"])
         #expect(Self.catalogue.filtered(name: "RFC").entries.map(\.name) == ["rfc-1"])
+        #expect(Self.catalogue.filtered(name: "invented").entries.map(\.name) == ["server"])
+        #expect(Self.catalogue.filtered(name: "Client").entries.map(\.name) == ["server"])
         #expect(Self.catalogue.filtered(class: .standard, name: "buffer").entries.isEmpty)
+    }
+
+    @Test func `entries of a class can be ordered by usage, depth or products`() {
+        #expect(Self.catalogue.entries(of: .atom, orderedBy: .name).map(\.name) == ["array", "buffer"])
+        #expect(Self.catalogue.entries(of: .atom, orderedBy: .used).map(\.name) == ["buffer", "array"])
+        #expect(Self.catalogue.entries(of: .composition, orderedBy: .depth).map(\.name) == ["server", "glue"])
+        #expect(Self.catalogue.entries(of: .composition, orderedBy: .products).map(\.name) == ["server", "glue"])
     }
 
     @Test func `a hidden repository is no entry and in no entry's lists`() {

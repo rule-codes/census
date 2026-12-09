@@ -11,12 +11,22 @@
         public struct Entry: Sendable {
             let entry: Census.Catalogue.Entry
             let licence: Census.Catalogue.Licence?
+            let placement: Census.Placement?
+            let rawChecks: [Census.Check]
             let checks: Table
             let lint: Lint
 
-            public init(_ entry: Census.Catalogue.Entry, licence: Census.Catalogue.Licence? = nil, checks: [Census.Check], lint: [Census.Lint]) {
+            public init(
+                _ entry: Census.Catalogue.Entry,
+                licence: Census.Catalogue.Licence? = nil,
+                checks: [Census.Check],
+                lint: [Census.Lint],
+                placement: Census.Placement? = nil
+            ) {
                 self.entry = entry
                 self.licence = licence
+                self.placement = placement
+                self.rawChecks = checks
                 self.checks = Table(
                     heads: ["Check", "State", "Since", "Detail"],
                     rows: checks.map { check in
@@ -32,6 +42,30 @@
         /// What the library is and where it sits, in one line.
         var summary: Swift.String {
             "A Swift package of class \(entry.class), at depth \(entry.depth)."
+        }
+
+        /// At-a-glance check counts and platform/Embedded metadata, when present.
+        var facts: [Swift.String] {
+            var parts: [Swift.String] = []
+            if !rawChecks.isEmpty {
+                let green = rawChecks.count { $0.state == .green }
+                let red = rawChecks.count { $0.state == .red }
+                let excepted = rawChecks.count { $0.state == .excepted }
+                var states: [Swift.String] = []
+                if green > 0 { states.append("\(green) green") }
+                if red > 0 { states.append("\(red) red") }
+                if excepted > 0 { states.append("\(excepted) excepted") }
+                if !states.isEmpty { parts.append("Checks: " + states.joined(separator: ", ")) }
+            }
+            if let statement = placement?.statement {
+                if !statement.platforms.isEmpty {
+                    parts.append("Platforms: " + statement.platforms.joined(separator: ", "))
+                }
+                if let embedded = statement.embeddedTarget, !embedded.isEmpty {
+                    parts.append("Embedded: " + embedded)
+                }
+            }
+            return parts
         }
 
         /// Where the library's source is.
@@ -60,6 +94,9 @@
             } else {
                 HTML.p { summary }.class(HTML.Site.Class.lead)
             }
+            if !facts.isEmpty {
+                HTML.p { facts.joined(separator: " · ") }.class(HTML.Site.Class.soft)
+            }
             HTML.p {
                 HTML.a(href: .init(value: source)) { "Source on GitHub" }
                 " · "
@@ -68,7 +105,7 @@
                 HTML.a(href: .init(value: Census.Pages.address(worklist: entry.repository))) { "Work list" }
             }
             HTML.h2 { "Use it" }
-            HTML.Site.Code(dependency)
+            HTML.Site.Code(dependency, copy: "Copy")
             if let licence {
                 HTML.h2 { "Licence" }
                 HTML.p {

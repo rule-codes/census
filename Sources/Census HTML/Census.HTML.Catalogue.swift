@@ -13,18 +13,21 @@
             let whole: Census.Catalogue
             let `class`: Census.Repository.Class?
             let name: Swift.String?
+            let order: Census.Catalogue.Order
 
             /// `shown` is what was asked, of `class` and `name`; `whole` every library, which the counts are of.
             public init(
                 _ shown: Census.Catalogue,
                 of whole: Census.Catalogue,
                 class: Census.Repository.Class? = nil,
-                name: Swift.String? = nil
+                name: Swift.String? = nil,
+                order: Census.Catalogue.Order = .name
             ) {
                 self.shown = shown
                 self.whole = whole
                 self.class = `class`
                 self.name = name
+                self.order = order
             }
         }
     }
@@ -50,11 +53,19 @@
             places.first { $0.class == stated }?.title ?? stated.description
         }
 
+        /// The orders a reader may choose, with their labels.
+        static let orders: [(order: Census.Catalogue.Order, label: Swift.String)] = [
+            (.name, "Name"),
+            (.used, "Most used"),
+            (.depth, "Depth"),
+            (.products, "Products"),
+        ]
+
         /// The libraries shown of `class`, as a table.
         func table(of stated: Census.Repository.Class) -> Census.HTML.Table {
             Census.HTML.Table(
                 heads: ["Package", "What it is", "Depth", "Products", "Depends on", "Used by"],
-                rows: shown.entries.filter { $0.class == stated }.map { entry in
+                rows: shown.entries(of: stated, orderedBy: order).map { entry in
                     Census.HTML.Row(
                         cells: [
                             entry.name, entry.description ?? "", Swift.String(entry.depth), Swift.String(entry.products.count),
@@ -62,7 +73,8 @@
                         ],
                         link: (0, Census.Pages.address(entry: entry.repository))
                     )
-                }
+                },
+                numbers: [2, 3, 4, 5]
             )
         }
 
@@ -79,12 +91,24 @@
             }
             .class(HTML.Site.Class.lead)
             HTML.Tag.Element(tag: "form") {
+                if let stated = self.class {
+                    HTML.Tag.Element<Never>(tag: "input")
+                        .attribute("type", "hidden")
+                        .attribute("name", "class")
+                        .attribute("value", stated.description)
+                }
+                if order != .name {
+                    HTML.Tag.Element<Never>(tag: "input")
+                        .attribute("type", "hidden")
+                        .attribute("name", "sort")
+                        .attribute("value", order.rawValue)
+                }
                 HTML.Tag.Element<Never>(tag: "input")
                     .attribute("type", "search")
                     .attribute("name", "name")
                     .attribute("value", name ?? "")
-                    .attribute("placeholder", "Find a package by name")
-                    .attribute("aria-label", "Find a package by name")
+                    .attribute("placeholder", "Find a package by name, description or product")
+                    .attribute("aria-label", "Find a package by name, description or product")
                     .class(HTML.Site.Class.field)
                 " "
                 HTML.Tag.Element(tag: "button") { "Find" }.attribute("type", "submit").class(
@@ -94,14 +118,30 @@
             .attribute("method", "get")
             .attribute("action", Census.Pages.address(catalogue: nil))
             HTML.p {
-                HTML.a(href: .init(value: Census.Pages.address(catalogue: nil))) {
+                HTML.a(href: .init(value: Census.Pages.address(catalogue: nil, name: name, order: order))) {
                     "All (\(whole.entries.count))"
                 }
                 Self.places.filter { count(of: $0.class) > 0 }.map { place in
                     HTML.span {
                         " · "
-                        HTML.a(href: .init(value: Census.Pages.address(catalogue: place.class))) {
+                        HTML.a(href: .init(value: Census.Pages.address(catalogue: place.class, name: name, order: order))) {
                             "\(place.title) (\(count(of: place.class)))"
+                        }
+                    }
+                }
+            }
+            .class(HTML.Site.Class.soft)
+            HTML.p {
+                "Order: "
+                Self.orders.enumerated().map { index, choice in
+                    HTML.span {
+                        if index > 0 { " · " }
+                        if choice.order == order {
+                            HTML.strong { choice.label }
+                        } else {
+                            HTML.a(href: .init(value: Census.Pages.address(catalogue: self.class, name: name, order: choice.order))) {
+                                choice.label
+                            }
                         }
                     }
                 }

@@ -23,10 +23,12 @@
         public struct Asked: Swift.Sendable {
             public let call: Call
             public let form: Form
+            public let order: Census.Catalogue.Order?
 
-            public init(call: Call, form: Form) {
+            public init(call: Call, form: Form, order: Census.Catalogue.Order? = nil) {
                 self.call = call
                 self.form = form
+                self.order = order
             }
         }
     }
@@ -65,7 +67,16 @@
                         else { return nil }
                         stated = named
                     }
-                    self.init(call: .catalogue(.init(stated: stated, name: query["name"].flatMap { $0.isEmpty ? nil : $0 })), form: form)
+                    var order: Census.Catalogue.Order?
+                    if let text = query["sort"], !text.isEmpty {
+                        guard let named = Census.Catalogue.Order(rawValue: text) else { return nil }
+                        order = named
+                    }
+                    self.init(
+                        call: .catalogue(.init(stated: stated, name: query["name"].flatMap { $0.isEmpty ? nil : $0 })),
+                        form: form,
+                        order: order
+                    )
 
                 case 1 where segments[0] == "status":
                     self.init(call: .status(.init()), form: form)
@@ -269,11 +280,18 @@
             return root + "/findings" + (form == .json ? ".json" : "") + (parameters.isEmpty ? "" : "?" + parameters.joined(separator: "&"))
         }
 
-        /// The address of the catalogue, of every class or of `class`, of every name or of those that hold `name`.
-        public static func address(catalogue stated: Census.Repository.Class?, name: Swift.String? = nil, form: Form = .page) -> Swift.String {
+        /// The address of the catalogue, of every class or of `class`, of every name or of those that hold `name`,
+        /// ordered by `order` when given.
+        public static func address(
+            catalogue stated: Census.Repository.Class?,
+            name: Swift.String? = nil,
+            order: Census.Catalogue.Order? = nil,
+            form: Form = .page
+        ) -> Swift.String {
             var parameters: [Swift.String] = []
             if let stated { parameters.append("class=\(stated.description)") }
             if let name, !name.isEmpty { parameters.append("name=\(Asked.encoded(name))") }
+            if let order, order != .name { parameters.append("sort=\(order.rawValue)") }
             return catalogue + (form == .json ? ".json" : "") + (parameters.isEmpty ? "" : "?" + parameters.joined(separator: "&"))
         }
 

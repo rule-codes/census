@@ -24,7 +24,8 @@
                             ],
                             link: (0, Census.Pages.address(checks: nil, kind: platform.kind))
                         )
-                    }
+                    },
+                    numbers: [1, 2, 3, 4]
                 )
             }
         }
