@@ -167,6 +167,24 @@ TABLE "results"
   "tests" INT
   "testSeconds" INT
   "seconds" INT
+TABLE "runCatalogue"
+  "run" INT NOT NULL
+  "repository" TEXT NOT NULL
+  "class" TEXT NOT NULL
+  "depth" INT NOT NULL
+  "description" TEXT
+  "platforms" TEXT NOT NULL
+  "embeddedTarget" TEXT
+  "products" TEXT NOT NULL
+  "takes" TEXT NOT NULL
+  "taken" TEXT NOT NULL
+TABLE "runDerived"
+  "run" INT NOT NULL
+TABLE "runFindings"
+  "run" INT NOT NULL
+  "rule" TEXT NOT NULL
+  "package" TEXT NOT NULL
+  "detail" TEXT NOT NULL
 TABLE "runMembers"
   "run" INT NOT NULL
   "revision" INT NOT NULL

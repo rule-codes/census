@@ -34,7 +34,7 @@
                 .map { stated -> ISO.`9075`.Fragment in "\(bind: stated.rawValue)" }
                 .joined(separator: ", ")
             return """
-                "placed" AS (
+                "placed" AS MATERIALIZED (
                     SELECT r."id" AS "id", m."origin" AS "origin", r."repository" AS "repository", r."concept" AS "concept",
                         r."class" AS "class"
                     FROM \(Census.Revision.Record.self) r
@@ -232,48 +232,55 @@
                     FROM "takes" e
                     JOIN "placed" t ON t."id" = e."target"
                     WHERE t."class" <> \(bind: Census.Repository.Class.atom.rawValue)
+                ),
+                "external" AS MATERIALIZED (
+                    SELECT DISTINCT e."revision" AS "revision", e."package" AS "package"
+                    FROM \(Census.Requirement.Record.self) e
+                    JOIN "placed" r ON r."id" = e."revision" AND r."class" = \(bind: Census.Repository.Class.composition.rawValue)
+                    JOIN \(Census.Target.Record.self) g
+                        ON g."revision" = e."revision" AND g."package" = e."package" AND g."name" = e."target"
+                    JOIN \(Census.Dependency.Record.self) d
+                        ON d."revision" = e."revision" AND d."package" = e."package" AND d."identity" = LOWER(e."provider")
+                    LEFT JOIN "placed" t ON t."origin" = d."repository"
+                    WHERE e."kind" = \(bind: Census.Requirement.Kind.product.rawValue)
+                        AND g."kind" = 'regular' AND NOT \(suffix(#"g."name""#, " Test Support"))
+                        AND d."repository" IS NOT NULL
+                        AND t."id" IS NULL
+                ),
+                "primaryTarget" AS MATERIALIZED (
+                    SELECT DISTINCT c."revision" AS "revision", c."package" AS "package"
+                    FROM \(Census.Target.Record.self) c
+                    JOIN "placed" r ON r."id" = c."revision" AND r."class" = \(bind: Census.Repository.Class.composition.rawValue)
+                    WHERE \(shipped("c")) AND c."concept" = r."concept"
+                ),
+                "framework" AS MATERIALIZED (
+                    SELECT DISTINCT i."revision" AS "revision", i."package" AS "package"
+                    FROM \(Census.Import.Record.self) i
+                    JOIN "placed" r ON r."id" = i."revision" AND r."class" = \(bind: Census.Repository.Class.composition.rawValue)
+                    JOIN \(Census.Target.Record.self) g
+                        ON g."revision" = i."revision" AND g."package" = i."package" AND g."name" = i."target"
+                    LEFT JOIN "primaryTarget" pt ON pt."revision" = i."revision" AND pt."package" = i."package"
+                    WHERE \(shipped("g"))
+                        AND i."module" IN (\(frameworks))
+                        AND (g."concept" = r."concept" OR pt."package" IS NULL)
+                        AND NOT EXISTS (
+                            SELECT 1 FROM \(Census.Requirement.Record.self) e
+                            WHERE e."revision" = i."revision" AND e."package" = i."package" AND e."target" = i."target"
+                                AND REPLACE(e."name", ' ', '_') = i."module"
+                        )
                 )
                 SELECT \(bind: Census.Rule.classPlacement.rawValue) AS "rule", o."package" AS "package",
                     \(bind: Census.Repository.Class.atom.rawValue) AS "detail"
                 FROM \(Census.Package.Record.self) o
                 JOIN "placed" r ON r."id" = o."revision"
                 LEFT JOIN "high" h ON h."revision" = o."revision" AND h."package" = o."package"
-                WHERE NOT o."isNested" AND r."class" = \(bind: Census.Repository.Class.composition.rawValue) AND h."package" IS NULL
+                LEFT JOIN "external" x ON x."revision" = o."revision" AND x."package" = o."package"
+                LEFT JOIN "framework" fw ON fw."revision" = o."revision" AND fw."package" = o."package"
+                WHERE NOT o."isNested" AND r."class" = \(bind: Census.Repository.Class.composition.rawValue)
+                    AND h."package" IS NULL AND x."package" IS NULL AND fw."package" IS NULL
                     AND EXISTS (
                         SELECT 1 FROM \(Census.Target.Record.self) g
                         WHERE g."revision" = o."revision" AND g."package" = o."package" AND \(shipped("g"))
-                    )
-                    AND NOT EXISTS (
-                        SELECT 1 FROM \(Census.Requirement.Record.self) e
-                        JOIN \(Census.Target.Record.self) g
-                            ON g."revision" = e."revision" AND g."package" = e."package" AND g."name" = e."target"
-                        JOIN \(Census.Dependency.Record.self) d
-                            ON d."revision" = e."revision" AND d."package" = e."package" AND d."identity" = LOWER(e."provider")
-                        WHERE e."revision" = o."revision" AND e."package" = o."package"
-                            AND e."kind" = \(bind: Census.Requirement.Kind.product.rawValue)
-                            AND g."kind" = 'regular' AND NOT \(suffix(#"g."name""#, " Test Support"))
-                            AND d."repository" IS NOT NULL
-                            AND NOT EXISTS (SELECT 1 FROM "placed" t WHERE t."origin" = d."repository")
-                    )
-                    AND NOT EXISTS (
-                        SELECT 1 FROM \(Census.Import.Record.self) i
-                        JOIN \(Census.Target.Record.self) g
-                            ON g."revision" = i."revision" AND g."package" = i."package" AND g."name" = i."target"
-                        WHERE i."revision" = o."revision" AND i."package" = o."package" AND \(shipped("g"))
-                            AND i."module" IN (\(frameworks))
-                            AND NOT EXISTS (
-                                SELECT 1 FROM \(Census.Requirement.Record.self) e
-                                WHERE e."revision" = i."revision" AND e."package" = i."package" AND e."target" = i."target"
-                                    AND REPLACE(e."name", ' ', '_') = i."module"
-                            )
-                            AND (
-                                g."concept" = r."concept"
-                                OR NOT EXISTS (
-                                    SELECT 1 FROM \(Census.Target.Record.self) c
-                                    WHERE c."revision" = o."revision" AND c."package" = o."package" AND \(shipped("c"))
-                                        AND c."concept" = r."concept"
-                                )
-                            )
                     )
                 """,
                 as: Census.Finding.Record.self

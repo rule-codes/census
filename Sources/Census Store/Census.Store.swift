@@ -1,6 +1,7 @@
 #if Store
     public import Cardinal
     public import Census
+    import Census_Rules
     import Census_SQL
     import Census_Schema
     import Git
@@ -57,13 +58,16 @@
             _ reading: Census.Run.Reading,
             on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
         ) throws(ISO.`9075`.Error) -> Census.Run.Ingestion {
-            try ingest(reading, into: nil, on: connection)
+            let ingestion = try store(reading, into: nil, on: connection)
+            try proceed()
+            try Census.Rules<Database>.derive(run: ingestion.run, on: connection)
+            return ingestion
         }
 
         /// Stores `reading` as a new run, or, when `existing` is given, adds it to that run: a revision it reads takes
         /// the place of the one the run held of its repository. Only the clean revisions of the repositories read are
         /// looked up, so the work grows with the reading and not with the store.
-        static func ingest(
+        static func store(
             _ reading: Census.Run.Reading,
             into existing: Census.Run.ID?,
             on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
@@ -304,6 +308,8 @@
             if kept < runs.count {
                 let oldest = runs[kept - 1]
                 try proceed()
+                try Census.Rules<Database>.pruneDerived(before: oldest, on: connection)
+                try proceed()
                 try #sql(
                     """
                     DELETE FROM \(Census.Run.Member.self) WHERE "run" < \(bind: oldest)
@@ -395,8 +401,12 @@
         ) throws(ISO.`9075`.Error) -> Census.Run.Ingestion {
             let latest = try Census.Run.Record.select { $0.id.max() }.fetch.one(connection).flatMap { $0 }
             let carried = run?.underlying ?? latest
-            let ingestion = try Self.ingest(reading, on: connection)
-            guard let carried else { return ingestion }
+            let ingestion = try Self.store(reading, into: nil, on: connection)
+            guard let carried else {
+                try proceed()
+                try Census.Rules<Database>.derive(run: ingestion.run, on: connection)
+                return ingestion
+            }
             try proceed()
             try #sql(
                 """
@@ -432,6 +442,8 @@
                 }
                 try leave(ingestion.run, repositories: leaving.map(\.repository), on: connection)
             }
+            try proceed()
+            try Census.Rules<Database>.derive(run: ingestion.run, on: connection)
             let held = try Census.Run.Member.where { $0.run.eq(ingestion.run.underlying) }.fetch.count(connection)
             let known = Swift.max(0, Swift.Int(clamping: held) - Swift.Int(clamping: ingestion.stored))
             return .init(run: ingestion.run, stored: ingestion.stored, known: Cardinal(Swift.UInt(known)))
@@ -461,7 +473,11 @@
                 let latest = try Census.Run.Record.where({ $0.id.eq(last) }).fetch.one(connection),
                 latest.name == reading.name
             {
-                return try Self.ingest(reading, into: .init(latest.id), on: connection)
+                let run = Census.Run.ID(latest.id)
+                let ingestion = try Self.store(reading, into: run, on: connection)
+                try proceed()
+                try Census.Rules<Database>.derive(run: run, on: connection)
+                return ingestion
             }
             return try Self.ingest(reading, carrying: nil, within: fleet, on: connection)
         }
@@ -1090,6 +1106,7 @@
                 }
             }
             try held.write(on: connection)
+            try refreshDerived(on: connection)
             return Cardinal(Swift.UInt(listed.count))
         }
 
@@ -1144,7 +1161,20 @@
             guard unplaced.isEmpty else { return .failure(.init(unplaced: unplaced)) }
             try held.write(on: connection)
             try clear(statements.filter { $0.1.class == nil }.map(\.0), on: connection)
+            try refreshDerived(on: connection)
             return .success(Cardinal(Swift.UInt(statements.count)))
+        }
+
+        /// Clears stale derived tables across runs and re-derives the latest run after placements change.
+        static func refreshDerived(
+            on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
+        ) throws(ISO.`9075`.Error) {
+            try proceed()
+            try Census.Rules<Database>.clearDerived(on: connection)
+            if let latest = try Census.Rules<Database>.latest(on: connection) {
+                try proceed()
+                try Census.Rules<Database>.derive(run: latest, on: connection)
+            }
         }
 
         /// Takes the class from each revision of `repositories`: the inventory states none of them.

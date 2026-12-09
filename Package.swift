@@ -30,7 +30,7 @@ let package = Package(
     traits: [
         .trait(name: "SQL", description: "Census SQL: the census's records as SQL tables"),
         .trait(name: "Schema", description: "Census Schema: the migrations of the census's database"),
-        .trait(name: "Store", description: "Census Store: a census held in a database", enabledTraits: ["SQL", "Schema"]),
+        .trait(name: "Store", description: "Census Store: a census held in a database", enabledTraits: ["SQL", "Schema", "Rules"]),
         .trait(name: "Rules", description: "Census Rules: the fleet's rules answered over a store", enabledTraits: ["SQL"]),
         .trait(name: "Inventory", description: "Census Inventory: a census read from and written to tables"),
         .trait(name: "Reader", description: "Census Reader: a census read from the fleet's checkouts", enabledTraits: ["Inventory"]),
@@ -126,6 +126,7 @@ let package = Package(
                 .target(name: "Census"),
                 .target(name: "Census SQL"),
                 .target(name: "Census Schema"),
+                .target(name: "Census Rules"),
                 .product(name: "SQL", package: "sql"),
                 .product(name: "SQL Migrations", package: "sql"),
                 .product(name: "ISO 9075 Call-Level Interface", package: "iso-9075"),
@@ -141,6 +142,7 @@ let package = Package(
                 .target(name: "Census"),
                 .target(name: "Census SQL"),
                 .product(name: "SQL", package: "sql"),
+                .product(name: "SQL Macros", package: "sql"),
                 .product(name: "ISO 9075 Call-Level Interface", package: "iso-9075"),
                 .product(name: "Tagged", package: "tagged"),
             ]

@@ -11,7 +11,7 @@
 
     @Suite(.timeLimit(.minutes(1))) struct `Census_Schema Tests` {
         @Test func `the migrator holds one migration per version, in order`() {
-            #expect(Census_Schema::Census_Schema.migrator(for: SQLite.Database.self).names == ["Census 1", "Census 2", "Census 3", "Census 4", "Census 5", "Census 6", "Census 7", "Census 8", "Census 9", "Census 10", "Census 11", "Census 12", "Census 13", "Census 14"])
+            #expect(Census_Schema::Census_Schema.migrator(for: SQLite.Database.self).names == ["Census 1", "Census 2", "Census 3", "Census 4", "Census 5", "Census 6", "Census 7", "Census 8", "Census 9", "Census 10", "Census 11", "Census 12", "Census 13", "Census 14", "Census 15"])
         }
 
         /// The tables and columns a fresh SQLite database holds, against `__Snapshots__/schema.txt`. A change of schema
