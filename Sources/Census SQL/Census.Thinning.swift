@@ -46,7 +46,7 @@
                 JOIN "downstream" d ON d."id" = g."revision"
                 JOIN \(Census.Package.Record.self) o
                     ON o."revision" = g."revision" AND o."package" = g."package" AND NOT o."isFixture"
-                WHERE g."kind" = 'regular' AND NOT \(Census.Rule.suffix(#"g."name""#, " Test Support"))
+                WHERE g."kind" IN ('regular', 'executable') AND NOT \(Census.Rule.suffix(#"g."name""#, " Test Support"))
                 """,
                 as: TargetRecord.self
             )
@@ -65,7 +65,7 @@
                     ON o."revision" = i."revision" AND o."package" = i."package" AND NOT o."isFixture"
                 JOIN \(Census.Target.Record.self) g
                     ON g."revision" = i."revision" AND g."package" = i."package" AND g."name" = i."target"
-                WHERE g."kind" = 'regular' AND NOT \(Census.Rule.suffix(#"g."name""#, " Test Support"))
+                WHERE g."kind" IN ('regular', 'executable') AND NOT \(Census.Rule.suffix(#"g."name""#, " Test Support"))
                 GROUP BY d."repository", i."target", i."module"
                 """,
                 as: ImportRecord.self

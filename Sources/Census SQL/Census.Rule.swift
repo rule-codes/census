@@ -423,7 +423,18 @@
                     e."targetRepository" || ' (product depends on ' || e."targetClass" || ')' AS "detail"
                 FROM "edges" e
                 WHERE e."sourceClass" = \(bind: Census.Repository.Class.product.rawValue)
-                    AND e."targetClass" IN (\(bind: Census.Repository.Class.instance.rawValue), \(bind: Census.Repository.Class.host.rawValue))
+                    AND e."targetClass" IN (
+                        \(bind: Census.Repository.Class.instance.rawValue),
+                        \(bind: Census.Repository.Class.host.rawValue),
+                        \(bind: Census.Repository.Class.statute.rawValue),
+                        \(bind: Census.Repository.Class.statuteComposition.rawValue)
+                    )
+                UNION
+                SELECT DISTINCT \(bind: Census.Rule.productBoundary.rawValue) AS "rule", e."package" AS "package",
+                    e."targetRepository" || ' (host depends on host)' AS "detail"
+                FROM "edges" e
+                WHERE e."sourceClass" = \(bind: Census.Repository.Class.host.rawValue)
+                    AND e."targetClass" = \(bind: Census.Repository.Class.host.rawValue)
                 UNION
                 SELECT DISTINCT \(bind: Census.Rule.productBoundary.rawValue) AS "rule", e."package" AS "package",
                     e."targetRepository" || ': ' || e."product" || ' (internal product target)' AS "detail"
