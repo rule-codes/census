@@ -49,7 +49,7 @@
             let own = await site.answer(request)
             #expect(Self.text(own).contains("<a class=\"site-mark\" href=\"/packages\">census</a>"))
             #expect(Self.text(own).contains("<main class=\"site-main site-wide\">"))
-            #expect(own?.headers[.cacheControl].first?.rawValue == "public, max-age=60")
+            #expect(own?.headers[.cacheControl].first?.rawValue == "public, max-age=60, stale-while-revalidate=300")
             var setting = HTML.Site.Setting(mark: .init("example", to: "/"), labels: Census.HTML.setting.frame.sidebar.labels)
             setting.frame.sidebar.rows = [.init(.init("Packages", to: "/packages"), glyph: HTML.Site.Glyph.side)]
             let guest = await site.answer(request, in: setting)
@@ -57,7 +57,7 @@
             #expect(Self.text(guest).contains("<a class=\"site-row site-on\" aria-current=\"page\" href=\"/packages\">"))
             #expect(Self.text(guest).contains("<nav class=\"site-chips\"><a aria-current=\"page\" href=\"/packages\">Packages</a>"))
             #expect(Self.text(guest).contains("<title>Work list · example</title>"))
-            #expect(guest?.headers[.cacheControl].first?.rawValue == "public, max-age=60")
+            #expect(guest?.headers[.cacheControl].first?.rawValue == "public, max-age=60, stale-while-revalidate=300")
             setting.frame.sidebar.person = .member(.init(name: "Ada", account: .init("Account", to: "/account"), exit: .init("Sign out", action: "/sign-out")))
             let member = await site.answer(request, in: setting)
             #expect(Self.text(member).contains("<b>Ada</b>"))
@@ -86,6 +86,35 @@
             #expect(copy.contains("\"licence\":{\"text\":\"Free under an invented licence.\",\"address\":\"/licence\"}"))
             let (plain, _) = try await Self.site()
             #expect(!Self.text(await Self.get("/packages/\(first.repository.underlying)", from: plain)).contains("<h2>Licence</h2>"))
+        }
+
+        @Test func `placement description and platform filter chips update catalogue without re-ingest`() async throws {
+            let database = try SQLite.Database()
+            let store = Census.Store(database)
+            try await store.install()
+            var reading = Census.Run.Reading.unsound
+            for index in reading.revisions.indices { reading.revisions[index].description = "Old revision line." }
+            _ = try await store.ingest(reading)
+            let pages = Census.Pages(database, hiding: [])
+            let site = Census.Site(pages: pages)
+            let first = try #require(try await pages.catalogue(stated: nil, name: nil).entries.first)
+            let slug = try #require(GitHub.Repository.Slug(first.repository.underlying))
+            #expect(first.description == "Old revision line.")
+            _ = try await store.state(
+                [(slug, .init(class: first.class, platforms: ["apple"]))],
+                placing: [.init(repository: slug, visibility: .public, archived: false, description: "Fresh placement line.")],
+                at: .init(secondsSinceUnixEpoch: 10)
+            )
+            let updatedPage = Self.text(await Self.get("/packages", from: site))
+            #expect(updatedPage.contains("Fresh placement line."))
+            #expect(updatedPage.contains("Platform:"))
+            #expect(updatedPage.contains("href=\"/packages?platform=embedded\""))
+            let linuxJSON = Self.text(await Self.get("/packages.json?platform=linux", from: site))
+            #expect(!linuxJSON.contains("\"repository\":\"\(first.repository.underlying)\""))
+            let appleJSON = Self.text(await Self.get("/packages.json?platform=apple", from: site))
+            #expect(appleJSON.contains("\"repository\":\"\(first.repository.underlying)\""))
+            let badPlatform = await Self.get("/packages?platform=unknown", from: site)
+            #expect(badPlatform == nil)
         }
 
         @Test func `the catalogue, a library and the status are pages, copies and tools; a hidden library is in none`() async throws {

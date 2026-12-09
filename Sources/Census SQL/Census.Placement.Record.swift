@@ -16,6 +16,8 @@
             public let name: String
             public let visibility: String
             public let archived: Bool
+            /// What the repository is, in one line, as GitHub lists it; none when GitHub states none.
+            public let description: String?
             /// The class the inventory states; none when it states none.
             public let `class`: String?
             /// The family of its README; none when none is stated.
@@ -38,6 +40,7 @@
                 name = placement.repository.name.underlying
                 visibility = placement.visibility.rawValue
                 archived = placement.archived
+                description = placement.description
                 let statement = placement.statement
                 `class` = statement.class?.rawValue
                 readme = statement.readme
@@ -65,6 +68,7 @@
                 repository: GitHub.Repository.Slug(owner: .init(record.owner), name: .init(record.name)),
                 visibility: visibility,
                 archived: record.archived,
+                description: record.description,
                 statement: .init(
                     class: stated,
                     readme: record.readme,
@@ -79,7 +83,8 @@
     }
 
     extension Census.Placement.Record {
-        /// The row with what `other` states in the place of what it states: where it is held, and when, stay its own.
+        /// The row with what `other` states in the place of what it states: where it is held, its description, and
+        /// when, stay its own.
         public func stating(_ other: Self) -> Self {
             guard let placement = Census.Placement(self), let stated = Census.Placement(other) else { return self }
             return .init(
@@ -87,6 +92,7 @@
                     repository: placement.repository,
                     visibility: placement.visibility,
                     archived: placement.archived,
+                    description: placement.description,
                     statement: stated.statement
                 ),
                 at: at

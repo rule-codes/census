@@ -141,7 +141,21 @@
                 for row in try Census.Catalogue.descriptions(of: asked).fetch.all(connection) {
                     descriptions[Census.Package.ID(row.package)] = row.name
                 }
-                return Census.Catalogue(try Self.structure(of: asked, on: connection), products: products, descriptions: descriptions)
+                var platforms: [Census.Package.ID: [String]] = [:]
+                for row in try Census.Catalogue.platforms(of: asked).fetch.all(connection) {
+                    platforms[Census.Package.ID(row.package)] = row.name.split(separator: ",").map(String.init)
+                }
+                var embeddedTargets: [Census.Package.ID: String] = [:]
+                for row in try Census.Catalogue.embedded(of: asked).fetch.all(connection) {
+                    embeddedTargets[Census.Package.ID(row.package)] = row.name
+                }
+                return Census.Catalogue(
+                    try Self.structure(of: asked, on: connection),
+                    products: products,
+                    descriptions: descriptions,
+                    platforms: platforms,
+                    embeddedTargets: embeddedTargets
+                )
             }
         }
     }

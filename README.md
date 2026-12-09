@@ -350,13 +350,13 @@ refused.
 ## What the census takes from rule.codes, and what it stands in for
 
 Nothing here is a second implementation of something a rule.codes package has. A fact's fields are rule.codes types
-where one exists: `Package.Name`, `Product.Name`, `Target.Name` (swift-package); `Target.Kind`, `Product.Kind` and a
-dependency's `Identity` (swift-spm-standard); `Version.Tools`; `Text.Line.Number`; `Path`; `Cardinal`;
+where one exists: `Package.Name`, `Product.Name`, `Target.Name` (package); `Target.Kind`, `Product.Kind` and a
+dependency's `Identity` (package-manager); `Version.Tools`; `Text.Line.Number`; `Path`; `Cardinal`;
 `Git.Object.ID`; `GitHub.Repository.Slug`, read from a remote by its own `init?(remote:)`, and `GitHub.Owner.Login`;
 `Package.Concept`, the concept a package's, a product's, a target's and a type's name claim; `Time.Instant`. Metadata
-is read by swift-yaml. Git is swift-git's `Git.Client`,
-JSON swift-json, files swift-file-system, arguments swift-arguments, the databases swift-sqlite and swift-postgresql
-behind the ISO 9075 call-level interface, and the clock swift-kernel's.
+is read by yaml. Git is git's `Git.Client`,
+JSON json, files file-system, arguments command, the databases sqlite and postgresql
+behind the ISO 9075 call-level interface, and the clock kernel's.
 
 Two things are stand-ins, each marked where it is declared with what must change and where:
 
@@ -371,7 +371,7 @@ laid out as GitHub lays out repositories. A remote on any other host than github
 
 What rule.codes lacks, and the census does without rather than build:
 
-- swift-git's `fetch` takes no depth, so a clone that is fetched grows by the commits pushed since; and nothing in
+- git's `fetch` takes no depth, so a clone that is fetched grows by the commits pushed since; and nothing in
   `Git.Client` asks a remote which branch is its default, so a clone follows the branch it was made at.
 - `Command.main` prints a command's failure on standard output. The commands say theirs on standard error and leave
   through `Command.Error.exit`.

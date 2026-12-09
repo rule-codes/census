@@ -131,6 +131,7 @@ TABLE "placements"
   "upstream" TEXT
   "matches" TEXT
   "ci" TEXT
+  "description" TEXT
 TABLE "products"
   "revision" INT NOT NULL
   "package" TEXT NOT NULL

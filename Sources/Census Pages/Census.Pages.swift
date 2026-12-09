@@ -26,7 +26,7 @@
             showing visibilities: Swift.Set<GitHub.Repository.Visibility> = [.public],
             measuring size: (@Sendable () async -> Cardinal?)? = nil
         ) {
-            let catalogues = Kept<Census.Run.ID, Census.Catalogue>()
+            let catalogues = Kept<Swift.String, Census.Catalogue>()
             let works = Kept<Census.Run.ID, Cardinal>()
             let statuses = Kept<Swift.String, Census.Status>()
             self.init(
@@ -257,14 +257,21 @@
         }
 
         /// The catalogue of the latest run without the repositories `hidden` names; empty when no run is stored. It is
-        /// read once per run: `kept` holds it until a later run is stored.
+        /// read once per run and placement timestamp: `kept` holds it until a later run or placement sync is stored.
         static func catalogue<Database: ISO.`9075`.Database>(
             on database: Database,
             hiding hidden: Swift.Set<Census.Repository.ID>,
-            keeping kept: Kept<Census.Run.ID, Census.Catalogue>
+            keeping kept: Kept<Swift.String, Census.Catalogue>
         ) async throws(Census.Absence) -> Census.Catalogue {
             guard let latest = try await runs(on: database).map(\.id).max(by: { $0.underlying < $1.underlying }) else { return Census.Catalogue([]) }
-            return try await kept.value(of: latest) { () async throws(Census.Absence) in
+            let placedAt: Int64?
+            do throws(ISO.`9075`.Error) {
+                placedAt = try await Census.Store(database).placed()
+            } catch {
+                throw .unreadable
+            }
+            let revision = "\(latest.underlying):\(placedAt ?? 0)"
+            return try await kept.value(of: revision) { () async throws(Census.Absence) in
                 let catalogue: Census.Catalogue
                 do throws(ISO.`9075`.Error) {
                     catalogue = try await Census.Rules(database).catalogue(in: latest)

@@ -13,20 +13,23 @@
             let whole: Census.Catalogue
             let `class`: Census.Repository.Class?
             let name: Swift.String?
+            let platform: Census.Catalogue.Platform?
             let order: Census.Catalogue.Order
 
-            /// `shown` is what was asked, of `class` and `name`; `whole` every library, which the counts are of.
+            /// `shown` is what was asked, of `class`, `name` and `platform`; `whole` every library, which the counts are of.
             public init(
                 _ shown: Census.Catalogue,
                 of whole: Census.Catalogue,
                 class: Census.Repository.Class? = nil,
                 name: Swift.String? = nil,
+                platform: Census.Catalogue.Platform? = nil,
                 order: Census.Catalogue.Order = .name
             ) {
                 self.shown = shown
                 self.whole = whole
                 self.class = `class`
                 self.name = name
+                self.platform = platform
                 self.order = order
             }
         }
@@ -60,6 +63,19 @@
             (.depth, "Depth"),
             (.products, "Products"),
         ]
+
+        /// The target platforms a reader may filter by, with their labels.
+        static let platforms: [(platform: Census.Catalogue.Platform, label: Swift.String)] = [
+            (.apple, "Apple"),
+            (.linux, "Linux"),
+            (.windows, "Windows"),
+            (.embedded, "Embedded"),
+        ]
+
+        /// How many libraries of every name target `platform`.
+        func count(for platform: Census.Catalogue.Platform) -> Swift.Int {
+            whole.entries.count { $0.supports(platform) }
+        }
 
         /// The libraries shown of `class`, as a table.
         func table(of stated: Census.Repository.Class) -> Census.HTML.Table {
@@ -97,6 +113,12 @@
                         .attribute("name", "class")
                         .attribute("value", stated.description)
                 }
+                if let platform {
+                    HTML.Tag.Element<Never>(tag: "input")
+                        .attribute("type", "hidden")
+                        .attribute("name", "platform")
+                        .attribute("value", platform.rawValue)
+                }
                 if order != .name {
                     HTML.Tag.Element<Never>(tag: "input")
                         .attribute("type", "hidden")
@@ -118,14 +140,54 @@
             .attribute("method", "get")
             .attribute("action", Census.Pages.address(catalogue: nil))
             HTML.p {
-                HTML.a(href: .init(value: Census.Pages.address(catalogue: nil, name: name, order: order))) {
-                    "All (\(whole.entries.count))"
+                if self.class == nil {
+                    HTML.strong { "All (\(whole.entries.count))" }
+                } else {
+                    HTML.a(href: .init(value: Census.Pages.address(catalogue: nil, name: name, platform: platform, order: order))) {
+                        "All (\(whole.entries.count))"
+                    }
                 }
                 Self.places.filter { count(of: $0.class) > 0 }.map { place in
                     HTML.span {
                         " · "
-                        HTML.a(href: .init(value: Census.Pages.address(catalogue: place.class, name: name, order: order))) {
-                            "\(place.title) (\(count(of: place.class)))"
+                        if self.class == place.class {
+                            HTML.strong { "\(place.title) (\(count(of: place.class)))" }
+                        } else {
+                            HTML.a(href: .init(value: Census.Pages.address(catalogue: place.class, name: name, platform: platform, order: order))) {
+                                "\(place.title) (\(count(of: place.class)))"
+                            }
+                        }
+                    }
+                }
+            }
+            .class(HTML.Site.Class.soft)
+            HTML.p {
+                "Platform: "
+                if platform == nil {
+                    HTML.strong { "All" }
+                } else {
+                    HTML.a(href: .init(value: Census.Pages.address(catalogue: self.class, name: name, platform: nil, order: order))) {
+                        "All"
+                    }
+                }
+                Self.platforms.map { choice in
+                    HTML.span {
+                        " · "
+                        if choice.platform == platform {
+                            HTML.strong { "\(choice.label) (\(count(for: choice.platform)))" }
+                        } else {
+                            HTML.a(
+                                href: .init(
+                                    value: Census.Pages.address(
+                                        catalogue: self.class,
+                                        name: name,
+                                        platform: choice.platform,
+                                        order: order
+                                    )
+                                )
+                            ) {
+                                "\(choice.label) (\(count(for: choice.platform)))"
+                            }
                         }
                     }
                 }
@@ -139,7 +201,16 @@
                         if choice.order == order {
                             HTML.strong { choice.label }
                         } else {
-                            HTML.a(href: .init(value: Census.Pages.address(catalogue: self.class, name: name, order: choice.order))) {
+                            HTML.a(
+                                href: .init(
+                                    value: Census.Pages.address(
+                                        catalogue: self.class,
+                                        name: name,
+                                        platform: platform,
+                                        order: choice.order
+                                    )
+                                )
+                            ) {
                                 choice.label
                             }
                         }

@@ -220,9 +220,10 @@
         }
 
         /// A repository of census's inventory: `repository` as `owner/name`, `owner`, `visibility` (public, private or
-        /// internal), whether it is `archived`, its `class`, null when none is stated; what else is stated of it, each
-        /// left out when nothing is: `readme` (its README's family), `platforms` (a list), `embedded-target`,
-        /// `upstream`, `matches` and `ci`; and its `depth` in the latest run, left out when it has none.
+        /// internal), whether it is `archived`, its `class`, null when none is stated; its `description`, left out when
+        /// none is stated; what else is stated of it, each left out when nothing is: `readme` (its README's family),
+        /// `platforms` (a list), `embedded-target`, `upstream`, `matches` and `ci`; and its `depth` in the latest run,
+        /// left out when it has none.
         public init(_ placement: Census.Placement) {
             let statement = placement.statement
             var fields: [(Swift.String, Census.Inventory.Field)] = [
@@ -232,6 +233,7 @@
                 ("archived", .flag(placement.archived)),
                 ("class", statement.class.map { .init(word: $0) } ?? .absent),
             ]
+            if let description = placement.description { fields.append(("description", .text(description))) }
             if let readme = statement.readme { fields.append(("readme", .text(readme))) }
             if !statement.platforms.isEmpty { fields.append(("platforms", .list(statement.platforms))) }
             if let target = statement.embeddedTarget { fields.append(("embedded-target", .text(target))) }

@@ -39,8 +39,17 @@
                     throw .placement("\(repository) has no visibility this census knows")
                 }
                 guard let archived = Bool(row["archived"]) else { throw .placement("\(repository) does not say whether it is archived") }
+                let description =
+                    row["description"].isString && !Swift.String(row["description"]).isEmpty
+                    ? Swift.String(row["description"]) : nil
                 placements.append(
-                    .init(repository: repository, visibility: visibility, archived: archived, statement: try .init(row, of: repository))
+                    .init(
+                        repository: repository,
+                        visibility: visibility,
+                        archived: archived,
+                        description: description,
+                        statement: try .init(row, of: repository)
+                    )
                 )
             }
             self.init(

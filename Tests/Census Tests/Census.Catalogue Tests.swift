@@ -20,7 +20,9 @@ import Time
         return Census.Catalogue(
             .init(nodes: nodes, edges: edges, candidates: []),
             products: ["invented/server": ["Server", "Client"]],
-            descriptions: ["invented/server": "An invented server."]
+            descriptions: ["invented/server": "An invented server."],
+            platforms: ["invented/server": ["apple", "linux"], "invented/glue": ["apple"]],
+            embeddedTargets: ["invented/rfc-1": "RFC1"]
         )
     }()
 
@@ -47,6 +49,14 @@ import Time
         #expect(Self.catalogue.filtered(name: "invented").entries.map(\.name) == ["server"])
         #expect(Self.catalogue.filtered(name: "Client").entries.map(\.name) == ["server"])
         #expect(Self.catalogue.filtered(class: .standard, name: "buffer").entries.isEmpty)
+    }
+
+    @Test func `a platform filter keeps only entries targeting that platform`() {
+        #expect(Self.catalogue.filtered(platform: .apple).entries.map(\.name) == ["array", "buffer", "rfc-1", "glue", "server"])
+        #expect(Self.catalogue.filtered(platform: .linux).entries.map(\.name) == ["array", "buffer", "rfc-1", "server"])
+        #expect(Self.catalogue.filtered(platform: .windows).entries.map(\.name) == ["array", "buffer", "rfc-1"])
+        #expect(Self.catalogue.filtered(platform: .embedded).entries.map(\.name) == ["array", "buffer", "rfc-1"])
+        #expect(Self.catalogue.filtered(class: .standard, platform: .embedded).entries.map(\.name) == ["rfc-1"])
     }
 
     @Test func `entries of a class can be ordered by usage, depth or products`() {

@@ -19,9 +19,15 @@ extension Census {
 
 extension Census.Catalogue {
     /// The catalogue of `graph`: one entry per placed library, with its depth, the libraries its root package takes
-    /// with no trait condition, those that take it so, the library products `products` holds for it, and the
-    /// description `descriptions` holds for it.
-    public init(_ graph: Census.Graph, products: [Census.Package.ID: [String]] = [:], descriptions: [Census.Package.ID: String] = [:]) {
+    /// with no trait condition, those that take it so, the library products `products` holds for it, the description
+    /// `descriptions` holds for it, and the platform metadata `platforms` and `embeddedTargets` hold for it.
+    public init(
+        _ graph: Census.Graph,
+        products: [Census.Package.ID: [String]] = [:],
+        descriptions: [Census.Package.ID: String] = [:],
+        platforms: [Census.Package.ID: [String]] = [:],
+        embeddedTargets: [Census.Package.ID: String] = [:]
+    ) {
         var package: [Census.Revision.ID: Census.Package.ID] = [:]
         for node in graph.nodes { package[node.revision] = package[node.revision] ?? node.package }
         var takes: [Census.Revision.ID: Set<Census.Package.ID>] = [:]
@@ -45,6 +51,8 @@ extension Census.Catalogue {
                     class: node.class,
                     depth: depths[node.package] ?? 0,
                     description: descriptions[node.package],
+                    platforms: platforms[node.package] ?? [],
+                    embeddedTarget: embeddedTargets[node.package],
                     products: (products[node.package] ?? []).sorted {
                         $0.utf8.lexicographicallyPrecedes($1.utf8)
                     },
@@ -67,6 +75,8 @@ extension Census.Catalogue {
                     class: entry.class,
                     depth: entry.depth,
                     description: entry.description,
+                    platforms: entry.platforms,
+                    embeddedTarget: entry.embeddedTarget,
                     products: entry.products,
                     takes: entry.takes.filter { !hidden($0) },
                     taken: entry.taken.filter { !hidden($0) }
@@ -75,20 +85,21 @@ extension Census.Catalogue {
         )
     }
 
-    /// The entries of `class`, when one is given, and whose name, description or products hold `name`, when one is
-    /// given, compared without case.
-    public func filtered(class: Census.Repository.Class? = nil, name: String? = nil) -> Self {
+    /// The entries of `class`, when one is given, targeting `platform`, when one is given, and whose name, description
+    /// or products hold `name`, when one is given, compared without case.
+    public func filtered(class: Census.Repository.Class? = nil, name: String? = nil, platform: Platform? = nil) -> Self {
         let asked = name.map { $0.lowercased() }.flatMap { $0.isEmpty ? nil : $0 }
         return Self(
             entries.filter { entry in
                 let matchesClass = `class`.map { $0 == entry.class } ?? true
+                let matchesPlatform = platform.map { entry.supports($0) } ?? true
                 let matchesName =
                     asked.map { query in
                         entry.name.lowercased().contains(query)
                             || (entry.description?.lowercased().contains(query) ?? false)
                             || entry.products.contains { $0.lowercased().contains(query) }
                     } ?? true
-                return matchesClass && matchesName
+                return matchesClass && matchesPlatform && matchesName
             }
         )
     }

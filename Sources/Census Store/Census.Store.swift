@@ -1131,7 +1131,13 @@
                     continue
                 }
                 held.rows[key] = Census.Placement.Record(
-                    Census.Placement(repository: base.repository, visibility: base.visibility, archived: base.archived, statement: statement),
+                    Census.Placement(
+                        repository: base.repository,
+                        visibility: base.visibility,
+                        archived: base.archived,
+                        description: base.description,
+                        statement: statement
+                    ),
                     at: held.rows[key]?.at ?? at
                 )
             }
@@ -1198,6 +1204,14 @@
                         if a != b { return a.utf8.lexicographicallyPrecedes(b.utf8) }
                         return first.repository.name.underlying.lowercased().utf8.lexicographicallyPrecedes(second.repository.name.underlying.lowercased().utf8)
                     }
+            }
+        }
+
+        /// The latest timestamp recorded on any placement row, in seconds since the Unix epoch; none when no placement
+        /// is stored.
+        public func placed() async throws(ISO.`9075`.Error) -> Int64? {
+            try await database.read { connection throws(ISO.`9075`.Error) in
+                try Census.Placement.Record.select { $0.at.max() }.fetch.one(connection).flatMap { $0 }.map(\.seconds)
             }
         }
     }

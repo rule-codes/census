@@ -66,7 +66,7 @@ extension Census.Server.Placement {
         let affiliation = (field == "user" ? ", ownerAffiliations: OWNER" : "") + (`public` ? ", privacy: PUBLIC" : "")
         let query = """
             query($owner: String!, $after: String) { \(field)(login: $owner) { repositories(first: 100, after: $after\(affiliation)) { \
-            totalCount pageInfo { hasNextPage endCursor } nodes { name visibility isArchived } } } }
+            totalCount pageInfo { hasNextPage endCursor } nodes { name visibility isArchived description } } } }
             """
         var placements: [Census.Placement] = []
         var after: JSON = .null
@@ -92,7 +92,8 @@ extension Census.Server.Placement {
     }
 
     /// The placement of the repository of `owner` that `node` of a GraphQL listing describes: its `name`,
-    /// `visibility` and `isArchived`, stating nothing; nil when the node lacks one of them.
+    /// `visibility`, `isArchived` and optional `description`, stating nothing; nil when the node lacks one of the
+    /// required fields.
     public static func placement(_ node: JSON, of owner: GitHub.Owner.Login) -> Census.Placement? {
         let name = Swift.String(node["name"])
         guard
@@ -100,7 +101,15 @@ extension Census.Server.Placement {
             let visibility = GitHub.Repository.Visibility(rawValue: Swift.String(node["visibility"]).lowercased()),
             let archived = Bool(node["isArchived"])
         else { return nil }
-        return Census.Placement(repository: .init(owner: owner, name: .init(name)), visibility: visibility, archived: archived)
+        let description =
+            node["description"].isString && !Swift.String(node["description"]).isEmpty
+            ? Swift.String(node["description"]) : nil
+        return Census.Placement(
+            repository: .init(owner: owner, name: .init(name)),
+            visibility: visibility,
+            archived: archived,
+            description: description
+        )
     }
 
     /// The owners census's inventory holds, as `address` serves it: the `owners` of rule.codes' public placement.

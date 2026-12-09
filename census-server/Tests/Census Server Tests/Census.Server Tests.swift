@@ -145,11 +145,13 @@ import Time
     }
 
     @Test func `a repository is placed where GitHub holds it, and the listing states nothing of it`() {
-        func node(_ name: Swift.String, _ visibility: Swift.String, archived: Bool = false) -> JSON {
-            .object([("name", .string(name)), ("visibility", .string(visibility)), ("isArchived", .bool(archived))])
+        func node(_ name: Swift.String, _ visibility: Swift.String, archived: Bool = false, description: Swift.String? = nil) -> JSON {
+            var fields: [(Swift.String, JSON)] = [("name", .string(name)), ("visibility", .string(visibility)), ("isArchived", .bool(archived))]
+            if let description { fields.append(("description", .string(description))) }
+            return .object(fields)
         }
-        let alpha = Census.Server.Placement.placement(node("alpha", "PUBLIC"), of: "invented")
-        #expect(alpha == Census.Placement(repository: .init("invented/alpha")!, visibility: .public, archived: false))
+        let alpha = Census.Server.Placement.placement(node("alpha", "PUBLIC", description: "An alpha library."), of: "invented")
+        #expect(alpha == Census.Placement(repository: .init("invented/alpha")!, visibility: .public, archived: false, description: "An alpha library."))
         let beta = Census.Server.Placement.placement(node("beta", "PRIVATE", archived: true), of: "invented")
         #expect(beta == Census.Placement(repository: .init("invented/beta")!, visibility: .private, archived: true))
         #expect(Census.Server.Placement.placement(node("", "PUBLIC"), of: "invented") == nil)

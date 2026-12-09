@@ -198,14 +198,28 @@
                 },
                 catalogue: { application in
                     let catalogue = try await application.run(on: pages)
+                    let shown = asked.platform.map { catalogue.filtered(platform: $0) } ?? catalogue
                     let input = application.input
-                    if json { return Self.copy(JSON(catalogue: catalogue)) }
+                    if json { return Self.copy(JSON(catalogue: shown)) }
                     let whole = input.stated == nil && input.name == nil ? catalogue : try await pages.catalogue(stated: nil, name: nil)
                     return Self.page(
                         in: setting,
                         title: "Packages",
-                        copy: Census.Pages.address(catalogue: input.stated, name: input.name, order: asked.order, form: .json),
-                        content: Census.HTML.Catalogue(catalogue, of: whole, class: input.stated, name: input.name, order: asked.order ?? .name)
+                        copy: Census.Pages.address(
+                            catalogue: input.stated,
+                            name: input.name,
+                            platform: asked.platform,
+                            order: asked.order,
+                            form: .json
+                        ),
+                        content: Census.HTML.Catalogue(
+                            shown,
+                            of: whole,
+                            class: input.stated,
+                            name: input.name,
+                            platform: asked.platform,
+                            order: asked.order ?? .name
+                        )
                     )
                 },
                 entry: { application in
