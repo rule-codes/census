@@ -26,9 +26,9 @@
             showing visibilities: Swift.Set<GitHub.Repository.Visibility> = [.public],
             measuring size: (@Sendable () async -> Cardinal?)? = nil
         ) {
-            let catalogues = Kept<Census.Catalogue>()
-            let works = Kept<Cardinal>()
-            let statuses = Cached<Census.Status>(ttl: .seconds(30))
+            let catalogues = Kept<Census.Run.ID, Census.Catalogue>()
+            let works = Kept<Census.Run.ID, Cardinal>()
+            let statuses = Kept<Swift.String, Census.Status>()
             self.init(
                 worklist: { input throws(Census.Absence) in
                     if let repository = input.repository, Self.hides(hidden, repository) { throw .notFound }
@@ -181,7 +181,15 @@
                     return entry
                 },
                 status: { _ throws(Census.Absence) in
-                    try await statuses.value { () async throws(Census.Absence) in
+                    let latest = try await Self.runs(on: database).map(\.id).max { $0.underlying < $1.underlying }
+                    let sweep: Census.Sweep.ID?
+                    do throws(ISO.`9075`.Error) {
+                        sweep = try await Census.Store(database).sweeps(kind: nil, sweep: nil).first?.id
+                    } catch {
+                        throw .unreadable
+                    }
+                    let revision = "\(latest?.underlying ?? 0):\(sweep?.underlying ?? 0)"
+                    return try await statuses.value(of: revision) { () async throws(Census.Absence) in
                         let catalogue = try await Self.catalogue(on: database, hiding: hidden, keeping: catalogues)
                         let listed = Swift.Set(catalogue.entries.map { $0.repository.underlying.lowercased() })
                         let checks: [Census.Check]
@@ -192,7 +200,6 @@
                             throw .unreadable
                         }
                         // WHY: the work list takes seconds to read; its length is kept with the run it was read at.
-                        let latest = try await Self.runs(on: database).map(\.id).max { $0.underlying < $1.underlying }
                         let work: Cardinal
                         if let latest {
                             work = try await works.value(of: latest) { () async throws(Census.Absence) in
@@ -254,7 +261,7 @@
         static func catalogue<Database: ISO.`9075`.Database>(
             on database: Database,
             hiding hidden: Swift.Set<Census.Repository.ID>,
-            keeping kept: Kept<Census.Catalogue>
+            keeping kept: Kept<Census.Run.ID, Census.Catalogue>
         ) async throws(Census.Absence) -> Census.Catalogue {
             guard let latest = try await runs(on: database).map(\.id).max(by: { $0.underlying < $1.underlying }) else { return Census.Catalogue([]) }
             return try await kept.value(of: latest) { () async throws(Census.Absence) in

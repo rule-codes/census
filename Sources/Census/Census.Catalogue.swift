@@ -57,14 +57,6 @@ extension Census.Catalogue {
 }
 
 extension Census.Catalogue {
-    /// How entries within each class are ordered.
-    public enum Order: String, CaseIterable, Hashable, Sendable {
-        case name
-        case used
-        case depth
-        case products
-    }
-
     /// The catalogue without the repositories `hidden` says to leave out: neither as an entry nor in another entry's
     /// lists.
     public func without(_ hidden: (Census.Repository.ID) -> Bool) -> Self {
@@ -107,18 +99,21 @@ extension Census.Catalogue {
         switch order {
         case .name:
             return matching
+
         case .used:
             return matching.sorted {
                 $0.taken.count != $1.taken.count
                     ? $0.taken.count > $1.taken.count
                     : $0.name.lowercased().utf8.lexicographicallyPrecedes($1.name.lowercased().utf8)
             }
+
         case .depth:
             return matching.sorted {
                 $0.depth != $1.depth
                     ? $0.depth < $1.depth
                     : $0.name.lowercased().utf8.lexicographicallyPrecedes($1.name.lowercased().utf8)
             }
+
         case .products:
             return matching.sorted {
                 $0.products.count != $1.products.count
