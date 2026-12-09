@@ -182,9 +182,10 @@
             product.revisions[1].class = .product
 
             let libraries = Census.Repository.Class.libraries
-            let others: [Census.Repository.Class] = [
-                .control, .fork, .product, .instance, .host, .house, .film, .statute, .statuteComposition,
-                Census.Repository.Class.none,
+            let downstream = Census.Repository.Class.downstream
+            let unjudged: [Census.Repository.Class] = [.control, .fork, .house, .statute, Census.Repository.Class.none]
+            let libraryRules: [Census.Rule] = [
+                .packageCycle, .duplicatePath, .kindPackage, .gluePackage, .unreadManifest, .classPlacement,
             ]
             return [
                 .init(
@@ -222,11 +223,35 @@
                         ordered: false
                     )
                 }
-                + others.map { stated in
+                + unjudged.map { stated in
                     .init(
                         "a repository of another class is stored and not judged: \(stated)",
                         fleet(class: stated),
                         finds: [],
+                        packages: 9
+                    )
+                }
+                + downstream.map { stated in
+                    .init(
+                        "a downstream repository is not judged by library rules: \(stated)",
+                        fleet(class: stated),
+                        asking: libraryRules,
+                        finds: [],
+                        packages: 9
+                    )
+                }
+                + downstream.map { stated in
+                    .init(
+                        "a downstream repository shadowing a library path is judged by duplicate downstream: \(stated)",
+                        fleet(class: stated),
+                        asking: [.duplicateDownstream],
+                        finds: [
+                            .init(
+                                rule: .duplicateDownstream,
+                                package: Census.Laws.package("omega"),
+                                detail: "Alpha.Beta (declared in \(Census.Laws.package("alpha-beta")))"
+                            )
+                        ],
                         packages: 9
                     )
                 }

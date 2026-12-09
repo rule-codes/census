@@ -181,6 +181,10 @@
                 let owner = query["owner"].flatMap { $0.isEmpty ? nil : GitHub.Owner.Login($0) }
                 self.init(call: .placement(.init(owner: owner, repository: nil)), form: form)
 
+            case 1 where segments[0] == "thinning":
+                let repository = query["repository"].flatMap { $0.isEmpty ? nil : Census.Repository.ID($0) }
+                self.init(call: .thinning(.init(run: run, repository: repository)), form: form)
+
             case 1 where segments[0] == "traits":
                 guard let repository = query["repository"], !repository.isEmpty else { return nil }
                 self.init(call: .traits(.init(run: run, repository: Census.Repository.ID(repository))), form: form)
@@ -359,6 +363,19 @@
         /// The address of where each repository of `owner`, or of every owner, is held.
         public static func address(placement owner: GitHub.Owner.Login?, form: Form = .page) -> Swift.String {
             root + "/placement" + (form == .json ? ".json" : "") + (owner.map { "?owner=\(Asked.encoded($0.underlying))" } ?? "")
+        }
+
+        /// The address of the top-layer thinning signals of `repository`, or of every repository, in `run`, or in the
+        /// latest run.
+        public static func address(
+            thinning repository: Census.Repository.ID?,
+            run: Census.Run.ID? = nil,
+            form: Form = .page
+        ) -> Swift.String {
+            var parameters: [Swift.String] = []
+            if let run { parameters.append("run=\(run.underlying)") }
+            if let repository { parameters.append("repository=\(repository.underlying)") }
+            return root + "/thinning" + (form == .json ? ".json" : "") + (parameters.isEmpty ? "" : "?" + parameters.joined(separator: "&"))
         }
 
         /// The address of the allocation counts of `repository`, or of every repository.

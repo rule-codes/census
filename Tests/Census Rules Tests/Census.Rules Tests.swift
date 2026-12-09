@@ -1,10 +1,17 @@
 #if Store && Rules
+    import Cardinal
     import Census
     import Census_Rules
     import Census_Store
     import Census_Test_Support
+    import GitHub
+    import Package
+    import Path
     import SQLite
+    import Tagged
     import Testing
+    import Time
+    import Version
 
     /// The rules' laws are `Census.Laws.Case.all`, so that the server leaf asks the same of its production engine.
     @Suite(.timeLimit(.minutes(1))) struct `Census.Rules Tests` {
@@ -44,6 +51,188 @@
             #expect(derivedCatalogue == liveCatalogue)
             #expect(derivedWork.findings == liveWork.findings)
             #expect(derivedWork.depths == liveWork.depths)
+        }
+
+        @Test func `upstream fork, product boundary, duplicate downstream and thinning enforce top-layer architecture`() async throws {
+            let database = try SQLite.Database()
+            let store = Census.Store(database)
+            try await store.install()
+
+            let alphaSlug = GitHub.Repository.Slug(owner: "rule-codes", name: "alpha")
+            let betaSlug = GitHub.Repository.Slug(owner: "rule-codes", name: "beta")
+            let outsideSlug = GitHub.Repository.Slug(owner: "outside", name: "swift-tagged")
+            let forkSlug = GitHub.Repository.Slug(owner: "rule-consortium", name: "swift-tagged")
+            let booksSlug = GitHub.Repository.Slug(owner: "acme", name: "books")
+            let catalogSlug = GitHub.Repository.Slug(owner: "acme", name: "catalog")
+            let nlBooksSlug = GitHub.Repository.Slug(owner: "acme", name: "nl.books")
+            let hostSlug = GitHub.Repository.Slug(owner: "acme", name: "acme-host")
+
+            // Depth-0 library `alpha` declaring `Alpha.Token`
+            let alpha = Census.Revision.Facts.invented(
+                organization: "rule-codes",
+                name: "alpha",
+                class: .atom,
+                products: ["Alpha"],
+                targets: ["Alpha"],
+                types: ["Alpha.Token"]
+            )
+            // Library `beta` violating boundary by depending on product `books`
+            var beta = Census.Revision.Facts.invented(
+                organization: "rule-codes",
+                name: "beta",
+                class: .composition,
+                dependencies: [booksSlug],
+                products: ["Beta"],
+                targets: ["Beta"],
+                types: ["Beta"]
+            )
+            beta.requirements.append(.init(package: "rule-codes/beta", target: "Beta", kind: .product, name: "Books", provider: "books"))
+
+            // Product `books`: root + heavy leaf (`books-app`), depends on `alpha`, `outside/swift-tagged` (fork exists!),
+            // `nl.books` (instance!), and `catalog`'s `Catalog Store` (internal product target!).
+            // Also shadows `Alpha.Token` and declares `HTML.Card`.
+            var books = Census.Revision.Facts.invented(
+                organization: "acme",
+                name: "books",
+                class: .product,
+                dependencies: [alphaSlug, outsideSlug, nlBooksSlug, catalogSlug],
+                products: ["Books", "Books Store"],
+                targets: ["Books", "Books Store"],
+                types: ["Books.Entry", "Alpha.Token", "HTML.Card"]
+            )
+            books.targets = [
+                .init(package: "acme/books", name: "Books", path: "Sources/Books", files: 2, lines: 120),
+                .init(package: "acme/books", name: "Books Store", path: "Sources/Books Store", files: 2, lines: 80),
+            ]
+            books.requirements += [
+                .init(package: "acme/books", target: "Books", kind: .product, name: "NL Books", provider: "nl.books"),
+                .init(package: "acme/books", target: "Books", kind: .product, name: "Catalog Store", provider: "catalog"),
+                .init(package: "acme/books", target: "Books", kind: .product, name: "Alpha", provider: "alpha"),
+            ]
+            books.imports += [
+                .init(package: "acme/books", target: "Books", module: "Alpha", files: 3),
+                .init(package: "acme/books", target: "Books", module: "Foundation", files: 4),
+            ]
+            let booksApp: Census.Package.ID = "acme/books/books-app"
+            books.packages.append(.init(id: booksApp, name: "books-app", isNested: true, tools: .init(major: 6, minor: 4, patch: 0)))
+            books.targets.append(.init(package: booksApp, name: "Books SwiftUI", path: "books-app/Sources/Books SwiftUI", files: 5, lines: 300))
+
+            // Product `catalog`: clean dependencies (only `alpha` and `Books` core), declares `HTML.Card` (parallel downstream!)
+            var catalog = Census.Revision.Facts.invented(
+                organization: "acme",
+                name: "catalog",
+                class: .product,
+                dependencies: [alphaSlug, booksSlug],
+                products: ["Catalog", "Catalog Store"],
+                targets: ["Catalog", "Catalog Store"],
+                types: ["Catalog.Item", "HTML.Card"]
+            )
+            catalog.targets = [
+                .init(package: "acme/catalog", name: "Catalog", path: "Sources/Catalog", files: 3, lines: 200),
+                .init(package: "acme/catalog", name: "Catalog Store", path: "Sources/Catalog Store", files: 2, lines: 100),
+            ]
+            catalog.requirements += [
+                .init(package: "acme/catalog", target: "Catalog", kind: .product, name: "Books", provider: "books"),
+                .init(package: "acme/catalog", target: "Catalog", kind: .product, name: "Alpha", provider: "alpha"),
+            ]
+            catalog.imports += [
+                .init(package: "acme/catalog", target: "Catalog", module: "Alpha", files: 2),
+                .init(package: "acme/catalog", target: "Catalog", module: "Foundation", files: 2),
+            ]
+
+            // Instance `nl.books`: small (not heavy)
+            var nlBooks = Census.Revision.Facts.invented(
+                organization: "acme",
+                name: "nl.books",
+                class: .instance,
+                dependencies: [booksSlug],
+                products: ["NL Books"],
+                targets: ["NL Books"],
+                types: ["NL.Books.Profile"]
+            )
+            nlBooks.targets = [
+                .init(package: "acme/nl.books", name: "NL Books", path: "Sources/NL Books", files: 1, lines: 50)
+            ]
+
+            // Host `acme-host`: heavy (> 300 lines), legitimately composes `Books Store` and `Catalog Store`
+            var host = Census.Revision.Facts.invented(
+                organization: "acme",
+                name: "acme-host",
+                class: .host,
+                dependencies: [booksSlug, catalogSlug],
+                products: ["Acme Host"],
+                targets: ["Acme Host"],
+                types: ["Acme.Host"]
+            )
+            host.targets = [
+                .init(package: "acme/acme-host", name: "Acme Host", path: "Sources/Acme Host", files: 4, lines: 450)
+            ]
+            host.requirements += [
+                .init(package: "acme/acme-host", target: "Acme Host", kind: .product, name: "Books Store", provider: "books"),
+                .init(package: "acme/acme-host", target: "Acme Host", kind: .product, name: "Catalog Store", provider: "catalog"),
+            ]
+
+            let reading = Census.Run.Reading(
+                name: "architecture",
+                at: .init(secondsSinceUnixEpoch: 100),
+                revisions: [alpha, beta, books, catalog, nlBooks, host]
+            )
+            _ = try await store.place(
+                .init(
+                    owners: ["rule-codes", "rule-consortium", "acme"],
+                    placements: [
+                        .init(repository: alphaSlug, visibility: .public, archived: false, statement: .init(class: .atom)),
+                        .init(repository: betaSlug, visibility: .public, archived: false, statement: .init(class: .composition)),
+                        .init(
+                            repository: forkSlug,
+                            visibility: .public,
+                            archived: false,
+                            statement: .init(class: .fork, upstream: "https://github.com/outside/swift-tagged")
+                        ),
+                        .init(repository: booksSlug, visibility: .private, archived: false, statement: .init(class: .product)),
+                        .init(repository: catalogSlug, visibility: .private, archived: false, statement: .init(class: .product)),
+                        .init(repository: nlBooksSlug, visibility: .private, archived: false, statement: .init(class: .instance)),
+                        .init(repository: hostSlug, visibility: .private, archived: false, statement: .init(class: .host)),
+                    ],
+                    at: reading.at
+                )
+            )
+            let ingestion = try await store.ingest(reading)
+            let rules = Census.Rules(database)
+
+            // 1. upstream fork
+            let forkFindings = try await rules.findings(of: [.upstreamFork], in: ingestion.run)
+            #expect(forkFindings == [
+                .init(rule: .upstreamFork, package: "acme/books", detail: "outside/swift-tagged -> rule-consortium/swift-tagged")
+            ])
+
+            // 2. product boundary
+            let boundaryFindings = try await rules.findings(of: [.productBoundary], in: ingestion.run)
+            #expect(boundaryFindings == [
+                .init(rule: .productBoundary, package: "acme/books", detail: "acme/catalog: Catalog Store (internal product target)"),
+                .init(rule: .productBoundary, package: "acme/books", detail: "acme/nl.books (product depends on instance)"),
+                .init(rule: .productBoundary, package: "rule-codes/beta", detail: "acme/books (library depends on product)"),
+            ])
+
+            // 3. duplicate downstream
+            let duplicateFindings = try await rules.findings(of: [.duplicateDownstream], in: ingestion.run)
+            #expect(duplicateFindings == [
+                .init(rule: .duplicateDownstream, package: "acme/books", detail: "Alpha.Token (declared in rule-codes/alpha)"),
+                .init(rule: .duplicateDownstream, package: "acme/books", detail: "HTML.Card"),
+                .init(rule: .duplicateDownstream, package: "acme/catalog", detail: "HTML.Card"),
+            ])
+
+            // 4. thinning view
+            let thinning = try await rules.thinning(in: ingestion.run)
+            #expect(thinning.repositories.map(\.repository.underlying) == ["acme/acme-host", "acme/books"])
+            #expect(thinning.repositories[0].signal == "heavy host")
+            #expect(thinning.repositories[1].signal == "leaf-heavy (60% in leaves)")
+            #expect(thinning.imports.map(\.module) == ["Foundation", "Alpha"])
+            #expect(thinning.imports[0].kind == .framework)
+            #expect(thinning.imports[0].depth == nil)
+            #expect(thinning.imports[1].kind == .library)
+            #expect(thinning.imports[1].depth == 0)
+            #expect(thinning.imports[1].repositories.map(\.underlying) == ["acme/books", "acme/catalog"])
         }
     }
 #endif

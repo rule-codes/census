@@ -220,6 +220,17 @@
                     return placed.map { placement in
                         placement.at(depth: catalogue.entry(of: .init(placement.repository.description))?.depth)
                     }
+                },
+                thinning: { input throws(Census.Absence) in
+                    if let repository = input.repository, Self.hides(hidden, repository) { throw .notFound }
+                    if let run = input.run, try await !Self.runs(on: database).contains(where: { $0.id == run }) { throw .notFound }
+                    let result: Census.Thinning
+                    do throws(ISO.`9075`.Error) {
+                        result = try await Census.Rules(database).thinning(in: input.run)
+                    } catch {
+                        throw .unreadable
+                    }
+                    return result.filtered(hiding: { Self.hides(hidden, $0) }, repository: input.repository)
                 }
             )
         }

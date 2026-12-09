@@ -178,6 +178,14 @@
             }
             self = .object([("owners", .array(owners.map(JSON.string))), ("placement", .array(placement.map(JSON.init)))])
         }
+
+        /// Top-layer thinning opportunities: `{"repositories": [...], "imports": [...]}`.
+        public init(thinning: Census.Thinning) {
+            self = .object([
+                ("repositories", .array(thinning.repositories.map(JSON.init))),
+                ("imports", .array(thinning.imports.map(JSON.init))),
+            ])
+        }
     }
 
     /// What a command prints, one flat object per line: the same spelling as a table's row.
@@ -188,6 +196,33 @@
                 ("rule", .init(word: finding.rule)),
                 ("package", .text(finding.package.underlying)),
                 ("detail", .text(finding.detail)),
+            ])
+        }
+
+        /// A top-heavy downstream repository: `repository`, `class`, `rootLines`, `leafLines`, `rootTargets`,
+        /// `leafTargets`, `signal`.
+        public init(_ repository: Census.Thinning.Repository) {
+            self.init([
+                ("repository", .text(repository.repository.underlying)),
+                ("class", .init(word: repository.class)),
+                ("rootLines", .number(Int(clamping: repository.rootLines))),
+                ("leafLines", .number(Int(clamping: repository.leafLines))),
+                ("rootTargets", .number(Int(clamping: repository.rootTargets))),
+                ("leafTargets", .number(Int(clamping: repository.leafTargets))),
+                ("signal", .text(repository.signal)),
+            ])
+        }
+
+        /// A low-level module imported repeatedly across downstream repositories: `module`, `kind`, `depth` (null for
+        /// frameworks), `repositories`, `targets`, `files`.
+        public init(_ repeated: Census.Thinning.RepeatedImport) {
+            self.init([
+                ("module", .text(repeated.module)),
+                ("kind", .init(word: repeated.kind)),
+                ("depth", repeated.depth.map { .number($0) } ?? .absent),
+                ("repositories", .list(repeated.repositories.map(\.underlying))),
+                ("targets", .number(Int(clamping: repeated.targets))),
+                ("files", .number(Int(clamping: repeated.files))),
             ])
         }
 

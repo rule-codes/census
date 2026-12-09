@@ -45,7 +45,9 @@
                     class, its depth, its products, what it takes and what takes it; census_package is one of them; \
                     census_status is what the latest checks found, kind by kind. census_placement is census's \
                     inventory of each public repository: where it is held, its class, the family of its README, its \
-                    platforms, Embedded target, a fork's upstream and the version it matches, how its CI runs, and its depth.
+                    platforms, Embedded target, a fork's upstream and the version it matches, how its CI runs, and its depth. \
+                    census_thinning surfaces top-layer thinning opportunities: top-heavy downstream repositories (leaves, \
+                    hosts, instances) and low-level modules imported repeatedly across downstream repositories.
                     """,
                 tools: tools(pages)
             )
@@ -233,6 +235,13 @@
                 ) { arguments throws(Refusal) in
                     guard let repository = Self.text(arguments["repository"]) else { throw .unreadable("repository is needed") }
                     return .days(.init(repository: .init(repository), kind: try Self.word(arguments, "kind", as: Census.Check.Kind.self)))
+                },
+                Self.tool(
+                    "census_thinning",
+                    "Top-layer thinning opportunities: top-heavy downstream repositories (leaves, hosts, instances) and low-level framework or low-depth library modules imported repeatedly across downstream repositories.",
+                    [run, repository]
+                ) { arguments throws(Refusal) in
+                    .thinning(.init(run: try Self.run(arguments), repository: Self.text(arguments["repository"]).map { Census.Repository.ID($0) }))
                 },
             ].map { $0(pages) } + [placement(pages)]
         }
@@ -440,6 +449,9 @@
 
             case .placement(let application):
                 JSON(placement: try await pages.placement(owner: application.input.owner, repository: application.input.repository))
+
+            case .thinning(let application):
+                JSON(thinning: try await pages.thinning(run: application.input.run, repository: application.input.repository))
             }
         }
 

@@ -31,17 +31,25 @@ extension Census {
         /// A package of a public repository depends on a repository that `census place` holds as private: nobody
         /// outside can resolve it.
         case privateDependency = "private dependency"
+        /// A non-fixture package depends on an outside upstream repository that an active fork in the inventory
+        /// already replaces (L8).
+        case upstreamFork = "upstream fork"
+        /// A cross-repository dependency violates a product, instance, host or library boundary (R6, R9, R13, L8).
+        case productBoundary = "product boundary"
+        /// A downstream repository declares a public non-macro type or typealias path that a placed library already
+        /// declares, or that another downstream repository also declares (L8).
+        case duplicateDownstream = "duplicate downstream"
     }
 }
 
 extension Census.Rule {
-    /// `findings` in the order a rule's answer is given in: by package and then by detail, but for `duplicate path`,
-    /// whose findings come path by path. Text is compared by its UTF-8 bytes, so the order is the same on every
-    /// engine and under every collation a database was made with.
+    /// `findings` in the order a rule's answer is given in: by package and then by detail, but for `duplicate path`
+    /// and `duplicate downstream`, whose findings come path by path. Text is compared by its UTF-8 bytes, so the order
+    /// is the same on every engine and under every collation a database was made with.
     public static func ordered(_ findings: [Census.Finding]) -> [Census.Finding] {
         func keys(_ finding: Census.Finding) -> (String, String) {
             switch finding.rule {
-            case .duplicatePath: (finding.detail, finding.package.underlying)
+            case .duplicatePath, .duplicateDownstream: (finding.detail, finding.package.underlying)
             default: (finding.package.underlying, finding.detail)
             }
         }

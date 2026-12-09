@@ -72,6 +72,9 @@ extension Census {
             /// repository or of `repository`.
             /// A repository that is not placed, or is not shown to the one who asks, is not found.
             func placement(owner: GitHub.Owner.Login?, repository: Census.Repository.ID?) async throws(Census.Absence) -> [Census.Placement]
+            /// Top-layer thinning opportunities of `run`, or of the latest run: top-heavy downstream repositories
+            /// (leaves, hosts, instances) and low-level modules imported repeatedly across downstream repositories.
+            func thinning(run: Census.Run.ID?, repository: Census.Repository.ID?) async throws(Census.Absence) -> Census.Thinning
         }
     }
 }

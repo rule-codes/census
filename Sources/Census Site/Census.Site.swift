@@ -256,6 +256,17 @@
                         copy: Census.Pages.address(placement: input.owner, form: .json),
                         content: Census.HTML.Placement(placement)
                     )
+                },
+                thinning: { application in
+                    let thinning = try await application.run(on: pages)
+                    let input = application.input
+                    if json { return Self.copy(JSON(thinning: thinning)) }
+                    return Self.page(
+                        in: setting,
+                        title: input.repository.map { "Thinning of \($0.underlying)" } ?? "Thinning",
+                        copy: Census.Pages.address(thinning: input.repository, run: input.run, form: .json),
+                        content: Census.HTML.Thinning(thinning)
+                    )
                 }
             )
             do {

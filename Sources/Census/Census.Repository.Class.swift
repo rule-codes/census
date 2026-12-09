@@ -33,6 +33,9 @@ extension Census.Repository {
 extension Census.Repository.Class {
     /// The classes of a library the fleet rules judge, and whose root packages the graph and the catalogue hold.
     public static let libraries: [Self] = [.atom, .standard, .composition, .extensions, .preRuleCodes]
+
+    /// The top-layer classes that compose libraries into products, instances, hosts, films and statute compositions.
+    public static let downstream: [Self] = [.product, .instance, .host, .film, .statuteComposition]
 }
 
 extension Census.Repository.Class: CustomStringConvertible {

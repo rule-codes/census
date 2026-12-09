@@ -11,6 +11,9 @@ extension Census.Rule {
         case name = "name the trait where the manifest declares the dependency"
         case unname = "remove the trait from the dependency's declaration"
         case publish = "make the dependency public, or move what the package takes from it into a public package"
+        case fork = "depend on the fork instead of the outside upstream"
+        case boundary = "respect the layer boundary: depend only on upstream libraries or another product's core and Remote"
+        case deduplicate = "reuse the upstream declaration, or move the shared type into a library"
     }
 }
 
@@ -27,6 +30,9 @@ extension Census.Rule.Action {
         case .unnamedTrait: self = .name
         case .unneededTrait: self = .unname
         case .privateDependency: self = .publish
+        case .upstreamFork: self = .fork
+        case .productBoundary: self = .boundary
+        case .duplicateDownstream: self = .deduplicate
         }
     }
 }

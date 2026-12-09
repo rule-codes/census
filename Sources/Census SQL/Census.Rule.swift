@@ -22,6 +22,9 @@
             case .unreadManifest: unreadManifest(in: run)
             case .classPlacement: classPlacement(in: run)
             case .privateDependency: privateDependency(in: run)
+            case .upstreamFork: upstreamFork(in: run)
+            case .productBoundary: productBoundary(in: run)
+            case .duplicateDownstream: duplicateDownstream(in: run)
             }
         }
 
@@ -307,6 +310,180 @@
                 JOIN \(Census.Placement.Record.self) t
                     ON t."owner" || '/' || LOWER(t."name") = d."repository"
                     AND t."visibility" <> \(bind: GitHub.Repository.Visibility.public.rawValue)
+                """,
+                as: Census.Finding.Record.self
+            )
+        }
+
+        /// The run's downstream repositories, as a common table expression without the `WITH`: every revision of the
+        /// run whose class is one of ``Census/Repository/Class/downstream``.
+        static func downstream(in run: Census.Run.ID) -> ISO.`9075`.Fragment {
+            let classes = Census.Repository.Class.downstream
+                .map { stated -> ISO.`9075`.Fragment in "\(bind: stated.rawValue)" }
+                .joined(separator: ", ")
+            return """
+                "downstream" AS MATERIALIZED (
+                    SELECT r."id" AS "id", m."origin" AS "origin", r."repository" AS "repository", r."class" AS "class"
+                    FROM \(Census.Revision.Record.self) r
+                    JOIN \(Census.Run.Member.self) m ON m."revision" = r."id" AND m."run" = \(bind: run.underlying)
+                    WHERE r."class" IN (\(classes))
+                )
+                """
+        }
+
+        /// A non-fixture package in the run (not itself a fork) that declares a dependency on an outside upstream
+        /// repository already replaced by an active fork in `placements` (L8).
+        static func upstreamFork(in run: Census.Run.ID) -> Census.Finding.Statement {
+            #sql(
+                """
+                SELECT DISTINCT \(bind: Census.Rule.upstreamFork.rawValue) AS "rule", d."package" AS "package",
+                    d."repository" || ' -> ' || f."owner" || '/' || f."name" AS "detail"
+                FROM \(Census.Dependency.Record.self) d
+                JOIN \(Census.Run.Member.self) m ON m."revision" = d."revision" AND m."run" = \(bind: run.underlying)
+                JOIN \(Census.Revision.Record.self) r ON r."id" = d."revision"
+                JOIN \(Census.Package.Record.self) o
+                    ON o."revision" = d."revision" AND o."package" = d."package" AND NOT o."isFixture"
+                JOIN \(Census.Placement.Record.self) f
+                    ON f."class" = \(bind: Census.Repository.Class.fork.rawValue)
+                    AND NOT f."archived"
+                    AND f."upstream" IS NOT NULL
+                    AND REPLACE(LOWER(f."upstream"), '.git', '') = 'https://github.com/' || d."repository"
+                WHERE d."repository" IS NOT NULL
+                    AND (r."class" IS NULL OR r."class" <> \(bind: Census.Repository.Class.fork.rawValue))
+                """,
+                as: Census.Finding.Record.self
+            )
+        }
+
+        /// Cross-repository boundary violations across libraries, products, instances and hosts (R6, R9, R13, L8):
+        /// 1. A library depends on a downstream repository or film house.
+        /// 2. A product depends on an instance or a host repository.
+        /// 3. A product's regular non-Test Support target takes an internal product target (`Store`, `Feature`,
+        ///    `SwiftUI`, `SQL`, `Schema`, `HTML`, `Site`, `MCP`, `Command`, `Dependency`, `Test Support`, `Intents`,
+        ///    `App`, `Server`) of another product.
+        static func productBoundary(in run: Census.Run.ID) -> Census.Finding.Statement {
+            let libraries = Census.Repository.Class.libraries
+                .map { stated -> ISO.`9075`.Fragment in "\(bind: stated.rawValue)" }
+                .joined(separator: ", ")
+            let topLayers = (Census.Repository.Class.downstream + [.house])
+                .map { stated -> ISO.`9075`.Fragment in "\(bind: stated.rawValue)" }
+                .joined(separator: ", ")
+            let forbiddenSuffixes: [String] = [
+                " Store", " Feature", " SwiftUI", " SQL", " Schema", " HTML", " Site", " MCP", " Command",
+                " Dependency", " Test Support", " Intents", " App", " Server",
+            ]
+            let forbiddenCondition = forbiddenSuffixes
+                .map { suffix(#"e."product""#, $0) }
+                .joined(separator: " OR ")
+            return #sql(
+                """
+                WITH "known" AS MATERIALIZED (
+                    SELECT LOWER(m."origin") AS "origin", r."repository" AS "repository", r."class" AS "class"
+                    FROM \(Census.Revision.Record.self) r
+                    JOIN \(Census.Run.Member.self) m ON m."revision" = r."id" AND m."run" = \(bind: run.underlying)
+                    WHERE r."class" IS NOT NULL
+                    UNION
+                    SELECT LOWER(p."owner" || '/' || p."name") AS "origin", p."owner" || '/' || p."name" AS "repository",
+                        p."class" AS "class"
+                    FROM \(Census.Placement.Record.self) p
+                    WHERE p."class" IS NOT NULL
+                        AND NOT EXISTS (
+                            SELECT 1 FROM \(Census.Run.Member.self) m
+                            JOIN \(Census.Revision.Record.self) r ON r."id" = m."revision"
+                            WHERE m."run" = \(bind: run.underlying)
+                                AND LOWER(m."origin") = LOWER(p."owner" || '/' || p."name")
+                                AND r."class" IS NOT NULL
+                        )
+                ),
+                "edges" AS MATERIALIZED (
+                    SELECT DISTINCT d."revision" AS "revision", d."package" AS "package",
+                        r."class" AS "sourceClass", m."origin" AS "sourceOrigin",
+                        d."repository" AS "targetOrigin", k."repository" AS "targetRepository", k."class" AS "targetClass",
+                        e."name" AS "product"
+                    FROM \(Census.Requirement.Record.self) e
+                    JOIN \(Census.Target.Record.self) g
+                        ON g."revision" = e."revision" AND g."package" = e."package" AND g."name" = e."target"
+                    JOIN \(Census.Dependency.Record.self) d
+                        ON d."revision" = e."revision" AND d."package" = e."package" AND d."identity" = LOWER(e."provider")
+                    JOIN \(Census.Run.Member.self) m ON m."revision" = d."revision" AND m."run" = \(bind: run.underlying)
+                    JOIN \(Census.Revision.Record.self) r ON r."id" = d."revision"
+                    JOIN \(Census.Package.Record.self) o
+                        ON o."revision" = d."revision" AND o."package" = d."package" AND NOT o."isFixture"
+                    JOIN "known" k ON k."origin" = LOWER(d."repository")
+                    WHERE e."kind" = \(bind: Census.Requirement.Kind.product.rawValue)
+                        AND g."kind" = 'regular' AND NOT \(suffix(#"g."name""#, " Test Support"))
+                        AND LOWER(d."repository") <> LOWER(m."origin")
+                )
+                SELECT DISTINCT \(bind: Census.Rule.productBoundary.rawValue) AS "rule", e."package" AS "package",
+                    e."targetRepository" || ' (library depends on ' || e."targetClass" || ')' AS "detail"
+                FROM "edges" e
+                WHERE e."sourceClass" IN (\(libraries)) AND e."targetClass" IN (\(topLayers))
+                UNION
+                SELECT DISTINCT \(bind: Census.Rule.productBoundary.rawValue) AS "rule", e."package" AS "package",
+                    e."targetRepository" || ' (product depends on ' || e."targetClass" || ')' AS "detail"
+                FROM "edges" e
+                WHERE e."sourceClass" = \(bind: Census.Repository.Class.product.rawValue)
+                    AND e."targetClass" IN (\(bind: Census.Repository.Class.instance.rawValue), \(bind: Census.Repository.Class.host.rawValue))
+                UNION
+                SELECT DISTINCT \(bind: Census.Rule.productBoundary.rawValue) AS "rule", e."package" AS "package",
+                    e."targetRepository" || ': ' || e."product" || ' (internal product target)' AS "detail"
+                FROM "edges" e
+                WHERE e."sourceClass" = \(bind: Census.Repository.Class.product.rawValue)
+                    AND e."targetClass" = \(bind: Census.Repository.Class.product.rawValue)
+                    AND (\(forbiddenCondition))
+                """,
+                as: Census.Finding.Record.self
+            )
+        }
+
+        /// Duplicate downstream declarations (L8):
+        /// 1. A downstream repository declares a public non-macro, non-namespace type/typealias at the exact same path
+        ///    and requirements as a placed library.
+        /// 2. Two or more downstream repositories declare the same public nested non-macro, non-namespace type/typealias
+        ///    path and requirements.
+        static func duplicateDownstream(in run: Census.Run.ID) -> Census.Finding.Statement {
+            #sql(
+                """
+                WITH \(placed(in: run)), \(own), \(downstream(in: run)),
+                "downstreamDeclared" AS MATERIALIZED (
+                    SELECT DISTINCT d."repository" AS "repository", y."package" AS "package", y."path" AS "path",
+                        y."requirements" AS "requirements", y."enclosing" AS "enclosing"
+                    FROM \(Census.Declaration.Record.self) y
+                    JOIN "downstream" d ON d."id" = y."revision"
+                    JOIN \(Census.Package.Record.self) o
+                        ON o."revision" = y."revision" AND o."package" = y."package" AND NOT o."isFixture"
+                    JOIN \(Census.Target.Record.self) g
+                        ON g."revision" = y."revision" AND g."package" = y."package" AND g."name" = y."target"
+                    WHERE g."kind" = 'regular' AND NOT \(suffix(#"g."name""#, " Test Support"))
+                        AND y."kind" <> \(bind: Census.Declaration.Kind.macro.rawValue)
+                        AND NOT (y."kind" = \(bind: Census.Declaration.Kind.enum.rawValue) AND y."cases" = 0)
+                ),
+                "libraryDeclared" AS MATERIALIZED (
+                    SELECT DISTINCT y."package" AS "package", y."path" AS "path", y."requirements" AS "requirements"
+                    FROM "own" y
+                    WHERE y."kind" <> \(bind: Census.Declaration.Kind.macro.rawValue)
+                        AND NOT (y."kind" = \(bind: Census.Declaration.Kind.enum.rawValue) AND y."cases" = 0)
+                ),
+                "parallelDownstream" AS (
+                    SELECT "repository", "package", "path", "requirements",
+                        COUNT(*) OVER (PARTITION BY "path", "requirements") AS "repositories"
+                    FROM (
+                        SELECT DISTINCT "repository", MIN("package") AS "package", "path", "requirements"
+                        FROM "downstreamDeclared"
+                        WHERE "enclosing" <> ''
+                        GROUP BY "repository", "path", "requirements"
+                    ) "perRepo"
+                )
+                SELECT DISTINCT \(bind: Census.Rule.duplicateDownstream.rawValue) AS "rule", d."package" AS "package",
+                    (CASE WHEN d."requirements" = '' THEN d."path" ELSE d."path" || ' where ' || d."requirements" END)
+                        || ' (declared in ' || l."package" || ')' AS "detail"
+                FROM "downstreamDeclared" d
+                JOIN "libraryDeclared" l ON l."path" = d."path" AND l."requirements" = d."requirements"
+                UNION
+                SELECT DISTINCT \(bind: Census.Rule.duplicateDownstream.rawValue) AS "rule", p."package" AS "package",
+                    CASE WHEN p."requirements" = '' THEN p."path" ELSE p."path" || ' where ' || p."requirements" END AS "detail"
+                FROM "parallelDownstream" p
+                WHERE p."repositories" > 1
                 """,
                 as: Census.Finding.Record.self
             )

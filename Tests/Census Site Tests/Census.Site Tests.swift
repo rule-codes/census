@@ -117,6 +117,18 @@
             #expect(badPlatform == nil)
         }
 
+        @Test func `thinning is served as HTML, JSON and an MCP tool`() async throws {
+            let (site, pages) = try await Self.site()
+            let page = Self.text(await Self.get("/repositories/thinning", from: site))
+            #expect(page.contains("<h1>Thinning</h1>"))
+            #expect(page.contains("Top-heavy repositories"))
+            #expect(page.contains("Repeated low-level imports"))
+            let copy = Self.text(await Self.get("/repositories/thinning.json", from: site))
+            #expect(copy == JSON(thinning: try await pages.thinning(run: nil, repository: nil)).serialize())
+            let mcp = try await Census.MCP.answer(.thinning(.init(run: nil, repository: nil)), from: pages)
+            #expect(mcp.serialize() == copy)
+        }
+
         @Test func `the catalogue, a library and the status are pages, copies and tools; a hidden library is in none`() async throws {
             let (site, pages) = try await Self.site()
             let catalogue = try await pages.catalogue(stated: nil, name: nil)

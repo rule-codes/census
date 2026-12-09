@@ -353,5 +353,45 @@
                 return (try Self.findings(of: Census.Rule.allCases, in: asked, on: connection, graph: graph), graph.kinds, graph.depths)
             }
         }
+
+        /// Top-layer thinning opportunities of `run`, or of the latest run when none is named: top-heavy downstream
+        /// repositories and low-level modules imported repeatedly across downstream repositories. Empty when no run is
+        /// stored.
+        public func thinning(in run: Census.Run.ID? = nil) async throws(ISO.`9075`.Error) -> Census.Thinning {
+            try await database.read { connection throws(ISO.`9075`.Error) in
+                let asked = if let run { run } else { try Self.latest(on: connection) }
+                guard let asked else { return Census.Thinning(repositories: [], imports: []) }
+                return try Self.thinning(of: asked, on: connection)
+            }
+        }
+
+        /// Top-layer thinning opportunities of `run`.
+        public static func thinning(
+            of run: Census.Run.ID,
+            on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
+        ) throws(ISO.`9075`.Error) -> Census.Thinning {
+            let targets = try Census.Thinning.targets(of: run).fetch.all(connection).compactMap(Census.Thinning.TargetRow.init)
+            let imports = try Census.Thinning.imports(of: run).fetch.all(connection).map(Census.Thinning.ImportRow.init)
+            var libraryModules: [String: Census.Package.ID] = [:]
+            for row in try Census.Thinning.libraryModules(of: run).fetch.all(connection) {
+                libraryModules[row.module] = Census.Package.ID(row.package)
+            }
+            let depths: [Census.Package.ID: Swift.Int]
+            if try Self.isDerived(run, on: connection) {
+                let rows = try Census.Catalogue.Record
+                    .where { $0.run.eq(run.underlying) }
+                    .select { ($0.repository, $0.depth) }
+                    .fetch.all(connection)
+                var mapped: [Census.Package.ID: Swift.Int] = [:]
+                mapped.reserveCapacity(rows.count)
+                for (repository, depth) in rows {
+                    mapped[Census.Package.ID(repository)] = depth
+                }
+                depths = mapped
+            } else {
+                depths = try Self.structure(of: run, on: connection).depths
+            }
+            return Census.Thinning(targets: targets, imports: imports, libraryModules: libraryModules, depths: depths)
+        }
     }
 #endif
