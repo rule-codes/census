@@ -201,12 +201,9 @@
             _ rows: [Row],
             on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
         ) throws(ISO.`9075`.Error) where Row.QueryOutput == Row {
-            var start = rows.startIndex
-            while start < rows.endIndex {
+            try SQL::SQL.Batch.forEach(rows) { chunk throws(ISO.`9075`.Error) in
                 try proceed()
-                let end = min(start + batch, rows.endIndex)
-                try Row.insert { Array(rows[start..<end]) }.execute(connection)
-                start = end
+                try Row.insert { Array(chunk) }.execute(connection)
             }
         }
 
@@ -224,11 +221,9 @@
             on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
         ) throws(ISO.`9075`.Error) {
             let names = Swift.Array(Swift.Set(repositories.map { $0.lowercased() }))
-            var start = names.startIndex
-            while start < names.endIndex {
+            try SQL::SQL.Batch.forEach(names) { chunk throws(ISO.`9075`.Error) in
                 try proceed()
-                let end = min(start + batch, names.endIndex)
-                let listed = names[start..<end].map { name -> ISO.`9075`.Fragment in "\(bind: name)" }.joined(separator: ", ")
+                let listed = chunk.map { name -> ISO.`9075`.Fragment in "\(bind: name)" }.joined(separator: ", ")
                 try #sql(
                     """
                     DELETE FROM \(Census.Run.Member.self)
@@ -239,7 +234,6 @@
                     as: Void.self
                 )
                 .execute(connection)
-                start = end
             }
         }
 
