@@ -11,6 +11,7 @@ extension Census.Server {
         case findings(Findings)
         case worklist(Worklist)
         case kinds(Kinds)
+        case namesakes(Namesakes)
         case runs(Runs)
         case tally(Tally)
         case record(Record)
@@ -64,6 +65,12 @@ extension Census.Server {
                         map: Self.kinds
                     )
                     Command::Command.Subcommand.Case(
+                        "namesakes",
+                        help: .init(abstract: "Print each type named for an atom that its package does not take."),
+                        initial: { .init() },
+                        map: Self.namesakes
+                    )
+                    Command::Command.Subcommand.Case(
                         "runs",
                         help: .init(abstract: "Print the runs stored, oldest first."),
                         initial: { .init() },
@@ -114,6 +121,10 @@ extension Census.Server {
             case .findings(var command):
                 try await command.run()
                 self = .findings(command)
+
+            case .namesakes(var command):
+                try await command.run()
+                self = .namesakes(command)
 
             case .worklist(var command):
                 try await command.run()

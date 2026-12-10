@@ -27,6 +27,7 @@ import Testing
             for law in Census.Laws.Case.all {
                 #expect(try await Census.Laws.violations(of: law, on: database) == [])
             }
+            #expect(try await Census.Laws.namesakes(on: database) == [])
             #expect(try await Census.Store(database).tally() == Census.Tally())
             database.close()
         }
@@ -62,6 +63,13 @@ struct `Census.Laws on PostgreSQL: the rules` {
         let database = PostgreSQL.Test.Database.database
         try await Census.Store(database).install()
         #expect(try await Census.Laws.violations(of: law, on: database) == [])
+        #expect(try await Census.Store(database).tally() == Census.Tally())
+    }
+
+    @Test func `the namesakes keep their law`() async throws {
+        let database = PostgreSQL.Test.Database.database
+        try await Census.Store(database).install()
+        #expect(try await Census.Laws.namesakes(on: database) == [])
         #expect(try await Census.Store(database).tally() == Census.Tally())
     }
 }

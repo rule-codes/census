@@ -86,6 +86,10 @@ extension Census.Server.Session {
         try await Self.findings(of: rules, in: run, on: database)
     }
 
+    public func namesakes(in run: Census.Run.ID? = nil) async throws(Census.Server.Error) -> [Census.Namesake] {
+        try await Self.namesakes(in: run, on: database)
+    }
+
     /// Every kind package of `run`, or of the latest run when none is named, and where it stands.
     public func kinds(in run: Census.Run.ID? = nil) async throws(Census.Server.Error) -> [Census.Kind] {
         try await Self.kinds(in: run, on: database)
@@ -134,6 +138,17 @@ extension Census.Server.Session {
     ) async throws(Census.Server.Error) -> [Census.Finding] {
         do throws(ISO.`9075`.Error) {
             return try await Census.Rules(database).findings(of: rules, in: run)
+        } catch {
+            throw .database("\(error)")
+        }
+    }
+
+    static func namesakes<Database: ISO.`9075`.Database>(
+        in run: Census.Run.ID?,
+        on database: Database
+    ) async throws(Census.Server.Error) -> [Census.Namesake] {
+        do throws(ISO.`9075`.Error) {
+            return try await Census.Rules(database).namesakes(in: run)
         } catch {
             throw .database("\(error)")
         }

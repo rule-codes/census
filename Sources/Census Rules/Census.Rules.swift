@@ -357,10 +357,17 @@
             try await database.read { connection throws(ISO.`9075`.Error) in
                 let asked = if let run { run } else { try Self.latest(on: connection) }
                 guard let asked else { return [] }
-                return Census.Namesake.ordered(
-                    try Census.Namesake.statement(of: asked).fetch.all(connection).compactMap(Census.Namesake.init)
-                )
+                return try Self.namesakes(of: asked, on: connection)
             }
+        }
+
+        public static func namesakes(
+            of run: Census.Run.ID,
+            on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
+        ) throws(ISO.`9075`.Error) -> [Census.Namesake] {
+            Census.Namesake.ordered(
+                try Census.Namesake.statement(of: run).fetch.all(connection).compactMap(Census.Namesake.init)
+            )
         }
     }
 #endif
