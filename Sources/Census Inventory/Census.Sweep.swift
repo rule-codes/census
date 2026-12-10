@@ -9,20 +9,6 @@
     import Time
 
     extension Census.Sweep {
-        /// The sweep the record in `bytes` holds: a JSON object with its `platform`, its `run`'s address, the RFC 3339
-        /// times it `started` and `finished`, whether it was `partial`, the commit of `rule`, its `swift` line and
-        /// `image`, its `jobs` and `parts`, its `results` and, on some Linux sweeps, its `lint.results`. A result names
-        /// a repository of `organization` by its bare name. Kept are the results whose `state` is one of
-        /// ``Census/Check/State`` (green, red, excepted, notbuilt, notrun) and whose `sha` is a commit, each with its
-        /// `reason`, or one read from its state and detail, its `tests`, `test_seconds` and `seconds`. A lint result
-        /// gives each tool a count when the tool measured it: a record that names `unmeasured_tools` measured each
-        /// tool it counts and does not name there; an older one measured every tool or none, as its `measured`
-        /// says. Its `rules` count each rule and severity of a measured tool. Each of its `allocations` and
-        /// `validate` is the check of that gate of one repository at its `sha`, with its `state` and `detail`; an
-        /// allocation's `lines` are those `rule codes allocations --count --json` printed: a line with `call` is a
-        /// counted call, with its `target`, `count`, `expected` and `verdict` (`held` or `over`), and a line with
-        /// `declaration` is one not counted, with its `target` and `reason`. A platform this census does not know,
-        /// a missing `run`, and a `finished` that is no RFC 3339 time are errors.
         public init(parsing bytes: [Swift.UInt8], organization: GitHub.Owner.Login) throws(Census.Inventory.Error) {
             let record: JSON
             do throws(JSON.Error) {
@@ -122,7 +108,7 @@
             var counts: [Census.Allocation.Count] = []
             var uncounted: [Census.Allocation.Uncounted] = []
             var hops: [Census.Hop.Count] = []
-            for (gate, key) in [(Census.Check.Kind.allocations, "allocations"), (.validate, "validate"), (.hops, "hops")] {
+            for (gate, key) in [(Census.Check.Kind.allocations, "allocations"), (.validate, "validate"), (.hops, "hops"), (.readme, "readme")] {
                 for result in record[key].array ?? [] {
                     guard
                         let repository = repository(result),
@@ -211,8 +197,6 @@
             )
         }
 
-        /// The jobs of a record: each of its `jobs`, a part's joined with its row of `parts`, and each part no job
-        /// names as a job of its own, as an older record holds them.
         static func jobs(_ record: JSON) -> [Census.Sweep.Job] {
             let parts = record["parts"].array ?? []
             var named: Swift.Set<Swift.String> = []
@@ -251,13 +235,11 @@
             return jobs
         }
 
-        /// A count the record gives as a whole number at or above 0; none otherwise.
         static func cardinal(_ json: JSON) -> Cardinal? {
             guard !json.isNull, let number = Swift.Int(json), let count = Swift.UInt(exactly: number) else { return nil }
             return Cardinal(count)
         }
 
-        /// A time the record gives in RFC 3339; none otherwise.
         static func instant(_ json: JSON?) -> Time.Instant? {
             guard let json, !json.isNull else { return nil }
             let text = Swift.String(json)

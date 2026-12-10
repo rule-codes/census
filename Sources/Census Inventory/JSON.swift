@@ -619,6 +619,7 @@
                 ("allocations", .array(work.allocations.sorted { Swift.String($0["name"]) < Swift.String($1["name"]) })),
                 ("validate", .array(work.validate.sorted { Swift.String($0["name"]) < Swift.String($1["name"]) })),
                 ("hops", .array(work.hops.sorted { Swift.String($0["name"]) < Swift.String($1["name"]) })),
+                ("readme", .array(work.readme.sorted { Swift.String($0["name"]) < Swift.String($1["name"]) })),
             ])
         }
 

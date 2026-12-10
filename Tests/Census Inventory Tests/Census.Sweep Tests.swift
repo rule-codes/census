@@ -9,8 +9,6 @@
     import Time
 
     @Suite(.timeLimit(.minutes(1))) struct `Census.Sweep Tests` {
-        /// A small invented record of a Linux sweep: five results the census keeps, three it leaves out (an unknown
-        /// state, no head, no name), and lint results of which one was not measured.
         static let record = #"""
             {
               "platform": "linux",
@@ -64,8 +62,6 @@
             #expect(sweep.jobs.isEmpty)
         }
 
-        /// A record as the sweep scripts write it since census#9: the toolchain, the jobs with their times, the parts,
-        /// each result's reason and test seconds, and the lint by tool and rule with an unmeasured tool.
         static let recordWithHistory = #"""
             {
               "platform": "macos",
@@ -132,8 +128,6 @@
             )
         }
 
-        /// A Linux release record with the two gates: alpha's allocations counted (one call held, one over, one
-        /// declaration not counted), beta's excepted with no public call, and validate green and red.
         static let recordWithGates = #"""
             {
               "platform": "linux-release",
@@ -155,6 +149,10 @@
               "validate": [
                 {"name": "alpha", "sha": "000000000000000000000000000000000000000a", "state": "green", "detail": ""},
                 {"name": "beta", "sha": "000000000000000000000000000000000000000b", "state": "red", "detail": "README-family-unset"}
+              ],
+              "readme": [
+                {"name": "alpha", "sha": "000000000000000000000000000000000000000a", "state": "red", "detail": "2 findings",
+                 "README-GENERATED": 1, "README-PROTOCOL-LAW": "not measured", "README-LAW-BULLET": 1}
               ]
             }
             """#
@@ -163,9 +161,10 @@
             let sweep = try Self.parsed(Self.recordWithGates)
             #expect(sweep.kind == .linuxRelease)
             #expect(sweep.results.count == 1)
-            #expect(sweep.gates.map(\.kind) == [.allocations, .allocations, .validate, .validate])
-            #expect(sweep.gates.map(\.state) == [.red, .excepted, .green, .red])
-            #expect(sweep.checks.count == 5)
+            #expect(sweep.gates.map(\.kind) == [.allocations, .allocations, .validate, .validate, .readme])
+            #expect(sweep.gates.map(\.state) == [.red, .excepted, .green, .red, .red])
+            #expect(sweep.gates.last?.detail == "2 findings")
+            #expect(sweep.checks.count == 6)
             #expect(sweep.counts.map(\.call) == ["Alpha.init()", "Alpha.grow(_:)"])
             #expect(sweep.counts.map(\.held) == [true, false])
             #expect(sweep.counts.map(\.count) == [0, 3])

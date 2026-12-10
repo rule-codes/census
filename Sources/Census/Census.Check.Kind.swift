@@ -1,5 +1,5 @@
 extension Census.Check {
-    public enum Kind: String, CaseIterable, Hashable, Sendable {
+    @frozen public enum Kind: String, CaseIterable, Hashable, Sendable {
         case linux
         case macos
         case windows
@@ -13,6 +13,7 @@ extension Census.Check {
         case coverage
         case conformances
         case settings
+        case readme
         case ios
         case tvos
         case watchos
@@ -28,14 +29,14 @@ extension Census.Check.Kind {
     public var isPlatform: Bool {
         switch self {
         case .linux, .macos, .windows, .embedded, .linuxRelease, .linuxDefault, .ios, .tvos, .watchos, .visionos: true
-        case .allocations, .validate, .hops, .interface, .coverage, .conformances, .settings: false
+        case .allocations, .validate, .hops, .interface, .coverage, .conformances, .settings, .readme: false
         }
     }
 
     public var isGate: Bool {
         switch self {
         case .linux, .macos, .windows, .embedded, .linuxRelease, .linuxDefault, .allocations, .validate: true
-        case .hops, .interface, .coverage, .conformances, .settings, .ios, .tvos, .watchos, .visionos: false
+        case .hops, .interface, .coverage, .conformances, .settings, .readme, .ios, .tvos, .watchos, .visionos: false
         }
     }
 }

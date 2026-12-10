@@ -7,8 +7,6 @@
     import Testing
 
     @Suite(.timeLimit(.minutes(1))) struct `Census.Sweep.Work Tests` {
-        /// An invented Linux sweep of two parts: alpha green and beta red in part one, gamma tested in part two whose
-        /// job ended without a result; one lint result measured, one not fetched.
         static func work(probe: Bool = false, partial: Bool = false) throws -> Census.Sweep.Work {
             func json(_ text: String) throws -> JSON { try JSON.parse(text) }
             return .init(
@@ -99,6 +97,26 @@
             #expect(String(state["record"]) == "records/linux/a.json")
             #expect(state["green"].object?.map(\.key) == ["old", "alpha"])
             #expect(String(state["lint"]["alpha"]) == "000000000000000000000000000000000000000a 000000000000000000000000000000000000000e")
+        }
+
+        @Test func `the record holds each readme line, and the census reads it as a check of kind readme`() throws {
+            var work = try Self.work()
+            work.readme = [
+                try JSON.parse(
+                    #"{"name": "beta", "sha": "000000000000000000000000000000000000000b", "state": "red", "detail": "3 findings", "README-GENERATED": 2, "README-PROTOCOL-LAW": "not measured", "README-LAW-BULLET": 1}"#
+                ),
+                try JSON.parse(
+                    #"{"name": "alpha", "sha": "000000000000000000000000000000000000000a", "state": "green", "detail": "", "README-GENERATED": 0, "README-PROTOCOL-LAW": 0, "README-LAW-BULLET": 0}"#
+                ),
+            ]
+            let record = JSON(record: work)
+            #expect(record["readme"].array?.map { String($0["name"]) } == ["alpha", "beta"])
+            #expect(String(record["readme"].array?.last?["README-PROTOCOL-LAW"] ?? .null) == "not measured")
+            let sweep = try Census.Sweep(parsing: Array(record.serialize().utf8), organization: "rule-codes")
+            #expect(sweep.gates.map(\.kind) == [.readme, .readme])
+            #expect(sweep.gates.map(\.repository) == ["rule-codes/alpha", "rule-codes/beta"])
+            #expect(sweep.gates.map(\.state) == [.green, .red])
+            #expect(sweep.gates.map(\.detail) == ["", "3 findings"])
         }
 
         @Test func `the state keeps the key of each hop count made, and the keys it held`() throws {
