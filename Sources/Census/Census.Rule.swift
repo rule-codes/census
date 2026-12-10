@@ -14,6 +14,7 @@ extension Census {
         case upstreamFork = "upstream fork"
         case productBoundary = "product boundary"
         case duplicateDownstream = "duplicate downstream"
+        case staleFork = "stale fork"
     }
 }
 

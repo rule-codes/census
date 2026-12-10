@@ -119,6 +119,45 @@
             #expect(Census.Role.filtered(roles, hiding: { $0 == "rule-codes/lock" }).map(\.name) == ["html", "lock-free", "contract", "interface"])
         }
 
+        @Test func `a fork whose upstream has a newer version than it matches is a stale fork`() async throws {
+            let database = try SQLite.Database()
+            let store = Census.Store(database)
+            try await store.install()
+            let slug = GitHub.Repository.Slug(owner: "rule-forks", name: "swift-tagged")
+            let upstream = "https://github.com/outside/swift-tagged"
+            let fork = Census.Revision.Facts.invented(
+                organization: "rule-forks",
+                name: "swift-tagged",
+                class: .fork,
+                products: ["Tagged"],
+                targets: ["Tagged"],
+                types: ["Tagged"]
+            )
+            let reading = Census.Run.Reading(name: "forks", at: .init(secondsSinceUnixEpoch: 100), revisions: [fork])
+            func stated(latest: Swift.String?) -> Census.Repository.Statement {
+                .init(class: .fork, upstream: upstream, matches: "1.0.0", latest: latest)
+            }
+            _ = try await store.place(
+                .init(
+                    owners: ["rule-forks"],
+                    placements: [.init(repository: slug, visibility: .public, archived: false, statement: stated(latest: "1.1.0"))],
+                    at: reading.at
+                )
+            )
+            let ingestion = try await store.ingest(reading)
+            let rules = Census.Rules(database)
+            #expect(
+                try await rules.findings(of: [.staleFork], in: ingestion.run) == [
+                    .init(rule: .staleFork, package: "rule-forks/swift-tagged", detail: "https://github.com/outside/swift-tagged: matches 1.0.0, latest 1.1.0")
+                ]
+            )
+            #expect(try await store.placements().map(\.statement.latest) == ["1.1.0"])
+            _ = try await store.state([(slug, stated(latest: "1.0.0"))], at: reading.at)
+            #expect(try await rules.findings(of: [.staleFork], in: ingestion.run) == [])
+            _ = try await store.state([(slug, stated(latest: nil))], at: reading.at)
+            #expect(try await rules.findings(of: [.staleFork], in: ingestion.run) == [])
+        }
+
         @Test func `upstream fork, product boundary, duplicate downstream and thinning enforce top-layer architecture`() async throws {
             let database = try SQLite.Database()
             let store = Census.Store(database)

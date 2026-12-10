@@ -148,6 +148,7 @@ TABLE "placements"
   "ci" TEXT
   "description" TEXT
   "role" TEXT
+  "latest" TEXT
 TABLE "products"
   "revision" INT NOT NULL
   "package" TEXT NOT NULL

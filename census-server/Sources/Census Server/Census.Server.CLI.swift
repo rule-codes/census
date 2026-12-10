@@ -2,8 +2,6 @@ public import Census
 public import Command
 
 extension Census.Server {
-    /// The `census` command: one subcommand per thing it does, and nothing else. Every subcommand writes what it
-    /// answers to standard output, one JSON object per line, and what it has to say about it to standard error.
     public enum CLI: Swift.Sendable, Command::Command.`Protocol` {
         case fetch(Fetch)
         case ingest(Ingest)
@@ -20,6 +18,7 @@ extension Census.Server {
         case record(Record)
         case post(Post)
         case place(Place)
+        case latest(Latest)
 
         public static var configuration: Command::Command.Configuration {
             .init(
@@ -110,6 +109,12 @@ extension Census.Server {
                         map: Self.place
                     )
                     Command::Command.Subcommand.Case(
+                        "latest",
+                        help: .init(abstract: "State the newest version tag of the upstream of every fork census's inventory holds."),
+                        initial: { .init() },
+                        map: Self.latest
+                    )
+                    Command::Command.Subcommand.Case(
                         "interface",
                         help: .init(abstract: "Write the public interface of a checkout, read from the symbol graph the compiler writes."),
                         initial: { .init() },
@@ -186,6 +191,10 @@ extension Census.Server {
             case .place(var command):
                 try await command.run()
                 self = .place(command)
+
+            case .latest(var command):
+                try await command.run()
+                self = .latest(command)
             }
         }
     }

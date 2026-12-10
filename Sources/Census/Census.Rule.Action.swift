@@ -1,6 +1,4 @@
 extension Census.Rule {
-    /// What is done about a finding of a rule: the same for each of its findings, with the finding's detail saying
-    /// to what.
     public enum Action: String, CaseIterable, Hashable, Sendable {
         case uncycle = "break the cycle: a package cycle is allowed only for glue behind a trait"
         case nest = "nest the type under a path the package owns, or use the owner's"
@@ -14,11 +12,11 @@ extension Census.Rule {
         case fork = "depend on the fork instead of the outside upstream"
         case boundary = "respect the layer boundary: depend only on upstream libraries or another product's core and Remote"
         case deduplicate = "reuse the upstream declaration, or move the shared type into a library"
+        case match = "bring the fork to the upstream's newest version, and state the version it then matches"
     }
 }
 
 extension Census.Rule.Action {
-    /// What is done about a finding of `rule`.
     public init(_ rule: Census.Rule) {
         switch rule {
         case .packageCycle: self = .uncycle
@@ -33,11 +31,11 @@ extension Census.Rule.Action {
         case .upstreamFork: self = .fork
         case .productBoundary: self = .boundary
         case .duplicateDownstream: self = .deduplicate
+        case .staleFork: self = .match
         }
     }
 }
 
 extension Census.Rule.Action: CustomStringConvertible {
-    /// What is done, in words.
     public var description: String { rawValue }
 }

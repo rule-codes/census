@@ -307,6 +307,7 @@
             if let matches = statement.matches { fields.append(("matches", .text(matches))) }
             if let ci = statement.ci { fields.append(("ci", .text(ci))) }
             if let role = statement.role { fields.append(("role", .text(role))) }
+            if let latest = statement.latest { fields.append(("latest", .text(latest))) }
             if let depth = placement.depth { fields.append(("depth", .number(depth))) }
             self.init(fields)
         }

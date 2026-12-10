@@ -1,5 +1,6 @@
 import Byte
 public import Census
+import Census_Inventory
 public import GitHub
 public import HTTP
 public import HTTP_Client
@@ -10,14 +11,10 @@ import Tagged
 public import Time
 
 extension Census.Server {
-    /// Where every repository of some owners is held, as GitHub's GraphQL API lists them: one request answers a
-    /// hundred repositories, so no repository is cloned or read. A stand-in until rule-codes/github#5 lists an owner's
-    /// repositories; it is deleted then.
     public enum Placement {}
 }
 
 extension Census.Server.Placement {
-    /// Where GitHub's GraphQL API answers.
     static let endpoint = "https://api.github.com/graphql"
 
     /// Every repository of `owners`, archived ones included, each with its visibility, listed at `at` over `http` with
@@ -63,7 +60,6 @@ extension Census.Server.Placement {
         return Census.Placement.Listing(owners: listed, placements: placements, at: at, complete: !`public`, gone: gone)
     }
 
-    /// Every repository `owner` holds, page by page; `field` is `organization` or `user`, which GitHub asks apart.
     static func repositories(
         of owner: GitHub.Owner.Login,
         as field: Swift.String,
@@ -99,9 +95,6 @@ extension Census.Server.Placement {
         return placements
     }
 
-    /// The placement of the repository of `owner` that `node` of a GraphQL listing describes: its `name`,
-    /// `visibility`, `isArchived` and optional `description`, stating nothing; nil when the node lacks one of the
-    /// required fields.
     public static func placement(_ node: JSON, of owner: GitHub.Owner.Login) -> Census.Placement? {
         let name = Swift.String(node["name"])
         guard
@@ -120,8 +113,37 @@ extension Census.Server.Placement {
         )
     }
 
-    /// The owners census's inventory holds, as `address` serves it: the `owners` of rule.codes' public placement.
     public static func owners(from address: Swift.String, http: HTTP.Client) async throws(Census.Server.Error) -> [GitHub.Owner.Login] {
+        let owners = (try await Self.document(from: address, http: http)["owners"].array ?? []).map { Swift.String($0) }.filter { !$0.isEmpty }
+        guard !owners.isEmpty else { throw .configuration("\(address) names no owner") }
+        return owners.map { GitHub.Owner.Login($0) }
+    }
+
+    public static func held(from address: Swift.String, http: HTTP.Client) async throws(Census.Server.Error) -> [Census.Placement] {
+        try Self.held(try await Self.document(from: address, http: http), from: address)
+    }
+
+    public static func held(_ document: JSON, from address: Swift.String) throws(Census.Server.Error) -> [Census.Placement] {
+        var placements: [Census.Placement] = []
+        for row in document["placement"].array ?? [] {
+            guard
+                let repository = GitHub.Repository.Slug(Swift.String(row["repository"])),
+                let visibility = GitHub.Repository.Visibility(rawValue: Swift.String(row["visibility"])),
+                let archived = Bool(row["archived"])
+            else { throw .configuration("\(address) holds a repository that census cannot read") }
+            let description = row["description"].isString && !Swift.String(row["description"]).isEmpty ? Swift.String(row["description"]) : nil
+            do throws(Census.Inventory.Error) {
+                placements.append(
+                    .init(repository: repository, visibility: visibility, archived: archived, description: description, statement: try .init(row, of: repository))
+                )
+            } catch {
+                throw .configuration("\(address): \(error)")
+            }
+        }
+        return placements
+    }
+
+    static func document(from address: Swift.String, http: HTTP.Client) async throws(Census.Server.Error) -> JSON {
         let resource: IETF.RFC.`3986`.URI
         do throws(IETF.RFC.`3986`.Error) {
             resource = try IETF.RFC.`3986`.URI(address)
@@ -142,18 +164,13 @@ extension Census.Server.Placement {
             throw .configuration("\(address) could not be reached: \(error)")
         }
         guard response.status.isSuccessful else { throw .configuration("\(address) answered \(response.status.code)") }
-        let json: JSON
         do throws(JSON.Error) {
-            json = try JSON.parse(Swift.String(decoding: (response.content ?? []).map(\.underlying), as: Swift.UTF8.self))
+            return try JSON.parse(Swift.String(decoding: (response.content ?? []).map(\.underlying), as: Swift.UTF8.self))
         } catch {
             throw .configuration("\(address) answered what is no JSON")
         }
-        let owners = (json["owners"].array ?? []).map { Swift.String($0) }.filter { !$0.isEmpty }
-        guard !owners.isEmpty else { throw .configuration("\(address) names no owner") }
-        return owners.map { GitHub.Owner.Login($0) }
     }
 
-    /// The `data` GitHub's GraphQL API answers `query` with `variables`; an answer with errors, or none, fails.
     static func answer(
         _ query: Swift.String,
         variables: [(Swift.String, JSON)],

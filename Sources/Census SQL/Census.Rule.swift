@@ -20,6 +20,7 @@
             case .upstreamFork: upstreamFork(in: run)
             case .productBoundary: productBoundary(in: run)
             case .duplicateDownstream: duplicateDownstream(in: run)
+            case .staleFork: staleFork(in: run)
             }
         }
 
@@ -307,6 +308,26 @@
                     AND LOWER(f."owner" || '/' || f."name") = LOWER(d."repository")
                 WHERE d."repository" IS NOT NULL
                     AND (r."class" IS NULL OR r."class" <> \(bind: Census.Repository.Class.fork.rawValue))
+                """,
+                as: Census.Finding.Record.self
+            )
+        }
+
+        static func staleFork(in run: Census.Run.ID) -> Census.Finding.Statement {
+            #sql(
+                """
+                SELECT DISTINCT \(bind: Census.Rule.staleFork.description) AS "rule", o."package" AS "package",
+                    f."upstream" || ': matches ' || f."matches" || ', latest ' || f."latest" AS "detail"
+                FROM \(Census.Package.Record.self) o
+                JOIN \(Census.Run.Member.self) m ON m."revision" = o."revision" AND m."run" = \(bind: run.underlying)
+                JOIN \(Census.Placement.Record.self) f
+                    ON f."owner" || '/' || LOWER(f."name") = m."origin"
+                    AND f."class" = \(bind: Census.Repository.Class.fork.description)
+                    AND NOT f."archived"
+                WHERE f."upstream" IS NOT NULL
+                    AND f."matches" IS NOT NULL
+                    AND f."latest" IS NOT NULL
+                    AND f."matches" <> f."latest"
                 """,
                 as: Census.Finding.Record.self
             )

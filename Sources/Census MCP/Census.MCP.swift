@@ -297,7 +297,7 @@
         public static func placement(_ pages: Census.Pages) -> MCP.Server.Tool {
             let tool = Self.tool(
                 "census_placement",
-                "census's inventory of each repository, by owner and then by name, the one place a repository's data is kept: its owner, whether it is public, whether it is archived, its class (null when none is stated), and, where stated, its README's family (readme), platforms, embedded-target, a fork's upstream and the version it matches, and how its CI runs (ci); and its depth in the latest run when it is a library the run places.",
+                "census's inventory of each repository, by owner and then by name, the one place a repository's data is kept: its owner, whether it is public, whether it is archived, its class (null when none is stated), and, where stated, its README's family (readme), platforms, embedded-target, a fork's upstream, the version it matches and its upstream's newest version, and how its CI runs (ci); and its depth in the latest run when it is a library the run places.",
                 [
                     ("owner", .object([("type", "string"), ("description", "One organization or account, such as rule-codes; every owner when not given.")])),
                     ("repository", .object([("type", "string"), ("description", "owner/name of one repository; every repository when not given.")])),
@@ -338,6 +338,7 @@
                         ("matches", .object([("type", "string"), ("description", "The upstream version a fork matches.")])),
                         ("ci", .object([("type", "string"), ("description", "per-issue for reproducers its own workflow runs one by one.")])),
                         ("role", .object([("type", "string"), ("description", "The role it holds in the fleet, in a few words, such as: contracts. census_roles answers by it.")])),
+                        ("latest", .object([("type", "string"), ("description", "The newest version tag of a fork's upstream, such as 1.4.3; census latest states it.")])),
                         (
                             "visibility",
                             .object([("type", "string"), ("enum", .array(["public", "private", "internal"])), ("description", "Where it is held, for a repository the inventory does not hold yet.")])
@@ -349,7 +350,7 @@
             return MCP.Server.Tool(
                 name: "census_state",
                 description:
-                    "States what census's inventory holds of repositories: each one's class, README family, platforms, Embedded target, a fork's upstream and the version it matches, and how its CI runs, in the place of what was stated of it. A repository the inventory does not hold yet needs its visibility and whether it is archived.",
+                    "States what census's inventory holds of repositories: each one's class, README family, platforms, Embedded target, a fork's upstream, the version it matches and its upstream's newest version, and how its CI runs, in the place of what was stated of it. A repository the inventory does not hold yet needs its visibility and whether it is archived.",
                 input: .object([
                     ("type", "object"),
                     ("required", .array(["repositories"])),

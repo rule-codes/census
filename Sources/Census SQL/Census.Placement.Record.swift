@@ -22,6 +22,7 @@
             public let matches: String?
             public let ci: String?
             public let role: String?
+            public let latest: String?
             public let at: Time.Instant
 
             public init(_ placement: Census.Placement, at: Time.Instant) {
@@ -39,6 +40,7 @@
                 matches = statement.matches
                 ci = statement.ci
                 role = statement.role
+                latest = statement.latest
                 self.at = at
             }
         }
@@ -65,7 +67,8 @@
                     upstream: record.upstream,
                     matches: record.matches,
                     ci: record.ci,
-                    role: record.role
+                    role: record.role,
+                    latest: record.latest
                 )
             )
         }

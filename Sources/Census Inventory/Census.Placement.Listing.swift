@@ -90,7 +90,8 @@
                 upstream: text("upstream"),
                 matches: text("matches"),
                 ci: text("ci"),
-                role: text("role")
+                role: text("role"),
+                latest: text("latest")
             )
         }
     }

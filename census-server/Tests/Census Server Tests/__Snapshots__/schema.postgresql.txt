@@ -131,6 +131,7 @@ column placements 012 matches text
 column placements 013 ci text
 column placements 014 description text
 column placements 015 role text
+column placements 016 latest text
 column products 001 revision integer NOT NULL
 column products 002 package text NOT NULL
 column products 003 name text NOT NULL
