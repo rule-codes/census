@@ -14,7 +14,6 @@
     public import Time
 
     extension Census {
-        /// The census over any ISO 9075 database: it installs the schema, ingests what a run read, and reads runs back.
         public struct Store<Database: ISO.`9075`.Database>: Sendable {
             public let database: Database
 
@@ -25,35 +24,26 @@
     }
 
     extension Census.Store {
-        /// Brings the database to the current schema version.
         public func install() async throws(SQL.Migrator<Database>.Error) {
             try await Census_Schema::Census_Schema.migrator(for: Database.self).migrate(database)
         }
 
-        /// Stores what a run read, in one write: a failure leaves the database as it was.
         public func ingest(_ reading: Census.Run.Reading) async throws(ISO.`9075`.Error) -> Census.Run.Ingestion {
             try await database.write { connection throws(ISO.`9075`.Error) in try Self.ingest(reading, on: connection) }
         }
 
-        /// The runs stored, oldest first.
         public func runs() async throws(ISO.`9075`.Error) -> [Census.Run] {
             try await database.read { connection throws(ISO.`9075`.Error) in try Self.runs(on: connection) }
         }
 
-        /// How many rows of each kind are stored.
         public func tally() async throws(ISO.`9075`.Error) -> Census.Tally {
             try await database.read { connection throws(ISO.`9075`.Error) in try Self.tally(on: connection) }
         }
     }
 
     extension Census.Store {
-        /// The most rows one insert carries, so that its bindings stay under every engine's limit.
         static var batch: Int { 500 }
 
-        /// Stores `reading` as a new run. A clean revision already stored keeps its facts and only joins the run; a dirty
-        /// one is stored anew each time, because its facts are not its commit's. Of a revision's sources only what a rule
-        /// reads is stored: its public declarations, and how many public members each target declares. Its extensions,
-        /// members, member uses and written references are a reading's alone, which the JSON tables keep.
         public static func ingest(
             _ reading: Census.Run.Reading,
             on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
@@ -64,9 +54,6 @@
             return ingestion
         }
 
-        /// Stores `reading` as a new run, or, when `existing` is given, adds it to that run: a revision it reads takes
-        /// the place of the one the run held of its repository. Only the clean revisions of the repositories read are
-        /// looked up, so the work grows with the reading and not with the store.
         static func store(
             _ reading: Census.Run.Reading,
             into existing: Census.Run.ID?,
@@ -141,9 +128,21 @@
                     let key = Census.Revision.Exposed(package: $0.package, target: $0.name)
                     return .init($0, revision: revision, exposed: exposed.contains(key), members: Cardinal(members[key] ?? 0))
                 }
+                var owned: [Census.Revision.Owner: [Census.Member]] = [:]
+                for member in facts.members {
+                    owned[.init(package: member.package, target: member.target, path: member.owner), default: []].append(member)
+                }
                 declarations += facts.declarations
                     .filter { $0.access == .public }
-                    .map { .init($0, revision: revision, repository: facts.revision.repository.id) }
+                    .map {
+                        let key = Census.Revision.Owner(package: $0.package, target: $0.target, path: $0.path)
+                        return .init(
+                            $0,
+                            revision: revision,
+                            repository: facts.revision.repository.id,
+                            shape: Census.Shape.text(of: $0, members: owned[key] ?? [])
+                        )
+                    }
                 traits += facts.traits.map { .init($0, revision: revision) }
                 requirements += facts.requirements.map { .init($0, revision: revision) }
                 imports += facts.imports.map { .init($0, revision: revision) }
@@ -171,9 +170,6 @@
             return .init(run: run.id, stored: Cardinal(UInt(revisions.count)), known: Cardinal(UInt(joined.count - revisions.count)))
         }
 
-        /// Gives each revision from the id `first` on the class census's inventory holds for its repository, where it
-        /// holds one. A revision of a repository the inventory states no class of keeps the class it was given: none,
-        /// for one read from a checkout.
         static func stamp(
             from first: Int,
             on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
@@ -196,7 +192,6 @@
             .execute(connection)
         }
 
-        /// Inserts `rows` in batches, a statement each.
         static func insert<Row: SQL::SQL.Table>(
             _ rows: [Row],
             on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
@@ -207,14 +202,10 @@
             }
         }
 
-        /// Throws when the task that stores was cancelled: the work of a request ends with the request, and what it
-        /// wrote is rolled back. It is asked before each statement of a write, so a cancelled write ends after the
-        /// statement that runs.
         public static func proceed() throws(ISO.`9075`.Error) {
             if Task.isCancelled { throw .transaction("cancelled: the write was given up and is rolled back") }
         }
 
-        /// Removes from `run` the revisions it holds of `repositories`, compared as GitHub compares names.
         static func leave(
             _ run: Census.Run.ID,
             repositories: [Swift.String],
@@ -258,21 +249,12 @@
     }
 
     extension Census.Store {
-        /// Keeps the latest runs, at most `count` of them and no more than together hold `revisions` revisions, and
-        /// removes every earlier run and every revision that no kept run holds, with its facts. The latest run is kept
-        /// whatever it holds. A revision a kept run shares with a removed one stays. So the facts stored never exceed
-        /// `revisions` revisions, or the latest run's when it holds more.
         public func prune(keeping count: Cardinal, holding revisions: Cardinal) async throws(ISO.`9075`.Error) {
             try await database.write { connection throws(ISO.`9075`.Error) in
                 try Self.prune(keeping: count, holding: revisions, on: connection)
             }
         }
 
-        /// Removes on `connection` what ``prune(keeping:holding:)`` removes. The database counts what each run holds:
-        /// the revisions the kept runs hold together are those whose latest run is kept, so a count per latest run is
-        /// all that is read, one row a run. The revisions no run holds are found once, and each table of facts is
-        /// cleared of them by its index on the revision, in its own statement, because SQLite cascades a delete only
-        /// where foreign keys were switched on.
         public static func prune(
             keeping count: Cardinal,
             holding revisions: Cardinal,
@@ -356,7 +338,6 @@
             }
         }
 
-        /// The statement that removes the rows of `table` of the revisions `listed`, which no run holds.
         static func orphaned<Row: SQL::SQL.Table>(_ table: Row.Type, _ listed: ISO.`9075`.Fragment) throws(ISO.`9075`.Error) -> SQL.Expression<Void> {
             try proceed()
             return #sql(
@@ -369,11 +350,6 @@
     }
 
     extension Census.Store {
-        /// Stores `reading` as a new run that also holds every revision of `run`, or of the latest run, whose repository
-        /// `reading` did not read: a run made after one repository was pushed, without reading the rest again. Nothing
-        /// new is stored for a carried revision; it only joins the run. When `within` names the repositories the fleet
-        /// holds now, a repository outside it is not carried: one archived, made private or renamed leaves the run. With
-        /// no run stored, it is `reading` alone.
         public func ingest(
             _ reading: Census.Run.Reading,
             carrying run: Census.Run.ID?,
@@ -384,9 +360,6 @@
             }
         }
 
-        /// Stores on `connection` what ``ingest(_:carrying:within:)`` stores. The database copies the carried members:
-        /// only the repositories of the new run are read back, one row a repository, to leave out those the fleet no
-        /// longer holds.
         public static func ingest(
             _ reading: Census.Run.Reading,
             carrying run: Census.Run.ID?,
@@ -443,9 +416,6 @@
             return .init(run: ingestion.run, stored: ingestion.stored, known: Cardinal(Swift.UInt(known)))
         }
 
-        /// Adds `reading` to the latest run when that run is named `reading.name` and none is stored after it: one
-        /// reading sent in parts is one run. Otherwise it is stored as a new run that carries the latest, as
-        /// ``ingest(_:carrying:within:)`` stores it.
         public func ingest(
             _ reading: Census.Run.Reading,
             joining: Census.Run.Joining,
@@ -456,7 +426,6 @@
             }
         }
 
-        /// Stores on `connection` what ``ingest(_:joining:within:)`` stores.
         public static func ingest(
             _ reading: Census.Run.Reading,
             joining: Census.Run.Joining,
@@ -478,8 +447,6 @@
     }
 
     extension Census.Store {
-        /// The head the latest run holds of each repository: the commit of its clean revision that this reader's version
-        /// read. A repository the run holds only dirty, or as another version read it, has none, so it is read again.
         public func heads() async throws(ISO.`9075`.Error) -> [Census.Repository.ID: Swift.String] {
             try await database.read { connection throws(ISO.`9075`.Error) in try Self.heads(on: connection) }
         }
@@ -502,12 +469,10 @@
     }
 
     extension Census.Store {
-        /// The repositories `run`, or the latest run, read; none when no run is stored.
         public func repositories(in run: Census.Run.ID? = nil) async throws(ISO.`9075`.Error) -> [Census.Repository.ID] {
             try await database.read { connection throws(ISO.`9075`.Error) in try Self.repositories(in: run, on: connection) }
         }
 
-        /// The repositories `run`, or the latest run, read, each once.
         public static func repositories(
             in run: Census.Run.ID?,
             on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
@@ -521,8 +486,6 @@
     }
 
     extension Census.Store {
-        /// Inserts `rows` in batches, a statement each, replacing a row of the same key as ``record(_:)`` says; how many
-        /// rows were inserted or replaced.
         static func upsert(
             _ rows: [Census.Check.Record],
             on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
@@ -557,9 +520,6 @@
             return written
         }
 
-        /// When an incoming check replaces the stored one of its key: a verdict replaces a check that is none, or one
-        /// written by a sweep that finished at the same time or earlier; a check that is no verdict replaces only
-        /// another that is none, written at the same time or earlier.
         static var replaces: SQL.Expression<Swift.Bool> {
             let verdicts = Census.Check.State.allCases.filter(\.isVerdict)
                 .map { state -> ISO.`9075`.Fragment in "\(bind: state.description)" }
@@ -577,8 +537,6 @@
             )
         }
 
-        /// Inserts `rows` in batches, a statement each, replacing a row of the same key that a sweep wrote at the same
-        /// time or earlier; how many rows were inserted or replaced.
         static func upsert(
             _ rows: [Census.Lint.Record],
             on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
@@ -609,8 +567,6 @@
     }
 
     extension Census.Store {
-        /// The latest check of each repository on each kind, as ``Census/Pages/checks(repository:kind:state:)`` asks,
-        /// ordered by repository and then by kind.
         public func checks(
             repository: Census.Repository.ID? = nil,
             kind: Census.Check.Kind? = nil,
@@ -643,8 +599,6 @@
             }
         }
 
-        /// The latest lint count of each repository for each tool, as ``Census/Pages/lint(repository:tool:)`` asks,
-        /// ordered by repository and then by tool.
         public func lint(
             repository: Census.Repository.ID? = nil,
             tool: Census.Lint.Tool? = nil
@@ -677,9 +631,6 @@
     }
 
     extension Census.Store {
-        /// Writes what `harness` found, in one write, and answers how many results it wrote. The result of a repository
-        /// and tool replaces the one held when its run started at the same time or later, and is kept out when it
-        /// started earlier, so runs may be recorded in any order. Of two results of one repository the last is kept.
         public func record(_ harness: Census.Harness) async throws(ISO.`9075`.Error) -> Cardinal {
             try await database.write { connection throws(ISO.`9075`.Error) in try Self.record(harness, on: connection) }
         }
@@ -721,14 +672,11 @@
             return Cardinal(UInt(written))
         }
 
-        /// The latest result of the harness in each repository for each tool, of every repository or of `repository`,
-        /// of every tool or of `tool`, by repository and then by tool.
         public func harness(
             repository: Census.Repository.ID? = nil,
             tool: Swift.String? = nil
         ) async throws(ISO.`9075`.Error) -> [Census.Harness.Result] {
             try await database.read { connection throws(ISO.`9075`.Error) in
-                // WHY: one row per repository and tool, a few hundred in all: filtered here rather than in SQL.
                 try Census.Harness.Result.Record.fetch.all(connection)
                     .filter { row in
                         (repository.map { row.repository == $0.underlying.lowercased() } ?? true) && (tool.map { row.tool == $0 } ?? true)
@@ -745,24 +693,10 @@
     }
 
     extension Census.Store {
-        /// Writes what `sweep` found, in one write. A check, or a lint count, for the same repository, head and kind,
-        /// or tool, is replaced when the sweep finished at the same time or later than the one that wrote it, and kept
-        /// when it finished earlier. A check that says nothing of the head (``Census/Check/State/isVerdict`` is false)
-        /// never replaces one that does, and one that does always replaces one that does not. A check's `since` stays
-        /// while its state stays, and is the replacing sweep's `at` when its state changes. The counts by rule of a
-        /// repository and tool are replaced as a whole when this sweep's lint of them is the latest.
-        ///
-        /// The sweep itself is kept once, by its run: a sweep recorded again keeps nothing new. It is kept with its
-        /// jobs, its results when it is within the 14 days of results, and the fleet's lint totals by rule after it
-        /// when it linted. Each day its results fall on is summed again from the results kept. Then results older than
-        /// 14 days, and jobs and days older than 90, counted from the latest sweep, are removed. So sweeps may be
-        /// recorded in any order, and one recorded twice changes nothing.
         public func record(_ sweep: Census.Sweep) async throws(ISO.`9075`.Error) -> Census.Sweep.Recorded {
             try await database.write { connection throws(ISO.`9075`.Error) in try Self.record(sweep, on: connection) }
         }
 
-        /// Writes on `connection` what ``record(_:)`` writes. Of two rows of the sweep with one key the last is kept,
-        /// because PostgreSQL refuses a statement that writes one row twice.
         public static func record(
             _ sweep: Census.Sweep,
             on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
@@ -813,9 +747,6 @@
             return recorded(kept)
         }
 
-        /// Replaces the counts by rule of each repository and tool `sweep` linted whose latest lint is this sweep's:
-        /// its counts take the place of every count held, so a rule that fell to zero is gone. A tool that did not
-        /// measure the repository leaves it no count.
         static func replaceRules(
             of sweep: Census.Sweep,
             on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
@@ -855,7 +786,6 @@
             try insert(Swift.Array(counts.values), on: connection)
         }
 
-        /// Sums again the results kept of every sweep of `kind` that finished on `day`, one row per repository.
         static func summarize(
             _ kind: Census.Check.Kind,
             day: Census.Result.Day.Number,
@@ -884,8 +814,6 @@
             try insert(results.values.compactMap { Census.Result.Day($0, day: day) }.map(Census.Result.Day.Record.init), on: connection)
         }
 
-        /// Derives again the signals of every repository on `kind` from the results kept of that kind, and puts them in
-        /// the place of the signals of that kind held.
         static func signal(
             _ kind: Census.Check.Kind,
             on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
@@ -911,8 +839,6 @@
             try insert(results.values.flatMap(Census.Signal.found(in:)).map(Census.Signal.Record.init), on: connection)
         }
 
-        /// Removes the results of the sweeps that finished more than 14 days before `newest`, and the jobs and days
-        /// more than 90 days before it. The sweeps and the lint totals stay.
         static func prune(
             before newest: Time.Instant,
             on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
@@ -946,8 +872,6 @@
     }
 
     extension Census.Store {
-        /// The sweeps kept, newest first, of every kind or of `kind`: at most `limit`, without their jobs and totals.
-        /// With `sweep`, that sweep alone, with its jobs and the lint totals after it; none when it is not kept.
         public func sweeps(
             kind: Census.Check.Kind? = nil,
             sweep: Census.Sweep.ID? = nil,
@@ -978,7 +902,6 @@
             }
         }
 
-        /// Every result of `repository` kept, newest first, of every kind or of `kind`.
         public func results(
             repository: Census.Repository.ID,
             kind: Census.Check.Kind? = nil
@@ -999,7 +922,6 @@
             }
         }
 
-        /// The signals held, of every repository or of `repository`, by repository, kind and signal.
         public func signals(repository: Census.Repository.ID? = nil) async throws(ISO.`9075`.Error) -> [Census.Signal.Found] {
             try await database.read { connection throws(ISO.`9075`.Error) in
                 let rows: [Census.Signal.Record] =
@@ -1017,7 +939,6 @@
             }
         }
 
-        /// The days of `repository` kept, newest first, of every kind or of `kind`.
         public func days(
             repository: Census.Repository.ID,
             kind: Census.Check.Kind? = nil
@@ -1031,8 +952,6 @@
             }
         }
 
-        /// The latest counts by rule, of every repository or of `repository`, of every tool or of `tool`, of every
-        /// rule or of `rule`, ordered by repository, tool, the most findings first, and rule.
         public func counts(
             repository: Census.Repository.ID? = nil,
             tool: Census.Lint.Tool? = nil,
@@ -1064,11 +983,6 @@
     }
 
     extension Census.Store {
-        /// Stores `listing` in census's inventory, in one write, and answers how many rows it wrote. Each repository it
-        /// lists is held where it says; what the inventory states of it changes only where the row states something.
-        /// A complete listing removes the repositories of the owners it names that it does not list; a repository it
-        /// lists under another owner than the one held, and that states nothing, keeps what was stated of it. An owner
-        /// it does not name keeps its rows. Of two placements of one repository the last is kept.
         public func place(_ listing: Census.Placement.Listing) async throws(ISO.`9075`.Error) -> Cardinal {
             try await database.write { connection throws(ISO.`9075`.Error) in try Self.place(listing, on: connection) }
         }
@@ -1104,9 +1018,6 @@
             return Cardinal(Swift.UInt(listed.count))
         }
 
-        /// States `statements` in census's inventory, in one write, each in the place of what was stated of its
-        /// repository, and answers how many it stated. A repository the inventory does not hold is added where
-        /// `placing` says it is held; when one is held nowhere the answer names it, and nothing is written.
         public func state(
             _ statements: [(GitHub.Repository.Slug, Census.Repository.Statement)],
             placing placements: [Census.Placement] = [],
@@ -1159,7 +1070,6 @@
             return .success(Cardinal(Swift.UInt(statements.count)))
         }
 
-        /// Clears stale derived tables across runs and re-derives the latest run after placements change.
         static func refreshDerived(
             on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
         ) throws(ISO.`9075`.Error) {
@@ -1171,7 +1081,6 @@
             }
         }
 
-        /// Takes the class from each revision of `repositories`: the inventory states none of them.
         static func clear(
             _ repositories: [GitHub.Repository.Slug],
             on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
@@ -1189,34 +1098,11 @@
             }
         }
 
-        /// The rows of census's inventory, by owner and name lowercased, written back whole.
-        struct Inventory {
-            var rows: [Swift.String: Census.Placement.Record]
-
-            init(_ rows: [Census.Placement.Record]) {
-                self.rows = Swift.Dictionary(rows.map { (Self.key($0), $0) }, uniquingKeysWith: { _, last in last })
-            }
-
-            static func key(_ row: Census.Placement.Record) -> Swift.String { "\(row.owner)/\(row.name.lowercased())" }
-
-            /// Puts the rows in the place of every row held, and gives every revision the class its repository's row
-            /// states, where one states one.
-            func write(on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable) throws(ISO.`9075`.Error) {
-                try proceed()
-                try #sql("DELETE FROM \(Census.Placement.Record.self)", as: Void.self).execute(connection)
-                try insert(rows.keys.sorted().compactMap { rows[$0] }, on: connection)
-                try stamp(from: 0, on: connection)
-            }
-        }
-
-        /// Every placement held, of every owner or of `owner`, of every repository or of `repository`, each compared
-        /// as GitHub compares names; by owner and then by name, each by its bytes lowercased.
         public func placements(
             owner: GitHub.Owner.Login? = nil,
             repository: Census.Repository.ID? = nil
         ) async throws(ISO.`9075`.Error) -> [Census.Placement] {
             try await database.read { connection throws(ISO.`9075`.Error) in
-                // WHY: one row per repository, about a thousand in all: filtered here rather than in SQL.
                 try Census.Placement.Record.fetch.all(connection)
                     .compactMap(Census.Placement.init)
                     .filter { placement in
@@ -1231,8 +1117,6 @@
             }
         }
 
-        /// The latest timestamp recorded on any placement row, in seconds since the Unix epoch; none when no placement
-        /// is stored.
         public func placed() async throws(ISO.`9075`.Error) -> Int64? {
             try await database.read { connection throws(ISO.`9075`.Error) in
                 try Census.Placement.Record.select { $0.at.max() }.fetch.one(connection).flatMap { $0 }.map(\.seconds)

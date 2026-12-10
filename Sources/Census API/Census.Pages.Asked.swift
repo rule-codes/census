@@ -166,6 +166,10 @@
                 let repository = query["repository"].flatMap { $0.isEmpty ? nil : Census.Repository.ID($0) }
                 self.init(call: .thinning(.init(run: run, repository: repository)), form: form)
 
+            case 1 where segments[0] == "shapes":
+                let repository = query["repository"].flatMap { $0.isEmpty ? nil : Census.Repository.ID($0) }
+                self.init(call: .shapes(.init(run: run, repository: repository)), form: form)
+
             case 1 where segments[0] == "namesakes":
                 let atom = query["atom"].flatMap { $0.isEmpty ? nil : Census.Repository.ID($0) }
                 self.init(call: .namesakes(.init(run: run, atom: atom)), form: form)
@@ -299,6 +303,17 @@
             if let run { parameters.append("run=\(run.underlying)") }
             if let repository { parameters.append("repository=\(repository.underlying)") }
             return root + "/thinning" + (form == .json ? ".json" : "") + (parameters.isEmpty ? "" : "?" + parameters.joined(separator: "&"))
+        }
+
+        public static func address(
+            shapes repository: Census.Repository.ID?,
+            run: Census.Run.ID? = nil,
+            form: Form = .page
+        ) -> Swift.String {
+            var parameters: [Swift.String] = []
+            if let run { parameters.append("run=\(run.underlying)") }
+            if let repository { parameters.append("repository=\(repository.underlying)") }
+            return root + "/shapes" + (form == .json ? ".json" : "") + (parameters.isEmpty ? "" : "?" + parameters.joined(separator: "&"))
         }
 
         public static func address(

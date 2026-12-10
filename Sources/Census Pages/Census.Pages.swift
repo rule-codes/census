@@ -219,6 +219,17 @@
                     }
                     return result.filtered(hiding: { Self.hides(hidden, $0) }, repository: input.repository)
                 },
+                shapes: { input throws(Census.Absence) in
+                    if let repository = input.repository, Self.hides(hidden, repository) { throw .notFound }
+                    if let run = input.run, try await !Self.runs(on: database).contains(where: { $0.id == run }) { throw .notFound }
+                    let result: Census.Shape.Rows
+                    do throws(ISO.`9075`.Error) {
+                        result = try await Census.Rules(database).shapes(in: input.run)
+                    } catch {
+                        throw .unreadable
+                    }
+                    return result.report(hiding: { Self.hides(hidden, $0) }, repository: input.repository)
+                },
                 namesakes: { input throws(Census.Absence) in
                     if let atom = input.atom, Self.hides(hidden, atom) { throw .notFound }
                     if let run = input.run, try await !Self.runs(on: database).contains(where: { $0.id == run }) { throw .notFound }

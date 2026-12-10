@@ -9,8 +9,6 @@
     import Text
 
     extension Census.Declaration {
-        /// A public declaration, with what the rules join on. The store keeps a revision's public declarations alone: no
-        /// rule asks of another.
         @Table("declarations")
         public struct Record: SQL::SQL.Table, Equatable, Sendable {
             public let revision: Int
@@ -20,14 +18,18 @@
             public let kind: String
             public let cases: Int?
             public let requirements: String
-            /// The concept its dotted path claims, which a rule compares with its package's.
             public let concept: String
-            /// The concept the path around it claims: its own without its last name, and empty for a top-level type.
             public let enclosing: String
-            /// Whether the name of its repository claims its path, which `duplicate path` asks of each declaring package.
             public let claimed: Bool
+            public let shape: String
 
-            public init(_ declaration: Census.Declaration, revision: Census.Revision.ID, repository: Census.Repository.ID) {
+            public init(
+                _ declaration: Census.Declaration,
+                revision: Census.Revision.ID,
+                repository: Census.Repository.ID,
+                shape: String = ""
+            ) {
+                self.shape = shape
                 self.revision = revision.underlying
                 package = declaration.package.underlying
                 target = declaration.target.underlying

@@ -36,6 +36,7 @@ TABLE "declarations"
   "concept" TEXT NOT NULL
   "enclosing" TEXT NOT NULL
   "claimed" BOOL NOT NULL
+  "shape" TEXT NOT NULL
 TABLE "failures"
   "revision" INT NOT NULL
   "package" TEXT NOT NULL

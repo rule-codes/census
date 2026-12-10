@@ -361,6 +361,23 @@
             }
         }
 
+        public func shapes(in run: Census.Run.ID? = nil) async throws(ISO.`9075`.Error) -> Census.Shape.Rows {
+            try await database.read { connection throws(ISO.`9075`.Error) in
+                let asked = if let run { run } else { try Self.latest(on: connection) }
+                guard let asked else { return Census.Shape.Rows(rows: [], unread: []) }
+                return try Self.shapes(of: asked, on: connection)
+            }
+        }
+
+        public static func shapes(
+            of run: Census.Run.ID,
+            on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
+        ) throws(ISO.`9075`.Error) -> Census.Shape.Rows {
+            let rows = try Census.Shape.statement(of: run).fetch.all(connection).compactMap(Census.Shape.Row.init)
+            let unread = try Census.Shape.unread(of: run).fetch.all(connection).map { Census.Repository.ID($0.repository) }
+            return Census.Shape.Rows(rows: rows, unread: unread)
+        }
+
         public static func namesakes(
             of run: Census.Run.ID,
             on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable

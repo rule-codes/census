@@ -127,6 +127,16 @@
             #expect(mcp.serialize() == copy)
         }
 
+        @Test func `shapes are served as HTML, JSON and an MCP tool`() async throws {
+            let (site, pages) = try await Self.site()
+            let page = Self.text(await Self.get("/repositories/shapes", from: site))
+            #expect(page.contains("<h1>Shapes</h1>"))
+            let copy = Self.text(await Self.get("/repositories/shapes.json", from: site))
+            #expect(copy == JSON(shapes: try await pages.shapes(run: nil, repository: nil)).serialize())
+            let mcp = try await Census.MCP.answer(.shapes(.init(run: nil, repository: nil)), from: pages)
+            #expect(mcp.serialize() == copy)
+        }
+
         @Test func `namesakes are served as HTML, JSON and an MCP tool`() async throws {
             let (site, pages) = try await Self.site()
             let page = Self.text(await Self.get("/repositories/namesakes", from: site))

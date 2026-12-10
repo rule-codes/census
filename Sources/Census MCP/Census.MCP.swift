@@ -247,6 +247,13 @@
                     .thinning(.init(run: try Self.run(arguments), repository: Self.text(arguments["repository"]).map { Census.Repository.ID($0) }))
                 },
                 Self.tool(
+                    "census_shapes",
+                    "Groups of public types of different repositories with the same shape under different names: structs whose stored properties have the same types in the same order (two or more, the type's own generic parameters by position), and enums with the same case names. Largest group first. A question, never a verdict. `unread` lists the repositories not yet read for their shapes.",
+                    [run, ("repository", .object([("type", "string"), ("description", "owner/name: only the groups this repository has a type in; every group when not given.")]))]
+                ) { arguments throws(Refusal) in
+                    .shapes(.init(run: try Self.run(arguments), repository: Self.text(arguments["repository"]).map { Census.Repository.ID($0) }))
+                },
+                Self.tool(
                     "census_namesakes",
                     "Each public nested type whose last name has the concept of an atom that its package does not take, by atom: where an atom may be reused. A question, never a verdict: X.Y may stand beside Y where they differ in meaning.",
                     [run, ("atom", .object([("type", "string"), ("description", "owner/name of one atom, such as rule-codes/pair; every atom when not given.")]))]
@@ -460,6 +467,9 @@
 
             case .thinning(let application):
                 JSON(thinning: try await pages.thinning(run: application.input.run, repository: application.input.repository))
+
+            case .shapes(let application):
+                JSON(shapes: try await pages.shapes(run: application.input.run, repository: application.input.repository))
 
             case .namesakes(let application):
                 JSON(namesakes: try await pages.namesakes(run: application.input.run, atom: application.input.atom))

@@ -261,6 +261,17 @@
                         content: Census.HTML.Thinning(thinning)
                     )
                 },
+                shapes: { application in
+                    let shapes = try await application.run(on: pages)
+                    let input = application.input
+                    if json { return Self.copy(JSON(shapes: shapes)) }
+                    return Self.page(
+                        in: setting,
+                        title: input.repository.map { "Shapes of \($0.underlying)" } ?? "Shapes",
+                        copy: Census.Pages.address(shapes: input.repository, run: input.run, form: .json),
+                        content: Census.HTML.Shapes(shapes)
+                    )
+                },
                 namesakes: { application in
                     let namesakes = try await application.run(on: pages)
                     let input = application.input

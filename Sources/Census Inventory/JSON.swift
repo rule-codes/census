@@ -163,6 +163,31 @@
     }
 
     extension JSON {
+        public init(shapes report: Census.Shape.Report) {
+            self = .object([
+                ("groups", .number(report.shapes.count)),
+                ("unread", .array(report.unread.map { JSON.string($0.underlying) })),
+                ("shapes", .array(report.shapes.map(JSON.init))),
+            ])
+        }
+
+        public init(_ shape: Census.Shape) {
+            self = .object([
+                ("kind", .string(shape.kind.rawValue)),
+                ("shape", .string(shape.text)),
+                (
+                    "types",
+                    .array(
+                        shape.types.map { bearer in
+                            JSON.object([
+                                ("repository", .string(bearer.repository.underlying)), ("path", .string(bearer.path.description)),
+                            ])
+                        }
+                    )
+                ),
+            ])
+        }
+
         public init(namesakes: [Census.Namesake]) {
             self = .object([("namesakes", .array(namesakes.map(JSON.init)))])
         }

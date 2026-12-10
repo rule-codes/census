@@ -44,6 +44,7 @@
             .init("Findings", to: Census.Pages.address(findings: nil)),
             .init("Thinning", to: Census.Pages.address(thinning: nil)),
             .init("Namesakes", to: Census.Pages.address(namesakes: nil)),
+            .init("Shapes", to: Census.Pages.address(shapes: nil)),
             .init("Runs", to: Census.Pages.address(runs: .page)),
             .init("Checks", to: Census.Pages.address(checks: nil)),
             .init("Lint", to: Census.Pages.address(lint: nil)),

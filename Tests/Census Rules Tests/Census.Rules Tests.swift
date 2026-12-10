@@ -52,6 +52,13 @@
             #expect(derivedWork.depths == liveWork.depths)
         }
 
+        @Test func `types of different repositories with one shape are grouped`() async throws {
+            let database = try SQLite.Database()
+            try await Census.Store(database).install()
+            #expect(try await Census.Laws.shapes(on: database) == [])
+            #expect(Census.Shape.written("Swift.Array<  Element >", generics: ["Element"]) == "Array<$0>")
+        }
+
         @Test func `a namesake is a nested type named for an atom its package does not take`() async throws {
             let database = try SQLite.Database()
             try await Census.Store(database).install()
