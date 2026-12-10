@@ -8,18 +8,6 @@
     public import Tagged
 
     extension Census.Pages {
-        /// The census's pages answered over `database`, leaving out every package of the repositories `hidden` names: a
-        /// repository the fleet's rules read, but whose packages are not public, and every check and lint count of one.
-        /// Checks and lint counts are answered only for the repositories the latest run holds, so a repository retired,
-        /// renamed or made private leaves them; with no run stored there are none. A run or a repository that is not
-        /// held, or is hidden, is not found; a repository with no check or count has none.
-        ///
-        /// The sweeps are answered with the size of the database in bytes, as `measuring` gives it; none without it.
-        ///
-        /// Where a repository is held is answered for the repositories whose visibility `showing` names, and for no
-        /// hidden one: public ones alone unless the caller, which knows who asks, names more. A repository not shown is
-        /// not found, as one that is not placed. A repository placed and shown that no run holds has a work list with
-        /// nothing in it.
         public init<Database: ISO.`9075`.Database>(
             _ database: Database,
             hiding hidden: Swift.Set<Census.Repository.ID>,
@@ -34,7 +22,6 @@
                         input.repository.map { repository in
                             findings.filter { Census.Package.lies($0.package, in: repository) }
                         } ?? findings
-                    // WHY: signals are of the latest sweeps, so a work list of an earlier run has none.
                     let signals = input.run == nil ? try await Self.signals(on: database, of: input.repository, hiding: hidden) : []
                     if let repository = input.repository, shown.isEmpty, signals.isEmpty,
                         try await !Self.holds(repository, on: database, in: input.run),
@@ -231,14 +218,23 @@
                         throw .unreadable
                     }
                     return result.filtered(hiding: { Self.hides(hidden, $0) }, repository: input.repository)
+                },
+                namesakes: { input throws(Census.Absence) in
+                    if let atom = input.atom, Self.hides(hidden, atom) { throw .notFound }
+                    if let run = input.run, try await !Self.runs(on: database).contains(where: { $0.id == run }) { throw .notFound }
+                    let result: [Census.Namesake]
+                    do throws(ISO.`9075`.Error) {
+                        result = try await Census.Rules(database).namesakes(in: input.run)
+                    } catch {
+                        throw .unreadable
+                    }
+                    return Census.Namesake.filtered(result, hiding: { Self.hides(hidden, $0) }, atom: input.atom)
                 }
             )
         }
     }
 
     extension Census.Pages {
-        /// The placements held, of every owner or of `owner`, of every repository or of `repository`, whose visibility
-        /// `shown` names and that `hidden` does not name.
         static func placements<Database: ISO.`9075`.Database>(
             on database: Database,
             owner: GitHub.Owner.Login?,
@@ -254,12 +250,10 @@
             }
         }
 
-        /// Whether `hidden` names `repository`, compared as GitHub compares names.
         static func hides(_ hidden: Swift.Set<Census.Repository.ID>, _ repository: Census.Repository.ID) -> Swift.Bool {
             hidden.contains { $0.underlying.lowercased() == repository.underlying.lowercased() }
         }
 
-        /// The catalogue of the latest run without the repositories `hidden` names; empty when no run is stored.
         static func catalogue<Database: ISO.`9075`.Database>(
             on database: Database,
             hiding hidden: Swift.Set<Census.Repository.ID>
@@ -273,8 +267,6 @@
             return catalogue.without { hides(hidden, $0) }
         }
 
-        /// What `rules` find in `run`, or in the latest run, without the packages of the hidden repositories. A run that
-        /// is not held is not found.
         static func findings<Database: ISO.`9075`.Database>(
             on database: Database,
             of rules: [Census.Rule],
@@ -291,8 +283,6 @@
             return found.filter { finding in !hidden.contains { Census.Package.lies(finding.package, in: $0) } }
         }
 
-        /// What every rule finds in `run`, or in the latest run, outside the repositories `hidden` names, and the depth
-        /// of each package of its graph.
         static func worklist<Database: ISO.`9075`.Database>(
             on database: Database,
             in run: Census.Run.ID?,
@@ -308,8 +298,6 @@
             return (found.findings.filter { finding in !hidden.contains { Census.Package.lies(finding.package, in: $0) } }, found.depths)
         }
 
-        /// The signals held, of every repository or of `repository`, outside the repositories `hidden` names and those
-        /// the latest run does not hold.
         static func signals<Database: ISO.`9075`.Database>(
             on database: Database,
             of repository: Census.Repository.ID?,
@@ -324,8 +312,6 @@
             }
         }
 
-        /// The repositories, lowercased, that the latest run holds and `hidden` does not name: those whose checks and
-        /// lint counts are shown.
         static func shown<Database: ISO.`9075`.Database>(
             on database: Database,
             hiding hidden: Swift.Set<Census.Repository.ID>
@@ -339,7 +325,6 @@
             return Swift.Set(repositories.filter { !hides(hidden, $0) }.map { $0.underlying.lowercased() })
         }
 
-        /// The runs stored, oldest first.
         static func runs<Database: ISO.`9075`.Database>(on database: Database) async throws(Census.Absence) -> [Census.Run] {
             do throws(ISO.`9075`.Error) {
                 return try await Census.Store(database).runs()
@@ -348,8 +333,6 @@
             }
         }
 
-        /// Whether `run`, or the latest run, read `repository`, so that a repository with nothing to do is told apart
-        /// from one the census never read.
         static func holds<Database: ISO.`9075`.Database>(
             _ repository: Census.Repository.ID,
             on database: Database,

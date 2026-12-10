@@ -6,21 +6,6 @@
     import WHATWG_URL_Form_Encoding
 
     extension Census.Pages {
-        /// What a request asks of the census's pages: the call and the form it is wanted in.
-        ///
-        /// The pages live under ``Census/Pages/root``. `GET /repositories` is the work list of every repository,
-        /// `/repositories/<owner>/<name>` that of one repository, `/repositories/findings` the findings,
-        /// `/repositories/runs` the runs, `/repositories/checks` the latest checks, `/repositories/lint` the latest lint
-        /// counts, `/repositories/rules` the lint counts by rule, `/repositories/sweeps` the sweeps,
-        /// `/repositories/harness` the latest results of the harness, `/repositories/counts` the allocation counts,
-        /// `/repositories/ready` whether each repository is ready for its tag, and `/repositories/results` and
-        /// `/repositories/days` the results and days of one repository, and `/repositories/placement` where each repository is
-        /// held, with `?owner=<login>` those of one owner. `?run=<number>` asks an earlier run, and
-        /// `?rule=<rule>` on the findings one rule, spelled with hyphens (`package-cycle`). The checks take
-        /// `?repository=<owner>/<name>`, `?kind=<kind>` and `?state=<state>`, and the lint counts `?repository=` and
-        /// `?tool=<tool>`; the rules also `?rule=<rule>`; the sweeps `?kind=` and `?sweep=<number>`; the harness
-        /// `?repository=` and `?tool=<tool>`; the counts and readiness `?repository=`; the results and days `?repository=`, which they need, and `?kind=`. The
-        /// last segment with `.json` asks the JSON copy.
         public struct Asked: Swift.Sendable {
             public let call: Call
             public let form: Form
@@ -42,17 +27,12 @@
     }
 
     extension Census.Pages {
-        /// Where the census's pages of work are served: the work list, the findings, the runs, the checks and the rest.
         public static let root = "/repositories"
 
-        /// Where the catalogue is served: `/packages` the libraries, with `?class=<class>` those of one class and
-        /// `?name=<text>` those whose name holds the text; `/packages/<owner>/<name>` one library; `/packages/status`
-        /// how the libraries stand.
         public static let catalogue = "/packages"
     }
 
     extension Census.Pages.Asked {
-        /// What `request` asks; nil when it asks none of the census's pages.
         public init?<Content>(_ request: IETF.RFC.`9110`.Message.Request<Content>) {
             guard request.method == .get || request.method == .head, let reference = request.target.reference else { return nil }
             let parts = reference.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false)
@@ -186,6 +166,10 @@
                 let repository = query["repository"].flatMap { $0.isEmpty ? nil : Census.Repository.ID($0) }
                 self.init(call: .thinning(.init(run: run, repository: repository)), form: form)
 
+            case 1 where segments[0] == "namesakes":
+                let atom = query["atom"].flatMap { $0.isEmpty ? nil : Census.Repository.ID($0) }
+                self.init(call: .namesakes(.init(run: run, atom: atom)), form: form)
+
             case 1 where segments[0] == "traits":
                 guard let repository = query["repository"], !repository.isEmpty else { return nil }
                 self.init(call: .traits(.init(run: run, repository: Census.Repository.ID(repository))), form: form)
@@ -212,9 +196,6 @@
             }
         }
 
-        /// The parameters of a query, by name; a name given twice keeps its last value. A value is decoded: its `+` is
-        /// a space and its `%XX` the byte it encodes, so `repository=rule-codes%2Fbuffer` names `rule-codes/buffer` as
-        /// `repository=rule-codes/buffer` does, and `rule=compound+type+name` the rule `compound type name`.
         static func query(_ text: Swift.String) -> [Swift.String: Swift.String] {
             var parameters: [Swift.String: Swift.String] = [:]
             for (name, value) in WHATWG.Form_URL_Encoded.parse(text) {
@@ -223,14 +204,12 @@
             return parameters
         }
 
-        /// `text` percent-encoded for a query value, with `%20` for spaces.
         static func encoded(_ text: Swift.String) -> Swift.String {
             WHATWG.Form_URL_Encoded.PercentEncoding.encode(text, space: .percentEscaped)
         }
     }
 
     extension Census.Pages {
-        /// Where `pages` say `repository` is held; none when it is not placed, or is not shown.
         public static func placed(_ repository: Census.Repository.ID, in pages: Census.Pages) async throws(Census.Absence) -> Census.Placement? {
             do throws(Census.Absence) {
                 return try await pages.placement(owner: nil, repository: repository).first
@@ -239,17 +218,14 @@
             }
         }
 
-        /// A rule as an address spells it: its name with hyphens for spaces.
         public static func slug(_ rule: Census.Rule) -> Swift.String {
             Swift.String(rule.rawValue.map { $0 == " " ? "-" : $0 })
         }
 
-        /// The address of the work list of `repository`, or of every repository, in `run`, or in the latest run.
         public static func address(worklist repository: Census.Repository.ID?, run: Census.Run.ID? = nil, form: Form = .page) -> Swift.String {
             address(repository.map { "/" + $0.underlying } ?? "", run: run, form: form)
         }
 
-        /// The address of what `rule`, or every rule, finds in `run`, or in the latest run.
         public static func address(findings rule: Census.Rule?, run: Census.Run.ID? = nil, form: Form = .page) -> Swift.String {
             var parameters: [Swift.String] = []
             if let run { parameters.append("run=\(run.underlying)") }
@@ -257,8 +233,6 @@
             return root + "/findings" + (form == .json ? ".json" : "") + (parameters.isEmpty ? "" : "?" + parameters.joined(separator: "&"))
         }
 
-        /// The address of the catalogue, of every class or of `class`, of every name or of those that hold `name`,
-        /// targeting `platform` when given, ordered by `order` when given.
         public static func address(
             catalogue stated: Census.Repository.Class?,
             name: Swift.String? = nil,
@@ -274,23 +248,18 @@
             return catalogue + (form == .json ? ".json" : "") + (parameters.isEmpty ? "" : "?" + parameters.joined(separator: "&"))
         }
 
-        /// The address of the catalogue's entry of `repository`.
         public static func address(entry repository: Census.Repository.ID, form: Form = .page) -> Swift.String {
             catalogue + "/" + repository.underlying + (form == .json ? ".json" : "")
         }
 
-        /// The address of how the catalogue's libraries stand.
         public static func address(status form: Form) -> Swift.String {
             catalogue + "/status" + (form == .json ? ".json" : "")
         }
 
-        /// The address of the runs.
         public static func address(runs form: Form) -> Swift.String {
             root + "/runs" + (form == .json ? ".json" : "")
         }
 
-        /// The address of the latest checks of `repository`, or of every repository, of `kind` and in `state`, or of
-        /// every kind and in every state.
         public static func address(
             checks repository: Census.Repository.ID?,
             kind: Census.Check.Kind? = nil,
@@ -304,8 +273,6 @@
             return root + "/checks" + (form == .json ? ".json" : "") + (parameters.isEmpty ? "" : "?" + parameters.joined(separator: "&"))
         }
 
-        /// The address of the latest results of the harness in `repository`, or in every repository, for `tool`, or for
-        /// every tool.
         public static func address(harness repository: Census.Repository.ID?, tool: Swift.String? = nil, form: Form = .page) -> Swift.String {
             var parameters: [Swift.String] = []
             if let repository { parameters.append("repository=\(repository.underlying)") }
@@ -313,20 +280,16 @@
             return root + "/harness" + (form == .json ? ".json" : "") + (parameters.isEmpty ? "" : "?" + parameters.joined(separator: "&"))
         }
 
-        /// The address of the trait sets of `repository`'s manifests in `run`, or in the latest run.
         public static func address(traits repository: Census.Repository.ID, run: Census.Run.ID? = nil, form: Form = .page) -> Swift.String {
             var parameters = ["repository=\(repository.underlying)"]
             if let run { parameters.append("run=\(run.underlying)") }
             return root + "/traits" + (form == .json ? ".json" : "") + "?" + parameters.joined(separator: "&")
         }
 
-        /// The address of where each repository of `owner`, or of every owner, is held.
         public static func address(placement owner: GitHub.Owner.Login?, form: Form = .page) -> Swift.String {
             root + "/placement" + (form == .json ? ".json" : "") + (owner.map { "?owner=\(Asked.encoded($0.underlying))" } ?? "")
         }
 
-        /// The address of the top-layer thinning signals of `repository`, or of every repository, in `run`, or in the
-        /// latest run.
         public static func address(
             thinning repository: Census.Repository.ID?,
             run: Census.Run.ID? = nil,
@@ -338,18 +301,25 @@
             return root + "/thinning" + (form == .json ? ".json" : "") + (parameters.isEmpty ? "" : "?" + parameters.joined(separator: "&"))
         }
 
-        /// The address of the allocation counts of `repository`, or of every repository.
+        public static func address(
+            namesakes atom: Census.Repository.ID?,
+            run: Census.Run.ID? = nil,
+            form: Form = .page
+        ) -> Swift.String {
+            var parameters: [Swift.String] = []
+            if let run { parameters.append("run=\(run.underlying)") }
+            if let atom { parameters.append("atom=\(atom.underlying)") }
+            return root + "/namesakes" + (form == .json ? ".json" : "") + (parameters.isEmpty ? "" : "?" + parameters.joined(separator: "&"))
+        }
+
         public static func address(counts repository: Census.Repository.ID?, form: Form = .page) -> Swift.String {
             root + "/counts" + (form == .json ? ".json" : "") + (repository.map { "?repository=\($0.underlying)" } ?? "")
         }
 
-        /// The address of whether `repository`, or every repository, is ready for its tag.
         public static func address(ready repository: Census.Repository.ID?, form: Form = .page) -> Swift.String {
             root + "/ready" + (form == .json ? ".json" : "") + (repository.map { "?repository=\($0.underlying)" } ?? "")
         }
 
-        /// The address of the latest lint counts of `repository`, or of every repository, for `tool`, or for every
-        /// tool.
         public static func address(lint repository: Census.Repository.ID?, tool: Census.Lint.Tool? = nil, form: Form = .page) -> Swift.String {
             var parameters: [Swift.String] = []
             if let repository { parameters.append("repository=\(repository.underlying)") }
@@ -357,8 +327,6 @@
             return root + "/lint" + (form == .json ? ".json" : "") + (parameters.isEmpty ? "" : "?" + parameters.joined(separator: "&"))
         }
 
-        /// The address of the lint counts by rule: of `repository`, or of the fleet, for `tool` and `rule`, or for
-        /// every tool and rule.
         public static func address(
             rules repository: Census.Repository.ID?,
             tool: Census.Lint.Tool? = nil,
@@ -372,7 +340,6 @@
             return root + "/rules" + (form == .json ? ".json" : "") + (parameters.isEmpty ? "" : "?" + parameters.joined(separator: "&"))
         }
 
-        /// The address of the sweeps of `kind`, or of every kind, or of the one sweep `sweep`.
         public static func address(sweeps kind: Census.Check.Kind?, sweep: Census.Sweep.ID? = nil, form: Form = .page) -> Swift.String {
             var parameters: [Swift.String] = []
             if let kind { parameters.append("kind=\(kind.rawValue)") }
@@ -380,12 +347,10 @@
             return root + "/sweeps" + (form == .json ? ".json" : "") + (parameters.isEmpty ? "" : "?" + parameters.joined(separator: "&"))
         }
 
-        /// The address of the results of `repository` in the last 14 days, of `kind` or of every kind.
         public static func address(results repository: Census.Repository.ID, kind: Census.Check.Kind? = nil, form: Form = .page) -> Swift.String {
             root + "/results" + (form == .json ? ".json" : "") + "?repository=\(repository.underlying)" + (kind.map { "&kind=\($0.description)" } ?? "")
         }
 
-        /// The address of the days of `repository` in the last 90 days, of `kind` or of every kind.
         public static func address(days repository: Census.Repository.ID, kind: Census.Check.Kind? = nil, form: Form = .page) -> Swift.String {
             root + "/days" + (form == .json ? ".json" : "") + "?repository=\(repository.underlying)" + (kind.map { "&kind=\($0.description)" } ?? "")
         }

@@ -8,9 +8,6 @@
     import ISO_639
 
     extension Census.HTML {
-        /// A whole page in its setting: the site's frame, then the links between the census's pages and to the
-        /// page's JSON copy as a row of chips, its title and its content. `current` is the address of the place
-        /// the page belongs to, which the sidebar and the chips mark.
         public struct Document<Content: HTML.View & Sendable>: Sendable {
             let title: Swift.String
             let copy: Swift.String
@@ -35,19 +32,18 @@
     }
 
     extension Census.HTML {
-        /// The census served by itself: the plain theme, and a sidebar that names the census and leads to its catalogue.
         public static let setting = HTML.Site.Setting(
             mark: .init("census", to: Census.Pages.address(catalogue: nil)),
             labels: .init(name: "Menu", toggle: "Hide or show the sidebar", close: "Close the menu", account: "Your menu", guest: "Guest", absent: "Not signed in")
         )
 
-        /// The links between the census's pages.
         static let sections: [HTML.Site.Link] = [
             .init("Packages", to: Census.Pages.address(catalogue: nil)),
             .init("Status", to: Census.Pages.address(status: .page)),
             .init("Work list", to: Census.Pages.address(worklist: nil)),
             .init("Findings", to: Census.Pages.address(findings: nil)),
             .init("Thinning", to: Census.Pages.address(thinning: nil)),
+            .init("Namesakes", to: Census.Pages.address(namesakes: nil)),
             .init("Runs", to: Census.Pages.address(runs: .page)),
             .init("Checks", to: Census.Pages.address(checks: nil)),
             .init("Lint", to: Census.Pages.address(lint: nil)),

@@ -13,13 +13,9 @@
     import Tagged
 
     extension Census {
-        /// The census's pages over HTTP: a request becomes the call it asks, the call is answered by ``Census/Pages``, and
-        /// the answer is drawn as a page or written as its JSON copy. Both forms come from the one answer.
         public struct Site: Swift.Sendable {
             public let pages: Census.Pages
-            /// The site the pages stand in when a request names none.
             public let setting: WHATWG.HTML.Site.Setting
-            /// What a library's page says of its licence; nothing when none is handed in.
             public let licence: Census.Catalogue.Licence?
 
             public init(pages: Census.Pages, setting: WHATWG.HTML.Site.Setting = Census.HTML.setting, licence: Census.Catalogue.Licence? = nil) {
@@ -33,14 +29,11 @@
     extension Census.Site {
         public typealias Answer = IETF.RFC.`9110`.Message.Response<[Byte]>
 
-        /// The answer to `request`, a page drawn in `setting` or else in the site's own; nil when it asks none of the
-        /// census's pages. A page whose frame names a signed-in person is stored nowhere.
         public func answer<Content>(_ request: IETF.RFC.`9110`.Message.Request<Content>, in setting: HTML.Site.Setting? = nil) async -> Answer? {
             guard let asked = Census.Pages.Asked(request) else { return nil }
             return await Self.answer(asked, from: pages, in: setting ?? self.setting, licence: licence)
         }
 
-        /// What `asked` answers, read from `pages`, a page drawn in `setting`.
         public static func answer(
             _ asked: Census.Pages.Asked,
             from pages: Census.Pages,
@@ -267,6 +260,17 @@
                         copy: Census.Pages.address(thinning: input.repository, run: input.run, form: .json),
                         content: Census.HTML.Thinning(thinning)
                     )
+                },
+                namesakes: { application in
+                    let namesakes = try await application.run(on: pages)
+                    let input = application.input
+                    if json { return Self.copy(JSON(namesakes: namesakes)) }
+                    return Self.page(
+                        in: setting,
+                        title: input.atom.map { "Namesakes of \($0.underlying)" } ?? "Namesakes",
+                        copy: Census.Pages.address(namesakes: input.atom, run: input.run, form: .json),
+                        content: Census.HTML.Namesakes(namesakes)
+                    )
                 }
             )
             do {
@@ -280,8 +284,6 @@
     }
 
     extension Census.Site {
-        /// Every answer may be kept for a minute and served stale while revalidating: the census changes with a run,
-        /// at most every few minutes.
         static let caching = "public, max-age=60, stale-while-revalidate=300"
 
         static func copy(_ json: JSON) -> Answer {

@@ -7,9 +7,6 @@
     public import Tagged
 
     extension Census {
-        /// The fleet rules asked of a census database, over one run. A rule is answered by its one statement, or, for
-        /// `package cycle` and `kind package`, by ``Census/Graph`` over the rows of three statements. When a run's
-        /// derived catalogue and findings are stored (`runDerived`), reads answer directly from those indexed tables.
         public struct Rules<Database: ISO.`9075`.Reader>: Sendable {
             public let database: Database
 
@@ -20,7 +17,6 @@
     }
 
     extension Census.Rules {
-        /// What `rules` find in `run`, or in the latest run when none is named; nothing when no run is stored.
         public func findings(
             of rules: [Census.Rule] = Census.Rule.allCases,
             in run: Census.Run.ID? = nil
@@ -37,12 +33,10 @@
     }
 
     extension Census.Rules {
-        /// The run ingested last.
         public static func latest(on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable) throws(ISO.`9075`.Error) -> Census.Run.ID? {
             try Census.Run.Record.select { $0.id.max() }.fetch.one(connection).flatMap { $0 }.map { Census.Run.ID($0) }
         }
 
-        /// Whether `run`'s derived catalogue and findings are stored.
         public static func isDerived(
             _ run: Census.Run.ID,
             on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
@@ -50,8 +44,6 @@
             try Census.Run.Derived.where { $0.run.eq(run.underlying) }.fetch.count(connection) > 0
         }
 
-        /// Derives and stores `run`'s catalogue and rule findings in `runCatalogue`, `runFindings` and `runDerived`,
-        /// replacing any earlier derived rows of `run`.
         public static func derive(
             run: Census.Run.ID,
             on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
@@ -69,7 +61,6 @@
             try Census.Run.Derived.insert { Census.Run.Derived(run: run) }.execute(connection)
         }
 
-        /// Removes all stored derived rows across every run (for instance when placements change).
         public static func clearDerived(
             on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
         ) throws(ISO.`9075`.Error) {
@@ -78,7 +69,6 @@
             try #sql("DELETE FROM \(Census.Run.Derived.self)", as: Void.self).execute(connection)
         }
 
-        /// Removes stored derived rows for runs older than `oldest`.
         public static func pruneDerived(
             before oldest: Swift.Int,
             on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
@@ -97,7 +87,6 @@
             }
         }
 
-        /// Reads stored findings of `run` for `rules`, in the order `rules` names.
         static func derivedFindings(
             of rules: [Census.Rule],
             in run: Census.Run.ID,
@@ -113,8 +102,6 @@
             return result
         }
 
-        /// What each of `rules` finds in `run`, rule by rule in the order given, and each rule's findings in the rule's
-        /// own order. The graph is read once, when the first rule that needs it is asked, unless already given.
         public static func findings(
             of rules: [Census.Rule],
             in run: Census.Run.ID,
@@ -140,7 +127,6 @@
             return findings
         }
 
-        /// The graph of `run`'s libraries, read by its three statements.
         public static func graph(
             of run: Census.Run.ID,
             on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
@@ -152,7 +138,6 @@
             )
         }
 
-        /// The nodes and edges of `run`'s libraries without kind candidates: enough for the catalogue and depths.
         public static func structure(
             of run: Census.Run.ID,
             on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
@@ -164,7 +149,6 @@
             )
         }
 
-        /// Computes the catalogue of `run` from `graph`, reading products, revision descriptions and placements once.
         static func catalogue(
             of run: Census.Run.ID,
             graph: Census.Graph,
@@ -215,7 +199,6 @@
             )
         }
 
-        /// What the trait rules read of `run`, by its six statements.
         public static func traits(
             of run: Census.Run.ID,
             on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
@@ -230,8 +213,6 @@
             )
         }
 
-        /// Every kind package of `run` and where it stands, by package and then by parent, in the order of their
-        /// bytes.
         public static func kinds(
             in run: Census.Run.ID,
             on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
@@ -241,8 +222,6 @@
     }
 
     extension Census.Rules {
-        /// What each manifest of `run`, or of the latest run, asks of each dependency the run holds, and what it has
-        /// to; nothing when no run is stored.
         public func traits(in run: Census.Run.ID? = nil) async throws(ISO.`9075`.Error) -> [Census.Traits.Derived] {
             try await database.read { connection throws(ISO.`9075`.Error) in
                 let asked = if let run { run } else { try Self.latest(on: connection) }
@@ -253,8 +232,6 @@
     }
 
     extension Census.Rules {
-        /// The catalogue of `run`, or of the latest run when none is named: its placed libraries with what each takes,
-        /// what takes it and the library products it vends; empty when no run is stored.
         public func catalogue(in run: Census.Run.ID? = nil) async throws(ISO.`9075`.Error) -> Census.Catalogue {
             try await database.read { connection throws(ISO.`9075`.Error) in
                 let asked = if let run { run } else { try Self.latest(on: connection) }
@@ -267,7 +244,6 @@
             }
         }
 
-        /// One entry of the catalogue of `run`, or of the latest run when none is named; nil when absent.
         public func entry(of repository: Census.Repository.ID, in run: Census.Run.ID? = nil) async throws(ISO.`9075`.Error) -> Census.Catalogue.Entry? {
             try await database.read { connection throws(ISO.`9075`.Error) in
                 let asked = if let run { run } else { try Self.latest(on: connection) }
@@ -292,8 +268,6 @@
     }
 
     extension Census.Rules {
-        /// Every kind package of `run`, or of the latest run when none is named, and where it stands; nothing when no
-        /// run is stored.
         public func kinds(in run: Census.Run.ID? = nil) async throws(ISO.`9075`.Error) -> [Census.Kind] {
             try await database.read { connection throws(ISO.`9075`.Error) in
                 let asked = if let run { run } else { try Self.latest(on: connection) }
@@ -304,8 +278,6 @@
     }
 
     extension Census.Rules {
-        /// What every rule finds in `run`, or in the latest run when none is named, and the depth of each package of
-        /// its graph: reads the stored derived tables when present, without recomputing the graph or kind candidates.
         public func work(
             in run: Census.Run.ID? = nil
         ) async throws(ISO.`9075`.Error) -> (findings: [Census.Finding], depths: [Census.Package.ID: Swift.Int]) {
@@ -330,9 +302,6 @@
             }
         }
 
-        /// What every rule finds in `run`, or in the latest run when none is named, where its kinds stand, and the depth
-        /// of each package of its graph: read in one transaction, so the answers are of one run and one state of the
-        /// database. Nothing when no run is stored.
         public func worklist(
             in run: Census.Run.ID? = nil
         ) async throws(ISO.`9075`.Error) -> (findings: [Census.Finding], kinds: [Census.Kind], depths: [Census.Package.ID: Swift.Int]) {
@@ -348,9 +317,6 @@
             }
         }
 
-        /// Top-layer thinning opportunities of `run`, or of the latest run when none is named: top-heavy downstream
-        /// repositories and low-level modules imported repeatedly across downstream repositories. Empty when no run is
-        /// stored.
         public func thinning(in run: Census.Run.ID? = nil) async throws(ISO.`9075`.Error) -> Census.Thinning {
             try await database.read { connection throws(ISO.`9075`.Error) in
                 let asked = if let run { run } else { try Self.latest(on: connection) }
@@ -359,7 +325,6 @@
             }
         }
 
-        /// Top-layer thinning opportunities of `run`.
         public static func thinning(
             of run: Census.Run.ID,
             on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
@@ -386,6 +351,16 @@
                 depths = try Self.structure(of: run, on: connection).depths
             }
             return Census.Thinning(targets: targets, imports: imports, libraryModules: libraryModules, depths: depths)
+        }
+
+        public func namesakes(in run: Census.Run.ID? = nil) async throws(ISO.`9075`.Error) -> [Census.Namesake] {
+            try await database.read { connection throws(ISO.`9075`.Error) in
+                let asked = if let run { run } else { try Self.latest(on: connection) }
+                guard let asked else { return [] }
+                return Census.Namesake.ordered(
+                    try Census.Namesake.statement(of: asked).fetch.all(connection).compactMap(Census.Namesake.init)
+                )
+            }
         }
     }
 #endif

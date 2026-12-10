@@ -23,8 +23,6 @@
     import Testing
     import Time
 
-    /// Every page is the use case's answer, written as its JSON copy or drawn as HTML; a hidden repository's packages
-    /// are on no page.
     @Suite(.timeLimit(.minutes(1))) struct `Census.Site Tests` {
         static func site(hiding hidden: Set<Census.Repository.ID> = []) async throws -> (Census.Site, Census.Pages) {
             let database = try SQLite.Database()
@@ -129,6 +127,17 @@
             #expect(mcp.serialize() == copy)
         }
 
+        @Test func `namesakes are served as HTML, JSON and an MCP tool`() async throws {
+            let (site, pages) = try await Self.site()
+            let page = Self.text(await Self.get("/repositories/namesakes", from: site))
+            #expect(page.contains("<h1>Namesakes</h1>"))
+            #expect(page.contains("By atom"))
+            let copy = Self.text(await Self.get("/repositories/namesakes.json", from: site))
+            #expect(copy == JSON(namesakes: try await pages.namesakes(run: nil, atom: nil)).serialize())
+            let mcp = try await Census.MCP.answer(.namesakes(.init(run: nil, atom: nil)), from: pages)
+            #expect(mcp.serialize() == copy)
+        }
+
         @Test func `the catalogue, a library and the status are pages, copies and tools; a hidden library is in none`() async throws {
             let (site, pages) = try await Self.site()
             let catalogue = try await pages.catalogue(stated: nil, name: nil)
@@ -212,21 +221,16 @@
     }
 
     extension `Census.Site Tests` {
-        /// The latest checks and lint counts are pages, JSON copies and tools like the others, and the page of one
-        /// repository shows its own.
         @Suite(.timeLimit(.minutes(1))) struct Sweeps {
-            /// A repository the invented run holds, which a sweep found red on Linux and green on macOS.
             static var held: Census.Repository.ID {
                 let first = Census.Run.Reading.Unsound.findings.first?.package.underlying ?? ""
                 return Census.Repository.ID(first.split(separator: "/").prefix(2).joined(separator: "/"))
             }
 
-            /// Another repository the invented run holds.
             static var other: Census.Repository.ID {
                 Census.Run.Reading.unsound.revisions.map(\.revision.repository.id).first { $0 != held } ?? "none/none"
             }
 
-            /// A repository a sweep checked and the latest run does not hold: retired, renamed or made private.
             static let retired: Census.Repository.ID = "rule-codes/retired"
 
             static func site(hiding hidden: Set<Census.Repository.ID> = []) async throws -> (Census.Site, Census.Pages) {
@@ -432,8 +436,6 @@
     }
 
     extension `Census.Site Tests` {
-        /// Where each repository is held is a page, a JSON copy and a tool, of the public repositories alone; an
-        /// answerer told to show every visibility answers the private ones too.
         @Suite(.timeLimit(.minutes(1))) struct Placement {
             static let open = Census.Placement(repository: .init("invented/open")!, visibility: .public, archived: false, statement: .init(class: .product))
             static let closed = Census.Placement(repository: .init("invented/closed")!, visibility: .private, archived: false, statement: .init(class: .host))
@@ -534,7 +536,6 @@
         }
     }
 
-    /// A run made from one repository's reading holds every other repository of the run it carries.
     @Suite(.timeLimit(.minutes(1))) struct `Census.Store Tests` {
         @Test func `a run read from one repository carries the others over`() async throws {
             let database = try SQLite.Database()

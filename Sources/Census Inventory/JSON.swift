@@ -8,39 +8,31 @@
     import Tagged
     import Time
 
-    /// The JSON copies of the census's pages: each a list of the rows its command prints, under one name.
     extension JSON {
-        /// A work list: `{"items": [...]}`, each item as `census worklist` prints it.
         public init(_ worklist: Census.Worklist) {
             self = .object([("items", .array(worklist.items.map(JSON.init)))])
         }
 
-        /// Findings: `{"findings": [...]}`, each as `census findings` prints it.
         public init(findings: [Census.Finding]) {
             self = .object([("findings", .array(findings.map(JSON.init)))])
         }
 
-        /// Runs, oldest first: `{"runs": [...]}`, each as `census runs` prints it.
         public init(runs: [Census.Run]) {
             self = .object([("runs", .array(runs.map(JSON.init)))])
         }
 
-        /// The latest checks: `{"checks": [...]}`, by repository and then by kind.
         public init(checks: [Census.Check]) {
             self = .object([("checks", .array(checks.map(JSON.init)))])
         }
 
-        /// The latest lint counts: `{"lint": [...]}`, by repository and then by tool.
         public init(lint: [Census.Lint]) {
             self = .object([("lint", .array(lint.map(JSON.init)))])
         }
 
-        /// The lint counts by rule: `{"totals": [...], "counts": [...]}`, the fleet's totals the most findings first.
         public init(rules: Census.Lint.Rules) {
             self = .object([("totals", .array(rules.totals.map(JSON.init))), ("counts", .array(rules.counts.map(JSON.init)))])
         }
 
-        /// The sweeps kept, newest first: `{"database": <bytes or null>, "sweeps": [...]}`.
         public init(sweeps: Census.Sweeps) {
             self = .object([
                 ("database", sweeps.database.map { .number(Int(clamping: $0)) } ?? JSON.null),
@@ -48,13 +40,10 @@
             ])
         }
 
-        /// The latest results of the harness: `{"harness": [...]}`, by repository and then by tool.
         public init(harness: [Census.Harness.Result]) {
             self = .object([("harness", .array(harness.map(JSON.init)))])
         }
 
-        /// The allocation counts: `{"counts": [...], "uncounted": [...], "hops": [...]}`, by repository, target and
-        /// call, by repository, reason, target and declaration, and by repository.
         public init(allocations: Census.Allocations) {
             self = .object([
                 ("counts", .array(allocations.counts.map(JSON.init))),
@@ -63,29 +52,25 @@
             ])
         }
 
-        /// The catalogue: `{"packages": [...]}`, by class and then by name.
         public init(catalogue: Census.Catalogue) {
             self = .object([("packages", .array(catalogue.entries.map { JSON($0) }))])
         }
 
-        /// One library of the catalogue: its `repository`, `name`, `class` and `depth`, its `description` or null, the library
-        /// `products` it vends, the libraries it `takes` and those it is `taken` by; with `licence`, what is said of
-        /// its licence and where that licence is.
         public init(_ entry: Census.Catalogue.Entry, licence: Census.Catalogue.Licence? = nil) {
-            self = .object([
-                ("repository", .string(entry.repository.underlying)),
-                ("name", .string(entry.name)),
-                ("class", .string(entry.class.description)),
-                ("depth", .number(entry.depth)),
-                ("description", entry.description.map(JSON.string) ?? .null),
-                ("products", .array(entry.products.map(JSON.string))),
-                ("takes", .array(entry.takes.map { .string($0.underlying) })),
-                ("taken", .array(entry.taken.map { .string($0.underlying) })),
-            ] + (licence.map { [("licence", JSON.object([("text", .string($0.text)), ("address", .string($0.address))]))] } ?? []))
+            self = .object(
+                [
+                    ("repository", .string(entry.repository.underlying)),
+                    ("name", .string(entry.name)),
+                    ("class", .string(entry.class.description)),
+                    ("depth", .number(entry.depth)),
+                    ("description", entry.description.map(JSON.string) ?? .null),
+                    ("products", .array(entry.products.map(JSON.string))),
+                    ("takes", .array(entry.takes.map { .string($0.underlying) })),
+                    ("taken", .array(entry.taken.map { .string($0.underlying) })),
+                ] + (licence.map { [("licence", JSON.object([("text", .string($0.text)), ("address", .string($0.address))]))] } ?? [])
+            )
         }
 
-        /// How the catalogue's libraries stand: `{"packages": n, "work": n, "platforms": [...]}`, each platform with its
-        /// `kind` and how many repositories are `green`, `red`, `excepted` and `unchecked`.
         public init(status: Census.Status) {
             self = .object([
                 ("packages", .number(Int(clamping: status.packages))),
@@ -107,14 +92,10 @@
             ])
         }
 
-        /// Whether each repository is ready for its tag: `{"ready": [...]}`, by repository.
         public init(ready: [Census.Readiness]) {
             self = .object([("ready", .array(ready.map(JSON.init)))])
         }
 
-        /// The trait sets of one repository's manifests: `{"traits": [...]}`, one object per manifest and
-        /// dependency with the traits it `named`, the products it takes that are `required` to have one of their
-        /// traits named, and the traits it names but does not `need`.
         public init(traits: [Census.Traits.Derived]) {
             self = .object([
                 (
@@ -147,18 +128,14 @@
             ])
         }
 
-        /// The results of one repository, newest first: `{"results": [...]}`.
         public init(results: [Census.Result]) {
             self = .object([("results", .array(results.map(JSON.init)))])
         }
 
-        /// The days of one repository, newest first: `{"days": [...]}`.
         public init(days: [Census.Result.Day]) {
             self = .object([("days", .array(days.map(JSON.init)))])
         }
 
-        /// The page of one repository: its work list's `items`, its latest `checks` and `lint` counts, and, when it is
-        /// placed, its `placement`.
         public init(_ worklist: Census.Worklist, checks: [Census.Check], lint: [Census.Lint], placement: Census.Placement? = nil) {
             var fields: [(Swift.String, JSON)] = [
                 ("items", .array(worklist.items.map(JSON.init))),
@@ -169,8 +146,6 @@
             self = .object(fields)
         }
 
-        /// census's inventory: `{"owners": [...], "placement": [...]}`, the owners of the repositories it holds and each
-        /// repository, by owner and then by name.
         public init(placement: [Census.Placement]) {
             var owners: [Swift.String] = []
             for placement in placement where !owners.contains(placement.repository.owner.underlying.lowercased()) {
@@ -179,7 +154,6 @@
             self = .object([("owners", .array(owners.map(JSON.string))), ("placement", .array(placement.map(JSON.init)))])
         }
 
-        /// Top-layer thinning opportunities: `{"repositories": [...], "imports": [...]}`.
         public init(thinning: Census.Thinning) {
             self = .object([
                 ("repositories", .array(thinning.repositories.map(JSON.init))),
@@ -188,9 +162,22 @@
         }
     }
 
-    /// What a command prints, one flat object per line: the same spelling as a table's row.
     extension JSON {
-        /// A finding: `rule`, `package`, `detail`.
+        public init(namesakes: [Census.Namesake]) {
+            self = .object([("namesakes", .array(namesakes.map(JSON.init)))])
+        }
+
+        public init(_ namesake: Census.Namesake) {
+            self.init([
+                ("atom", .text(namesake.atom.underlying)),
+                ("repository", .text(namesake.repository.underlying)),
+                ("path", .text(namesake.path.description)),
+                ("kind", .init(word: namesake.kind)),
+            ])
+        }
+    }
+
+    extension JSON {
         public init(_ finding: Census.Finding) {
             self.init([
                 ("rule", .init(word: finding.rule)),
@@ -199,8 +186,6 @@
             ])
         }
 
-        /// A top-heavy downstream repository: `repository`, `class`, `rootLines`, `leafLines`, `rootTargets`,
-        /// `leafTargets`, `signal`.
         public init(_ repository: Census.Thinning.Repository) {
             self.init([
                 ("repository", .text(repository.repository.underlying)),
@@ -213,8 +198,6 @@
             ])
         }
 
-        /// A low-level module imported repeatedly across downstream repositories: `module`, `kind`, `depth` (null for
-        /// frameworks), `repositories`, `targets`, `files`.
         public init(_ repeated: Census.Thinning.RepeatedImport) {
             self.init([
                 ("module", .text(repeated.module)),
@@ -226,8 +209,6 @@
             ])
         }
 
-        /// An item of the work list: `rule` for a finding or `signal` for a signal of the sweeps, then `package`,
-        /// `action`, `detail`.
         public init(_ item: Census.Worklist.Item) {
             let source: (Swift.String, Census.Inventory.Field) =
                 switch item.source {
@@ -242,8 +223,6 @@
             ])
         }
 
-        /// A kind package: `package`, `parent`, `standing`, which is fold, cycle or class, and, for one that folds,
-        /// the `round` in which it does.
         public init(_ kind: Census.Kind) {
             var fields: [(Swift.String, Census.Inventory.Field)] = [
                 ("package", .text(kind.package.underlying)),
@@ -254,11 +233,6 @@
             self.init(fields)
         }
 
-        /// A repository of census's inventory: `repository` as `owner/name`, `owner`, `visibility` (public, private or
-        /// internal), whether it is `archived`, its `class`, null when none is stated; its `description`, left out when
-        /// none is stated; what else is stated of it, each left out when nothing is: `readme` (its README's family),
-        /// `platforms` (a list), `embedded-target`, `upstream`, `matches` and `ci`; and its `depth` in the latest run,
-        /// left out when it has none.
         public init(_ placement: Census.Placement) {
             let statement = placement.statement
             var fields: [(Swift.String, Census.Inventory.Field)] = [
@@ -279,8 +253,6 @@
             self.init(fields)
         }
 
-        /// A listing as a document: the `owners` it lists, `at` in seconds since the Unix epoch, whether it is
-        /// `complete`, and its `placements`, each as a page's row.
         public init(_ listing: Census.Placement.Listing) {
             self = .object([
                 ("owners", .array(listing.owners.map { .string($0.underlying) })),
@@ -290,7 +262,6 @@
             ])
         }
 
-        /// A stored run: `run`, `name`, and `at` in seconds since the Unix epoch.
         public init(_ run: Census.Run) {
             self.init([
                 ("run", .number(run.id.underlying)),
@@ -299,8 +270,6 @@
             ])
         }
 
-        /// A check: `repository`, `head`, `kind`, `state`, `since`, `detail`, `run`, and `at`, the times in seconds since
-        /// the Unix epoch.
         public init(_ check: Census.Check) {
             self.init([
                 ("repository", .text(check.repository.underlying)),
@@ -314,8 +283,6 @@
             ])
         }
 
-        /// A lint count: `repository`, `head`, `tool`, whether it was `measured`, its `findings` (errors and
-        /// warnings; null when not measured) and `notes`, `run`, and `at` in seconds since the Unix epoch.
         public init(_ lint: Census.Lint) {
             self.init([
                 ("repository", .text(lint.repository.underlying)),
@@ -329,7 +296,6 @@
             ])
         }
 
-        /// A result of the harness: `repository`, `head`, `tool`, `verdict`, `reason`, `before`, `after`, `run`, and `at`.
         public init(_ result: Census.Harness.Result) {
             self.init([
                 ("repository", .text(result.repository.underlying)),
@@ -344,8 +310,6 @@
             ])
         }
 
-        /// A counted call: `repository`, `head`, `target`, `call`, `count`, `expected`, `state` (`held` or `over`), `run`,
-        /// and `at`.
         public init(_ count: Census.Allocation.Count) {
             self.init([
                 ("repository", .text(count.repository.underlying)),
@@ -360,7 +324,6 @@
             ])
         }
 
-        /// A hop count: `repository`, `head`, `functions`, `switches`, `spawns`, `unknown`, `neither`, `run`, and `at`.
         public init(_ count: Census.Hop.Count) {
             self.init([
                 ("repository", .text(count.repository.underlying)),
@@ -375,7 +338,6 @@
             ])
         }
 
-        /// A declaration not counted: `repository`, `head`, `target`, `declaration`, `reason`, `run`, and `at`.
         public init(_ uncounted: Census.Allocation.Uncounted) {
             self.init([
                 ("repository", .text(uncounted.repository.underlying)),
@@ -388,17 +350,15 @@
             ])
         }
 
-        /// A repository's readiness: `repository`, `head` (absent when none is read), `ready`, and what is `missing`.
         public init(_ readiness: Census.Readiness) {
             self = .object([
                 ("repository", .string(readiness.repository.underlying)),
-                ("head", readiness.head.map { .string($0.rawValue) } ?? .null),
+                ("head", readiness.head.map(\.rawValue).map(JSON.string) ?? .null),
                 ("ready", .bool(readiness.isReady)),
                 ("missing", .array(readiness.missing.map(JSON.string))),
             ])
         }
 
-        /// A count by rule: `repository`, `head`, `tool`, `rule`, `severity`, `findings`, `run`, and `at`.
         public init(_ count: Census.Lint.Count) {
             self.init([
                 ("repository", .text(count.repository.underlying)),
@@ -412,7 +372,6 @@
             ])
         }
 
-        /// A fleet's total by rule: `tool`, `rule`, `severity`, `findings`, and how many `repositories` hold one.
         public init(_ total: Census.Lint.Total) {
             self.init([
                 ("tool", .init(word: total.tool)),
@@ -423,10 +382,6 @@
             ])
         }
 
-        /// A sweep kept: `sweep` (its number), `kind`, `run`, `started` and `at` in seconds since the Unix epoch,
-        /// `partial`, `rule`, `swift`, `image`, how many `results`, `green` and `red`, the seconds its jobs held
-        /// runners (`runnerSeconds`) and waited for them (`waitSeconds`), and, when one sweep is asked, its `jobs` and
-        /// the lint `totals` after it.
         public init(_ sweep: Census.Sweep.Held) {
             let fields: [(Swift.String, Census.Inventory.Field)] = [
                 ("sweep", .number(sweep.id.underlying)),
@@ -452,9 +407,6 @@
             self = .object(object)
         }
 
-        /// A job of a sweep: `name`, `part`, what it `tested` and built (`members`, `files`), its `buildSeconds`,
-        /// `testSeconds`, `rounds` and `seconds`, when it was `queued`, `started` and `completed` in seconds since the
-        /// Unix epoch, its `waitSeconds` and `conclusion`; null where it has none.
         public init(_ job: Census.Sweep.Job) {
             func number(_ value: Cardinal?) -> Census.Inventory.Field { value.map { .number(Int(clamping: $0)) } ?? .absent }
             func time(_ value: Time.Instant?) -> Census.Inventory.Field { value.map { .number(Int(clamping: $0.seconds)) } ?? .absent }
@@ -476,8 +428,6 @@
             ])
         }
 
-        /// A result: `repository`, `head`, `kind`, `state`, `reason` (null when green or excepted), `detail`, `tests`,
-        /// `testSeconds`, `seconds`, `run`, and `at` in seconds since the Unix epoch.
         public init(_ result: Census.Result) {
             func number(_ value: Cardinal?) -> Census.Inventory.Field { value.map { .number(Int(clamping: $0)) } ?? .absent }
             self.init([
@@ -495,8 +445,6 @@
             ])
         }
 
-        /// A day: `repository`, `kind`, `day` as `YYYY-MM-DD`, how many `sweeps`, `green` and `red`, and the
-        /// `medianTestSeconds` and `longestTestSeconds`.
         public init(_ day: Census.Result.Day) {
             func number(_ value: Cardinal?) -> Census.Inventory.Field { value.map { .number(Int(clamping: $0)) } ?? .absent }
             self.init([
@@ -511,7 +459,6 @@
             ])
         }
 
-        /// What an ingest did: the `run` it made, how many revisions it `stored` and how many were `known`.
         public init(_ ingestion: Census.Run.Ingestion) {
             self.init([
                 ("run", .number(ingestion.run.underlying)),
@@ -520,7 +467,6 @@
             ])
         }
 
-        /// How many rows of each kind a store holds, under the name of each kind's table.
         public init(_ tally: Census.Tally) {
             self.init([
                 ("repositoryRevisions", .number(Int(clamping: tally.revisions))),
@@ -538,13 +484,6 @@
     }
 
     extension JSON {
-        /// The record of the sweep `work` describes, as the census reads it (``Census/Sweep/init(parsing:organization:)``):
-        /// its `platform`, `run`, `started`, `finished`, `partial`, `rule`, `swift` and `image`, its `jobs`, the
-        /// `counts` of its outcomes by state, the `heads` it read, its `parts` with their timings and their jobs'
-        /// times, its `results` (``Census/Sweep/Work/outcomes``), its `lint`, and its two gates, `allocations` and
-        /// `validate`, one object per repository each, by name. The toolchain is the first part's
-        /// that names one. A job whose name ends in a part's id in parentheses, `sweep / Part (linux-1)`, is that
-        /// part's job.
         public init(record work: Census.Sweep.Work) {
             let outcomes = work.outcomes
             let jobs = work.jobs.map(JSON.init(job:))
@@ -589,8 +528,6 @@
             ])
         }
 
-        /// A job of the run as the record keeps it: `name`, `queued`, `started`, `completed` in RFC 3339 or null,
-        /// `conclusion` and `runner` or null, and the `part` its name ends in, or null.
         public init(job: GitHub.Workflow.Run.Job) {
             self = .object([
                 ("name", .string(job.name)),
@@ -603,7 +540,6 @@
             ])
         }
 
-        /// The word GitHub names `conclusion` with.
         static func word(of conclusion: GitHub.Workflow.Run.Job.Conclusion) -> Swift.String {
             switch conclusion {
             case .success: "success"
@@ -616,8 +552,6 @@
             }
         }
 
-        /// The lint of a record: how many `repositories` it read and `measured`, the sum of their `findings`, how many
-        /// had a `package_status` other than 0 (`package_failed`), and the `results`, by name.
         public init(lint results: [JSON]) {
             var findings = 0
             for result in results {
@@ -634,12 +568,6 @@
 
         // swift-linter:disable:next raw concept
         // REASON: a path inside the platform's branch, written with / on every platform, not a path on this machine.
-        /// The state of the platform after the sweep `work` describes, whose record is at `file` under the branch:
-        /// unless the sweep was partial, the `heads` it read and when it `started`; the `record`; each repository it
-        /// found green, with its `sha` and the `run`, under `green`; each repository the lint read under `lint`,
-        /// as its head and the commit of rule that linted it; and each repository whose hops it counted under `hops`,
-        /// as the key of that count. A probe changes no state: its state is `state` as it
-        /// was. A state that is no object starts empty.
         public init(state: JSON, after work: Census.Sweep.Work, record file: Swift.String) {
             guard !work.probe else {
                 self = state
@@ -675,7 +603,6 @@
             self = .object(members)
         }
 
-        /// The members of `object` with each of `members` set: a key it holds keeps its place, a new key comes last.
         static func merged(_ object: [(Swift.String, JSON)], _ members: [(Swift.String, JSON)]) -> [(Swift.String, JSON)] {
             var result = object
             for (key, value) in members {
@@ -688,12 +615,10 @@
             return result
         }
 
-        /// The members of the object under `key` among `members`; none when there is no object there.
         static func members(_ members: [(Swift.String, JSON)], _ key: Swift.String) -> [(Swift.String, JSON)] {
             members.first { $0.0 == key }?.1.object?.map { ($0.key, $0.value) } ?? []
         }
 
-        /// The part a job's name ends in, in parentheses with no comma: `linux-1` of `sweep / Part (linux-1)`.
         static func part(of name: Swift.String) -> Swift.String? {
             guard name.hasSuffix(")"), let open = name.lastIndex(of: "(") else { return nil }
             let part = name[name.index(after: open)..<name.index(before: name.endIndex)]

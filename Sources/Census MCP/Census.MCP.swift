@@ -9,13 +9,10 @@
     import Tagged
 
     extension Census {
-        /// The census's pages as MCP tools: one tool per question of ``Census/Pages``, each answering the JSON copy of
-        /// its page. An agent asks without a secret, as a reader of the pages does.
         public enum MCP {}
     }
 
     extension Census.MCP {
-        /// The MCP server over `pages`.
         public static func server(_ pages: Census.Pages, version: Swift.String) -> MCP.Server {
             MCP.Server(
                 name: "census",
@@ -47,13 +44,14 @@
                     inventory of each public repository: where it is held, its class, the family of its README, its \
                     platforms, Embedded target, a fork's upstream and the version it matches, how its CI runs, and its depth. \
                     census_thinning surfaces top-layer thinning opportunities: top-heavy downstream repositories (leaves, \
-                    hosts, instances) and low-level modules imported repeatedly across downstream repositories.
+                    hosts, instances) and low-level modules imported repeatedly across downstream repositories. \
+                    census_namesakes lists each public nested type whose last name has the concept of an atom that its \
+                    package does not take: a question whether the atom can be used, never a verdict.
                     """,
                 tools: tools(pages)
             )
         }
 
-        /// One tool per question, each building the call the page builds and answering its JSON copy.
         static func tools(_ pages: Census.Pages) -> [MCP.Server.Tool] {
             let run: (Swift.String, JSON) = ("run", .object([("type", "integer"), ("description", "The run asked; the latest when not given.")]))
             let repository: (Swift.String, JSON) = (
@@ -119,7 +117,12 @@
                     "census_catalogue",
                     "The fleet's libraries, by class: each with its class, its depth (0 when it depends on no package of the fleet, otherwise one more than its deepest dependency), the products it vends, the libraries it takes and those that take it.",
                     [
-                        ("class", .object([("type", "string"), ("enum", .array(Census.Repository.Class.libraries.map { .string($0.description) })), ("description", "One class; every class when not given.")])),
+                        (
+                            "class",
+                            .object([
+                                ("type", "string"), ("enum", .array(Census.Repository.Class.libraries.map { .string($0.description) })), ("description", "One class; every class when not given."),
+                            ])
+                        ),
                         ("name", .object([("type", "string"), ("description", "Text a library's name holds; every library when not given.")])),
                     ]
                 ) { arguments throws(Refusal) in
@@ -243,11 +246,16 @@
                 ) { arguments throws(Refusal) in
                     .thinning(.init(run: try Self.run(arguments), repository: Self.text(arguments["repository"]).map { Census.Repository.ID($0) }))
                 },
+                Self.tool(
+                    "census_namesakes",
+                    "Each public nested type whose last name has the concept of an atom that its package does not take, by atom: where an atom may be reused. A question, never a verdict: X.Y may stand beside Y where they differ in meaning.",
+                    [run, ("atom", .object([("type", "string"), ("description", "owner/name of one atom, such as rule-codes/pair; every atom when not given.")]))]
+                ) { arguments throws(Refusal) in
+                    .namesakes(.init(run: try Self.run(arguments), atom: Self.text(arguments["atom"]).map { Census.Repository.ID($0) }))
+                },
             ].map { $0(pages) } + [placement(pages)]
         }
 
-        /// The tool that answers where each repository is held, as `pages` shows it: a server mounts it over the pages
-        /// it answers its callers with, so that one who may see every repository is answered every repository.
         public static func placement(_ pages: Census.Pages) -> MCP.Server.Tool {
             let tool = Self.tool(
                 "census_placement",
@@ -269,16 +277,12 @@
     }
 
     extension Census.MCP {
-        /// What a write of census's inventory does: states each statement of its repository, adding a repository held
-        /// nowhere yet where the placements say, and answers how many it stated, or which repositories it holds
-        /// nowhere; nil when the database could not be written.
-        public typealias Stating = @Sendable (
-            _ statements: [(GitHub.Repository.Slug, Census.Repository.Statement)],
-            _ placing: [Census.Placement]
-        ) async -> Swift.Result<Swift.Int, Census.Repository.Statement.Refusal>?
+        public typealias Stating =
+            @Sendable (
+                _ statements: [(GitHub.Repository.Slug, Census.Repository.Statement)],
+                _ placing: [Census.Placement]
+            ) async -> Swift.Result<Swift.Int, Census.Repository.Statement.Refusal>?
 
-        /// The tool that writes census's inventory with `state`: a server mounts it only for those who may write it.
-        /// Each repository's statement takes the place of what was stated of it, whole.
         public static func state(_ state: @escaping Stating) -> MCP.Server.Tool {
             let word: JSON = .object([("type", "string")])
             let row: JSON = .object([
@@ -295,14 +299,18 @@
                         ("upstream", .object([("type", "string"), ("description", "A fork's upstream, as its URL.")])),
                         ("matches", .object([("type", "string"), ("description", "The upstream version a fork matches.")])),
                         ("ci", .object([("type", "string"), ("description", "per-issue for reproducers its own workflow runs one by one.")])),
-                        ("visibility", .object([("type", "string"), ("enum", .array(["public", "private", "internal"])), ("description", "Where it is held, for a repository the inventory does not hold yet.")])),
+                        (
+                            "visibility",
+                            .object([("type", "string"), ("enum", .array(["public", "private", "internal"])), ("description", "Where it is held, for a repository the inventory does not hold yet.")])
+                        ),
                         ("archived", .object([("type", "boolean"), ("description", "Whether it is archived, for a repository the inventory does not hold yet.")])),
                     ])
                 ),
             ])
             return MCP.Server.Tool(
                 name: "census_state",
-                description: "States what census's inventory holds of repositories: each one's class, README family, platforms, Embedded target, a fork's upstream and the version it matches, and how its CI runs, in the place of what was stated of it. A repository the inventory does not hold yet needs its visibility and whether it is archived.",
+                description:
+                    "States what census's inventory holds of repositories: each one's class, README family, platforms, Embedded target, a fork's upstream and the version it matches, and how its CI runs, in the place of what was stated of it. A repository the inventory does not hold yet needs its visibility and whether it is archived.",
                 input: .object([
                     ("type", "object"),
                     ("required", .array(["repositories"])),
@@ -329,8 +337,10 @@
                     switch await state(statements, placing) {
                     case .success(let count)?:
                         return LinuxFoundation.ModelContextProtocol.Tool.Call.Result(value: .object([("stated", .number(count))]), layout: .pretty)
+
                     case .failure(let refusal)?:
                         return failure("\(refusal)")
+
                     case nil:
                         return failure("census's inventory could not be written just now; try again")
                     }
@@ -340,7 +350,6 @@
     }
 
     extension Census.MCP {
-        /// A tool named `name` whose arguments make a call by `calling`, answered as the call's page is.
         static func tool(
             _ name: Swift.String,
             _ description: Swift.String,
@@ -377,7 +386,6 @@
             }
         }
 
-        /// The JSON copy of what `call` answers: the same as its page's.
         public static func answer(_ call: Census.Pages.Call, from pages: Census.Pages) async throws(Census.Absence) -> JSON {
             switch call {
             case .worklist(let application):
@@ -452,6 +460,9 @@
 
             case .thinning(let application):
                 JSON(thinning: try await pages.thinning(run: application.input.run, repository: application.input.repository))
+
+            case .namesakes(let application):
+                JSON(namesakes: try await pages.namesakes(run: application.input.run, atom: application.input.atom))
             }
         }
 
@@ -459,14 +470,12 @@
             LinuxFoundation.ModelContextProtocol.Tool.Call.Result(value: .object([("error", .string(text))]), outcome: .failed, layout: .pretty)
         }
 
-        /// The run `arguments` name, when they name one.
         static func run(_ arguments: JSON) throws(Refusal) -> Census.Run.ID? {
             guard !arguments["run"].isNull else { return nil }
             guard let number = Swift.Int(arguments["run"]), number > 0 else { throw .unreadable("run is no run number") }
             return Census.Run.ID(number)
         }
 
-        /// The word `arguments` give under `name`, when they give one; one that is none of `Word`'s is refused.
         static func word<Word: Swift.RawRepresentable<Swift.String> & Swift.CaseIterable>(
             _ arguments: JSON,
             _ name: Swift.String,
@@ -477,7 +486,6 @@
             return found
         }
 
-        /// A string argument, when it is given and not empty.
         static func text(_ json: JSON) -> Swift.String? {
             let text = Swift.String(json)
             return text.isEmpty ? nil : text
