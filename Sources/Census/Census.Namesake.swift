@@ -6,13 +6,16 @@ extension Census {
         public let repository: Census.Repository.ID
         public let path: Census.Declaration.Path
         public let kind: Census.Declaration.Kind
+        public let sharesShape: Bool
 
         public init(
             atom: Census.Repository.ID,
             repository: Census.Repository.ID,
             path: Census.Declaration.Path,
-            kind: Census.Declaration.Kind
+            kind: Census.Declaration.Kind,
+            sharesShape: Bool = false
         ) {
+            self.sharesShape = sharesShape
             self.atom = atom
             self.repository = repository
             self.path = path

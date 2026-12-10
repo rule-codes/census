@@ -197,6 +197,7 @@
                 ("atom", .text(namesake.atom.underlying)),
                 ("repository", .text(namesake.repository.underlying)),
                 ("path", .text(namesake.path.description)),
+                ("sameShape", .flag(namesake.sharesShape)),
                 ("kind", .init(word: namesake.kind)),
             ])
         }

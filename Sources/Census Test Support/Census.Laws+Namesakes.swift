@@ -4,6 +4,7 @@
     import Census_Store
     import GitHub
     import Package
+    import Path
     public import ISO_9075_Call_Level_Interface
     import Tagged
     import Time
@@ -14,14 +15,32 @@
         ) async throws(ISO.`9075`.Error) -> [Violation] {
             var taking = library(.composition, "chart", dependencies: [slug("pair")], products: ["Chart"], targets: ["Chart"], types: ["Chart", "Chart.Pair"])
             taking.requirements.append(.init(package: package("chart"), target: "Chart", kind: .product, name: "Pair", provider: "pair"))
+            func fields(_ words: String, _ owner: Census.Declaration.Path, _ results: [String]) -> [Census.Member] {
+                results.enumerated().map { index, result in
+                    .init(
+                        package: package(words),
+                        target: .init(words.prefix(1).uppercased() + words.dropFirst()),
+                        owner: owner,
+                        kind: .let,
+                        name: "m\(index)",
+                        result: result,
+                        isStored: true,
+                        file: "Sources/A.swift"
+                    )
+                }
+            }
+            var pair = library(.atom, "pair", products: ["Pair"], targets: ["Pair"], types: ["Pair"])
+            pair.members += fields("pair", "Pair", ["Int", "String"])
+            var eigen = library(.atom, "eigen", products: ["Eigen"], targets: ["Eigen"], types: ["Eigen", "Eigen.Pair", "Eigen.Error"])
+            eigen.members += fields("eigen", "Eigen.Pair", ["Int", "String"])
             let books = GitHub.Repository.Slug(owner: "acme", name: "books")
             let reading = Census.Run.Reading(
                 name: "namesakes",
                 at: .init(secondsSinceUnixEpoch: 1_795_000_000),
                 revisions: [
-                    library(.atom, "pair", products: ["Pair"], targets: ["Pair"], types: ["Pair"]),
+                    pair,
                     library(.atom, "error", products: ["Error"], targets: ["Error"], types: ["Error"]),
-                    library(.atom, "eigen", products: ["Eigen"], targets: ["Eigen"], types: ["Eigen", "Eigen.Pair", "Eigen.Error"]),
+                    eigen,
                     taking,
                     library(.standard, "iso-1", products: ["ISO 1"], targets: ["ISO 1"], types: ["ISO.1", "ISO.1.Pair"]),
                     .invented(organization: books.owner, name: books.name, class: .product, products: ["Books"], targets: ["Books"], types: ["Books", "Books.Shelf.Pair"]),
@@ -44,9 +63,10 @@
             }
             let expected: [Census.Namesake] = [
                 .init(atom: "rule-codes/pair", repository: "acme/books", path: "Books.Shelf.Pair", kind: .struct),
-                .init(atom: "rule-codes/pair", repository: "rule-codes/eigen", path: "Eigen.Pair", kind: .struct),
+                .init(atom: "rule-codes/pair", repository: "rule-codes/eigen", path: "Eigen.Pair", kind: .struct, sharesShape: true),
             ]
-            let law = "a namesake is a public nested type named for an atom its package does not take; a support name, a standard's type and a type of a package that takes the atom are none"
+            let law =
+                "a namesake is a public nested type named for an atom its package does not take; a support name, a standard's type and a type of a package that takes the atom are none; it shares the atom's shape when a type of the atom has its kind and shape"
             return found == expected ? [] : [.init(law: law, expected: "\(expected)", actual: "\(found)")]
         }
     }

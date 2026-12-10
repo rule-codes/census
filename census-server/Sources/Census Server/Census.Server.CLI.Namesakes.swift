@@ -78,6 +78,7 @@ extension Census.Server.CLI.Namesakes {
     public static func summary(of namesakes: [Census.Namesake]) -> Swift.String {
         let repositories = Swift.Set(namesakes.map(\.repository)).count
         let atoms = Swift.Set(namesakes.map(\.atom)).count
-        return "\(namesakes.count) types in \(repositories) repositories for \(atoms) atoms"
+        let same = namesakes.count(where: \.sharesShape)
+        return "\(namesakes.count) types in \(repositories) repositories for \(atoms) atoms; \(same) with the atom's shape"
     }
 }

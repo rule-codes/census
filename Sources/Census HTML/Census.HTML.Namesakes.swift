@@ -23,7 +23,8 @@
                 let declaring = Swift.Set(namesakes.map(\.repository)).count
                 summary =
                     Swift.String(namesakes.count) + " types in " + Swift.String(declaring) + " repositories are named for "
-                    + Swift.String(counts.count) + " atoms that their package does not take."
+                    + Swift.String(counts.count) + " atoms that their package does not take. "
+                    + Swift.String(namesakes.count(where: \.sharesShape)) + " of them have the shape of a type of that atom."
                 atoms = Table(
                     heads: ["Atom", "Types", "Repositories"],
                     rows: counts.map { entry in
@@ -35,10 +36,10 @@
                     numbers: [1, 2]
                 )
                 types = Table(
-                    heads: ["Atom", "Repository", "Type", "Kind"],
+                    heads: ["Atom", "Repository", "Type", "Kind", "Same shape"],
                     rows: namesakes.map { entry in
                         Row(
-                            cells: [entry.atom.underlying, entry.repository.underlying, entry.path.description, entry.kind.rawValue],
+                            cells: [entry.atom.underlying, entry.repository.underlying, entry.path.description, entry.kind.rawValue, entry.sharesShape ? "yes" : ""],
                             link: (1, Census.Pages.address(worklist: entry.repository))
                         )
                     }

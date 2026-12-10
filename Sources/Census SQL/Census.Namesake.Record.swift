@@ -11,6 +11,7 @@
             public let repository: String
             public let path: String
             public let kind: String
+            public let sharesShape: Bool
         }
     }
 
@@ -34,7 +35,11 @@
                     UNION ALL
                     SELECT d."id" AS "id", d."repository" AS "repository" FROM "downstream" d
                 )
-                SELECT DISTINCT a."repository" AS "atom", r."repository" AS "repository", y."path" AS "path", y."kind" AS "kind"
+                SELECT DISTINCT a."repository" AS "atom", r."repository" AS "repository", y."path" AS "path", y."kind" AS "kind",
+                    (y."shape" <> '' AND EXISTS (
+                        SELECT 1 FROM \(Census.Declaration.Record.self) z
+                        WHERE z."revision" = a."id" AND z."kind" = y."kind" AND z."shape" = y."shape"
+                    )) AS "sharesShape"
                 FROM \(Census.Declaration.Record.self) y
                 JOIN "declarers" r ON r."id" = y."revision"
                 JOIN \(Census.Package.Record.self) o
@@ -73,7 +78,8 @@
                 atom: Census.Repository.ID(record.atom),
                 repository: Census.Repository.ID(record.repository),
                 path: Census.Declaration.Path(dotted: record.path),
-                kind: kind
+                kind: kind,
+                sharesShape: record.sharesShape
             )
         }
     }
