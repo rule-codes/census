@@ -3,6 +3,7 @@
     public import GitHub
     public import IETF_RFC_9110
     public import Tagged
+    import WHATWG_URL_Form_Encoding
 
     extension Census.Pages {
         /// What a request asks of the census's pages: the call and the form it is wanted in.
@@ -216,56 +217,15 @@
         /// `repository=rule-codes/buffer` does, and `rule=compound+type+name` the rule `compound type name`.
         static func query(_ text: Swift.String) -> [Swift.String: Swift.String] {
             var parameters: [Swift.String: Swift.String] = [:]
-            for pair in text.split(separator: "&") {
-                let parts = pair.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
-                parameters[Swift.String(parts[0])] = parts.count == 2 ? decoded(Swift.String(parts[1])) : ""
+            for (name, value) in WHATWG.Form_URL_Encoded.parse(text) {
+                parameters[name] = value
             }
             return parameters
         }
 
-        /// `text` with each `+` written as a space and each `%XX` as the byte it encodes; a `%` that encodes no byte
-        /// stays as it is.
-        static func decoded(_ text: Swift.String) -> Swift.String {
-            var bytes: [Swift.UInt8] = []
-            let utf8 = Swift.Array(text.utf8)
-            var index = 0
-            func hex(_ byte: Swift.UInt8) -> Swift.UInt8? {
-                switch byte {
-                case 0x30...0x39: byte - 0x30
-                case 0x41...0x46: byte - 0x41 + 10
-                case 0x61...0x66: byte - 0x61 + 10
-                default: nil
-                }
-            }
-            while index < utf8.count {
-                let byte = utf8[index]
-                if byte == 0x2B {
-                    bytes.append(0x20)
-                } else if byte == 0x25, index + 2 < utf8.count, let high = hex(utf8[index + 1]), let low = hex(utf8[index + 2]) {
-                    bytes.append(high << 4 | low)
-                    index += 2
-                } else {
-                    bytes.append(byte)
-                }
-                index += 1
-            }
-            return Swift.String(decoding: bytes, as: Swift.UTF8.self)
-        }
-
-        /// `text` as a query's value spells it: each byte but a letter, a digit, `-`, `.`, `_`, `~` and `/` as `%XX`.
+        /// `text` percent-encoded for a query value, with `%20` for spaces.
         static func encoded(_ text: Swift.String) -> Swift.String {
-            var spelled = ""
-            for byte in text.utf8 {
-                switch byte {
-                case 0x30...0x39, 0x41...0x5A, 0x61...0x7A, 0x2D, 0x2E, 0x5F, 0x7E, 0x2F:
-                    spelled.unicodeScalars.append(Swift.Unicode.Scalar(byte))
-
-                default:
-                    let digits = Swift.Array("0123456789ABCDEF".utf8)
-                    spelled += "%" + Swift.String(decoding: [digits[Swift.Int(byte >> 4)], digits[Swift.Int(byte & 0xF)]], as: Swift.UTF8.self)
-                }
-            }
-            return spelled
+            WHATWG.Form_URL_Encoded.PercentEncoding.encode(text, space: .percentEscaped)
         }
     }
 

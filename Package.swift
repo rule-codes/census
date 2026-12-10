@@ -72,6 +72,7 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/github", branch: "main", traits: ["HTTPClient"]),
         .package(url: "https://github.com/rule-codes/http-client", branch: "main"),
         .package(url: "https://github.com/rule-codes/http-router", branch: "main"),
+        .package(url: "https://github.com/rule-codes/whatwg-url", branch: "main"),
     ],
     targets: [
         .target(
@@ -208,6 +209,7 @@ let package = Package(
                 .target(name: "Census"),
                 .product(name: "IETF RFC 9110", package: "ietf-rfc-9110"),
                 .product(name: "Tagged", package: "tagged"),
+                .product(name: "WHATWG URL Form Encoding", package: "whatwg-url"),
             ]
         ),
         .target(
