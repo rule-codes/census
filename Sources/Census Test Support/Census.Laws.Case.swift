@@ -15,20 +15,14 @@
     import Version
 
     extension Census.Laws {
-        /// One thing the rules must answer over one invented fleet, on any engine.
         public struct Case: Sendable {
             public let law: String
             public let reading: Census.Run.Reading
-            /// Where repositories are held, as `census place` would list them, when the law says so.
             public let placements: [Census.Placement]
-            /// The rules asked.
             public let rules: [Census.Rule]
             public let expected: [Census.Finding]
-            /// Whether the findings must come in the order given, or only be the same findings.
             public let ordered: Bool
-            /// How many packages the store must hold after the fleet is ingested, where the law says so.
             public let packages: Cardinal?
-            /// The kind packages the fleet must hold and where each must stand, where the law says so.
             public let kinds: [Census.Kind]?
 
             public init(
@@ -58,9 +52,6 @@
     }
 
     extension Census.Laws {
-        /// What `case` shows `database` breaking; nothing when it keeps the law. The schema must be installed. The fleet
-        /// is ingested, its placements listed, and the rules asked in one write that is rolled back, so the database
-        /// keeps no row of it and every case runs on the same database.
         public static func violations<Database: ISO.`9075`.Database>(
             of case: Case,
             on database: Database
@@ -96,16 +87,12 @@
     }
 
     extension Census.Laws.Case {
-        /// Every law of the rules, each over an invented fleet of its own. What a law expects is said in any order: it is
-        /// asked in the order the rules give, each rule's findings in the rule's own order, and the kinds by package and
-        /// then by parent.
         public static var all: [Self] {
             (fleets + nesting + shapes + edges + duplicates + glue + kinds + manifests + placement + spelling + classes
                 + [order] + privacy).map(\.normalized)
                 + traits
         }
 
-        /// The case with what it expects in the order the rules answer in.
         var normalized: Self {
             func precedes(_ first: Census.Package.ID, _ second: Census.Package.ID) -> Bool {
                 first.underlying.utf8.lexicographicallyPrecedes(second.underlying.utf8)
@@ -122,7 +109,6 @@
             )
         }
 
-        /// Two atoms whose paths a language's collation orders one way and their bytes the other: a hyphen counts.
         static var order: Self {
             var reading = Census.Run.Reading.sound
             reading.revisions += [
@@ -139,7 +125,6 @@
             )
         }
 
-        /// The two invented fleets, rule by rule.
         static var fleets: [Self] {
             Census.Rule.allCases.map { rule in
                 .init(
@@ -161,7 +146,6 @@
                 }
         }
 
-        /// Who is placed: a library of a library's class, by the class its own revision states.
         static var classes: [Self] {
             var outside = Census.Run.Reading.unsound
             outside.revisions.removeAll { $0.revision.repository.id != Census.Repository.ID(Census.Laws.package("alpha").underlying) }
@@ -257,7 +241,6 @@
                 }
         }
 
-        /// What `private dependency` finds: a package of a public repository that names a repository held as not public.
         static var privacy: [Self] {
             func held(_ repository: GitHub.Repository.Slug, _ visibility: GitHub.Repository.Visibility) -> Census.Placement {
                 .init(repository: repository, visibility: visibility, archived: false, statement: .init(class: .atom))
@@ -329,7 +312,6 @@
             ]
         }
 
-        /// A nested package is judged for what it takes, and a test fixture never.
         static var nesting: [Self] {
             let nested: Census.Package.ID = .init("\(Census.Laws.package("alpha"))/Benchmarks")
             let fixtures: [Census.Package.ID] = [
@@ -353,7 +335,6 @@
                 }
         }
 
-        /// What the decided shapes come to.
         static var shapes: [Self] {
             var specification = Census.Run.Reading.sound
             specification.revisions += [
@@ -424,8 +405,6 @@
             ]
         }
 
-        /// What an edge is: a regular target that takes a product, with a trait or without. No edge is judged for which
-        /// way it points: an atom that takes a standard or a composition makes no finding.
         static var edges: [Self] {
             let up = invented(.atom, "nu", takes: [Census.Laws.slug("omicron")])
             let level = invented(.atom, "pi", takes: [Census.Laws.slug("xi")])
@@ -452,18 +431,19 @@
             )
             return [
                 .init(
-                    "an edge only a test target or a Test Support target takes is no edge, and a gated edge makes no cycle",
+                    "an edge only a test target or a Test Support target takes is no edge, and a gated edge makes a cycle as any other",
                     cycle,
                     asking: [.packageCycle],
                     finds: [
                         .init(rule: .packageCycle, package: Census.Laws.package("chi"), detail: Census.Laws.package("phi").underlying),
                         .init(rule: .packageCycle, package: Census.Laws.package("phi"), detail: Census.Laws.package("chi").underlying),
+                        .init(rule: .packageCycle, package: Census.Laws.package("tau"), detail: Census.Laws.package("upsilon").underlying),
+                        .init(rule: .packageCycle, package: Census.Laws.package("upsilon"), detail: Census.Laws.package("tau").underlying),
                     ]
-                ),
+                )
             ]
         }
 
-        /// Who a duplicated path falls on, and what a path is.
         static var duplicates: [Self] {
             func declared(
                 _ facts: Census.Revision.Facts,
@@ -574,7 +554,6 @@
             ]
         }
 
-        /// What a glue package is: public members, and no public type, typealias or macro but enums without cases.
         static var glue: [Self] {
             func joining(_ name: String, _ declarations: [(Census.Declaration.Path, Census.Declaration.Kind)], isStatic: Bool) -> Census.Revision.Facts {
                 var facts = invented(.composition, name, takes: [Census.Laws.slug("nu"), Census.Laws.slug("xi")], types: [])
@@ -647,14 +626,12 @@
             ]
         }
 
-        /// `facts` as a library that states the class `extensions`.
         static func extended(_ facts: Census.Revision.Facts) -> Census.Revision.Facts {
             var facts = facts
             facts.class = .extensions
             return facts
         }
 
-        /// How kinds fold, round by round, and why one cannot.
         static var kinds: [Self] {
             let phi = invented(.atom, "phi")
             func kind(_ name: String, _ path: Census.Declaration.Path, takes: [GitHub.Repository.Slug] = []) -> Census.Revision.Facts {
@@ -694,7 +671,7 @@
                     ]
                 ),
                 .init(
-                    "a kind of an atom that takes a library that is no atom stands on class, and a gated edge does not keep a kind from folding",
+                    "a kind of an atom that takes a library that is no atom stands on class, and a gated edge keeps a kind from folding as any other",
                     fleet(
                         [
                             phi, gated, kind("phi-rho", "Phi.Rho", takes: [Census.Laws.slug("omicron")]),
@@ -703,16 +680,15 @@
                         ]
                     ),
                     asking: [.kindPackage],
-                    finds: [.init(rule: .kindPackage, package: Census.Laws.package("phi-omega"), detail: Census.Laws.package("phi").underlying)],
+                    finds: [],
                     kinds: [
-                        .init(package: Census.Laws.package("phi-omega"), parent: Census.Laws.package("phi"), standing: .fold, round: 1),
+                        .init(package: Census.Laws.package("phi-omega"), parent: Census.Laws.package("phi"), standing: .cycle),
                         .init(package: Census.Laws.package("phi-rho"), parent: Census.Laws.package("phi"), standing: .class),
                     ]
                 ),
             ]
         }
 
-        /// A manifest of a library that does not evaluate, and one that is a test fixture.
         static var manifests: [Self] {
             var nu = invented(.atom, "nu")
             nu.failures += [
@@ -729,7 +705,6 @@
             ]
         }
 
-        /// What keeps a composition a composition, and what does not.
         static var placement: [Self] {
             func composition(_ name: String, takes: [GitHub.Repository.Slug] = [], targets: [Package::Package.Target.Name]? = nil) -> Census.Revision.Facts {
                 invented(.composition, name, takes: [Census.Laws.slug("nu")] + takes, targets: targets)
@@ -812,8 +787,6 @@
             ]
         }
 
-        /// What engines would read apart: the case of a name. A target's name is compared byte for byte, and a
-        /// dependency's URL names its repository in any case.
         static var spelling: [Self] {
             var nu = invented(.atom, "nu", targets: ["Nu", "Nu test support", "Nu core"])
             nu.products.append(.init(package: Census.Laws.package("nu"), name: "Nu test support", targets: ["Nu test support"]))
@@ -845,8 +818,6 @@
             ]
         }
 
-        /// An invented library `words` of `class`, with one product and one target named for it, that takes each of
-        /// `takes` from its first target and declares each of `types` there; by default the type its name claims.
         static func invented(
             _ class: Census.Repository.Class,
             _ words: String,
@@ -866,13 +837,10 @@
             )
         }
 
-        /// A run of `revisions` alone.
         static func fleet(_ revisions: [Census.Revision.Facts]) -> Census.Run.Reading {
             .init(name: "invented", at: .init(secondsSinceUnixEpoch: 1_795_000_000), revisions: revisions)
         }
 
-        /// The sound fleet and one more repository, `<organization>/omega`, that does what a rule forbids a library: it
-        /// declares a path alpha-beta claims. It takes a composition, so it is no atom a composition could be.
         static func fleet(
             with organization: GitHub.Owner.Login = Census.Laws.organization,
             class: Census.Repository.Class?
@@ -891,12 +859,10 @@
             return reading
         }
 
-        /// What the rules find when the offender of ``fleet(with:class:)`` is judged.
         static func judged(_ package: Census.Package.ID) -> [Census.Finding] {
             [.init(rule: .duplicatePath, package: package, detail: "Alpha.Beta")]
         }
 
-        /// The sound fleet with one more package in its atom, at `path`: it does everything a rule forbids.
         static func fleet(nesting path: Census.Package.ID) -> Census.Run.Reading {
             var reading = Census.Run.Reading.sound
             reading.revisions[0].hold(
@@ -911,9 +877,6 @@
     }
 
     extension Census.Laws.Case {
-        /// The trait rules over the three cases of rule-codes/Issues#104, each before its fix and after: a product
-        /// behind `Either` of a router, one behind `HTTP` of an MCP server, and `Glob` of posix, re-exported by its
-        /// kernel product.
         static var traits: [Self] {
             let router = Census.Revision.Facts.library("router", targets: ["Router", "Router Reply"], gated: ["Router Reply": ["Either"]])
             let mcp = Census.Revision.Facts.library("mcp", targets: ["MCP Server", "MCP Server HTTP"], gated: ["MCP Server HTTP": ["HTTP"]])

@@ -228,7 +228,7 @@ of at most 100 runs. A command on the Mac keeps every run.
 
 | `Census.Rule` | Finds | Detail |
 | --- | --- | --- |
-| `package cycle` | a library's root package on a cycle of ungated edges | the next package on the cycle: of the libraries it takes on the cycle, the first by its path's bytes |
+| `package cycle` | a library's root package on a cycle of edges, gated or not | the next package on the cycle: of the libraries it takes on the cycle, the first by its path's bytes |
 | `duplicate path` | a key, a nested path with the requirements of the extension that declares it, that the root packages of two or more libraries declare (a typealias counts, a macro does not): on each that does not claim it, and on each that does when two or more claim it | the path, with ` where <requirements>` when it has some |
 | `kind package` | a kind that folds | the parent |
 | `glue package` | a library whose root package declares a public member and no public type, typealias or macro but enums without cases | the concept its name claims |

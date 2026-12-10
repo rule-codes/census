@@ -2,11 +2,6 @@ import Cardinal
 public import Tagged
 
 extension Census {
-    /// The libraries of one run as a graph, from which two rules and each package's depth are answered by pure
-    /// functions rather than by a statement. A node is a placed library's root package. An edge runs from one root
-    /// package to a library it takes: a regular target of it, not `… Test Support`, takes a product of that library.
-    /// The rules and the catalogue follow the edges no trait gates; depth follows every edge. A candidate is a kind
-    /// with its parent, before its standing is known.
     public struct Graph: Hashable, Sendable {
         public let nodes: [Node]
         public let edges: [Edge]
@@ -21,8 +16,6 @@ extension Census {
 }
 
 extension Census.Graph {
-    /// What the graph finds of `rule`: the packages on a cycle for `package cycle`, the kinds that fold for
-    /// `kind package`, and nothing for a rule a statement answers.
     public func findings(of rule: Census.Rule) -> [Census.Finding] {
         switch rule {
         case .packageCycle: cycles
@@ -36,14 +29,11 @@ extension Census.Graph {
 }
 
 extension Census.Graph {
-    /// The `package cycle` findings: each root package that lies on a cycle of edges, with the next package on it as
-    /// the detail. A package is on a cycle when a library it takes reaches it back; the next package is the first of
-    /// those libraries by the bytes of its package path.
     public var cycles: [Census.Finding] {
         var package: [Census.Revision.ID: Census.Package.ID] = [:]
         for node in nodes { package[node.revision] = package[node.revision] ?? node.package }
         var out: [Census.Revision.ID: Set<Census.Revision.ID>] = [:]
-        for edge in edges where !edge.gated && edge.source != edge.target && package[edge.source] != nil && package[edge.target] != nil {
+        for edge in edges where edge.source != edge.target && package[edge.source] != nil && package[edge.target] != nil {
             out[edge.source, default: []].insert(edge.target)
         }
         var reach: [Census.Revision.ID: Set<Census.Revision.ID>] = [:]
@@ -73,14 +63,6 @@ extension Census.Graph {
 }
 
 extension Census.Graph {
-    /// Every kind and where it stands, by package and then by parent, in the order of their bytes.
-    ///
-    /// The kinds are judged in passes, each over the kinds not folded yet in the order of their package paths. A kind
-    /// that folds is merged into its parent at once, so the next kind of the same pass sees the parent with the kind's
-    /// edges. A kind's others are the successors of its merged node other than its parent's: it stands on `cycle` when
-    /// one of them reaches the parent, else on `class` when the parent is an atom and one of them is not, else it folds in this
-    /// pass's round. Passes repeat until one folds nothing; the kinds left keep the standing of that last pass. A kind
-    /// with two parents is judged against each in turn, and once it folds into one, it is listed with that one alone.
     public var kinds: [Census.Kind] {
         var package: [Census.Revision.ID: Census.Package.ID] = [:]
         var atom: [Census.Revision.ID: Bool] = [:]
@@ -97,7 +79,7 @@ extension Census.Graph {
                     : bytes($0.kind).lexicographicallyPrecedes(bytes($1.kind))
             }
         var out: [Census.Revision.ID: Set<Census.Revision.ID>] = [:]
-        for edge in edges where !edge.gated && edge.source != edge.target { out[edge.source, default: []].insert(edge.target) }
+        for edge in edges where edge.source != edge.target { out[edge.source, default: []].insert(edge.target) }
 
         var folded: [Census.Revision.ID: Census.Revision.ID] = [:]
         var members: [Census.Revision.ID: [Census.Revision.ID]] = [:]
@@ -163,10 +145,6 @@ extension Census.Graph {
 }
 
 extension Census.Graph {
-    /// Each node's package's depth: 0 for one that takes no other node, and otherwise one more than its deepest
-    /// dependency, over every edge, gated or not. Packages that take each other, a cycle of packages behind traits
-    /// included, share one depth: one more than the deepest they take outside the cycle. A depth is computed per run
-    /// and written nowhere.
     public var depths: [Census.Package.ID: Int] {
         var package: [Census.Revision.ID: Census.Package.ID] = [:]
         for node in nodes { package[node.revision] = package[node.revision] ?? node.package }

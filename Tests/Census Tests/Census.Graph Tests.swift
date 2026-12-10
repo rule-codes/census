@@ -16,7 +16,7 @@ import Testing
         #expect(depths == ["invented/base": 0, "invented/left": 1, "invented/right": 1, "invented/top": 2])
     }
 
-    @Test func `packages that take each other behind traits share one depth, and make no package cycle`() {
+    @Test func `packages that take each other behind traits share one depth, and are on a package cycle`() {
         let packages: [Census.Package.ID] = ["invented/base", "invented/left", "invented/right", "invented/top"]
         let nodes = packages.enumerated().map { Census.Node(revision: .init($0.offset), package: $0.element, class: .atom) }
         let edges: [Census.Edge] = [
@@ -27,7 +27,7 @@ import Testing
         ]
         let graph = Census.Graph(nodes: nodes, edges: edges, candidates: [])
         #expect(graph.depths == ["invented/base": 0, "invented/left": 1, "invented/right": 1, "invented/top": 2])
-        #expect(graph.cycles.isEmpty)
+        #expect(Set(graph.cycles.map(\.package)) == ["invented/left", "invented/right"])
     }
 
     @Test func `a package that depends on no package of the fleet is at depth 0`() {
