@@ -48,6 +48,8 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/ietf-rfc-3339", branch: "main"),
         .package(url: "https://github.com/rule-codes/ietf-rfc-3986", branch: "main"),
         .package(url: "https://github.com/rule-codes/ietf-rfc-9110", branch: "main"),
+        .package(url: "https://github.com/rule-codes/compiler", branch: "main"),
+        .package(url: "https://github.com/rule-codes/compiler-symbol-graph", branch: "main"),
     ],
     targets: [
         // The composition: it opens the store on the database a command names, runs the migrator, and wires the
@@ -61,6 +63,8 @@ let package = Package(
                 .product(name: "Census Reader", package: "census"),
                 .product(name: "Census Inventory", package: "census"),
                 .product(name: "Census Refresh", package: "census"),
+                .product(name: "Compiler", package: "compiler"),
+                .product(name: "Compiler Symbol Graph", package: "compiler-symbol-graph"),
                 .product(name: "PostgreSQL", package: "postgresql"),
                 .product(name: "SQLite", package: "sqlite"),
                 .product(name: "Command", package: "command"),
@@ -127,6 +131,8 @@ let package = Package(
                 .product(name: "Tagged", package: "tagged"),
                 .product(name: "Time", package: "time"),
                 .product(name: "GitHub", package: "github"),
+                .product(name: "Compiler", package: "compiler"),
+                .product(name: "Compiler Symbol Graph", package: "compiler-symbol-graph"),
             ],
             exclude: ["__Snapshots__"]
         ),

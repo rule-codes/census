@@ -48,7 +48,9 @@
                     census_namesakes lists each public nested type whose last name has the concept of an atom that its \
                     package does not take: a question whether the atom can be used, never a verdict. census_roles \
                     answers which package plays a role: each library with what it is for, and every other repository \
-                    that declares its top-level name.
+                    that declares its top-level name. census_interface gives the public interface of one repository at the \
+                    head it was last read: every public declaration with its signature and its conformances, from the \
+                    symbol graph.
                     """,
                 tools: tools(pages)
             )
@@ -232,6 +234,14 @@
                 ) { arguments throws(Refusal) in
                     guard let repository = Self.text(arguments["repository"]) else { throw .unreadable("repository is needed") }
                     return .traits(.init(run: try Self.run(arguments), repository: .init(repository)))
+                },
+                Self.tool(
+                    "census_interface",
+                    "The public interface of one repository, read from the symbol graph the compiler writes for its own modules at the head given: per module, every public declaration with its kind, its name, its signature and its conformances (each with the conditions under which it holds), and the whole as text. It is the interface on the platform it was read on; code only another platform compiles is not in it.",
+                    [needed]
+                ) { arguments throws(Refusal) in
+                    guard let repository = Self.text(arguments["repository"]) else { throw .unreadable("repository is needed") }
+                    return .symbols(.init(repository: .init(repository)))
                 },
                 Self.tool(
                     "census_days",
@@ -579,6 +589,9 @@
 
             case .roles(let application):
                 JSON(roles: try await pages.roles(run: application.input.run, role: application.input.role))
+
+            case .symbols(let application):
+                JSON(try await pages.symbols(repository: application.input.repository))
             }
         }
 

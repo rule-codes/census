@@ -72,6 +72,20 @@ TABLE "imports"
   "attributes" TEXT NOT NULL
   "condition" TEXT NOT NULL
   "files" INT NOT NULL
+TABLE "interfaceSymbols"
+  "repository" TEXT NOT NULL
+  "ordinal" INT NOT NULL
+  "module" TEXT NOT NULL
+  "kind" TEXT NOT NULL
+  "name" TEXT NOT NULL
+  "declaration" TEXT NOT NULL
+  "conformances" TEXT NOT NULL
+TABLE "interfaces"
+  "repository" TEXT NOT NULL
+  "head" TEXT NOT NULL
+  "platform" TEXT NOT NULL
+  "run" TEXT NOT NULL
+  "at" TIMESTAMP NOT NULL
 TABLE "lint"
   "repository" TEXT NOT NULL
   "head" TEXT NOT NULL

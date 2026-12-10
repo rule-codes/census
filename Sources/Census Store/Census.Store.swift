@@ -631,6 +631,53 @@
     }
 
     extension Census.Store {
+        public func record(_ interface: Census.Interface) async throws(ISO.`9075`.Error) -> Cardinal {
+            try await database.write { connection throws(ISO.`9075`.Error) in try Self.record(interface, on: connection) }
+        }
+
+        public static func record(
+            _ interface: Census.Interface,
+            on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
+        ) throws(ISO.`9075`.Error) -> Cardinal {
+            let held = Census.Interface.Record(interface)
+            let repository = held.repository
+            let later = try Census.Interface.Record.where { $0.repository.eq(repository) && $0.at.gt(held.at) }.fetch.count(connection)
+            guard later == 0 else { return 0 }
+            try Census.Interface.Record.where { $0.repository.eq(repository) }.delete().execute(connection)
+            try Census.Interface.Symbol.Record.where { $0.repository.eq(repository) }.delete().execute(connection)
+            try Census.Interface.Record.insert { held }.execute(connection)
+            let rows = interface.symbols.enumerated().map { Census.Interface.Symbol.Record($0.element, of: interface.repository, at: Cardinal(UInt($0.offset))) }
+            var start = rows.startIndex
+            while start < rows.endIndex {
+                let end = min(start + batch, rows.endIndex)
+                try Census.Interface.Symbol.Record.insert { Swift.Array(rows[start..<end]) }.execute(connection)
+                start = end
+            }
+            return Cardinal(UInt(rows.count))
+        }
+
+        public func interface(repository: Census.Repository.ID) async throws(ISO.`9075`.Error) -> Census.Interface? {
+            try await database.read { connection throws(ISO.`9075`.Error) -> Census.Interface? in
+                try Self.interface(repository: repository, on: connection)
+            }
+        }
+
+        public static func interface(
+            repository: Census.Repository.ID,
+            on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
+        ) throws(ISO.`9075`.Error) -> Census.Interface? {
+            let key = repository.underlying.lowercased()
+            let rows = try Census.Interface.Record.where { $0.repository.eq(key) }.fetch.all(connection)
+            guard let held = rows.first, let head = Git.Object.ID(rawValue: held.head) else { return nil }
+            let symbols = try Census.Interface.Symbol.Record.where { $0.repository.eq(key) }
+                .order(by: \.ordinal)
+                .fetch.all(connection)
+                .map(Census.Interface.Symbol.init)
+            return Census.Interface(repository: repository, head: head, platform: held.platform, run: held.run, at: held.at, symbols: symbols)
+        }
+    }
+
+    extension Census.Store {
         public func record(_ harness: Census.Harness) async throws(ISO.`9075`.Error) -> Cardinal {
             try await database.write { connection throws(ISO.`9075`.Error) in try Self.record(harness, on: connection) }
         }

@@ -29,7 +29,9 @@ import Testing
             }
             #expect(try await Census.Laws.namesakes(on: database) == [])
         #expect(try await Census.Laws.roles(on: database) == [])
+        #expect(try await Census.Laws.interface(on: database) == [])
             #expect(try await Census.Laws.roles(on: database) == [])
+            #expect(try await Census.Laws.interface(on: database) == [])
             #expect(try await Census.Laws.shapes(on: database) == [])
             #expect(try await Census.Store(database).tally() == Census.Tally())
             database.close()
@@ -74,6 +76,7 @@ struct `Census.Laws on PostgreSQL: the rules` {
         try await Census.Store(database).install()
         #expect(try await Census.Laws.namesakes(on: database) == [])
         #expect(try await Census.Laws.roles(on: database) == [])
+        #expect(try await Census.Laws.interface(on: database) == [])
         #expect(try await Census.Laws.shapes(on: database) == [])
         #expect(try await Census.Store(database).tally() == Census.Tally())
     }

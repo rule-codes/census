@@ -6,8 +6,6 @@
     import Tagged
 
     extension Census.HTML {
-        /// One library of the catalogue: its class and depth, where its source is, how a manifest takes it, its products, what it
-        /// depends on and what depends on it, and its latest checks and lint counts.
         public struct Entry: Sendable {
             let entry: Census.Catalogue.Entry
             let licence: Census.Catalogue.Licence?
@@ -39,12 +37,10 @@
     }
 
     extension Census.HTML.Entry {
-        /// What the library is and where it sits, in one line.
         var summary: Swift.String {
             "A Swift package of class \(entry.class), at depth \(entry.depth)."
         }
 
-        /// At-a-glance check counts and platform/Embedded metadata, when present.
         var facts: [Swift.String] {
             var parts: [Swift.String] = []
             if !rawChecks.isEmpty {
@@ -68,13 +64,10 @@
             return parts
         }
 
-        /// Where the library's source is.
         var source: Swift.String { "https://github.com/" + entry.repository.underlying }
 
-        /// The line a manifest takes the library with.
         var dependency: Swift.String { #".package(url: "\#(source)", branch: "main")"# }
 
-        /// `repositories` as links to their entries, by name.
         static func links(_ repositories: [Census.Repository.ID]) -> [Census.HTML.Link] {
             repositories.map { repository in
                 Census.HTML.Link(
@@ -101,6 +94,8 @@
                 HTML.a(href: .init(value: source)) { "Source on GitHub" }
                 " · "
                 HTML.a(href: .init(value: source + "#readme")) { "README" }
+                " · "
+                HTML.a(href: .init(value: Census.Pages.address(interface: entry.repository))) { "Interface" }
                 " · "
                 HTML.a(href: .init(value: Census.Pages.address(worklist: entry.repository))) { "Work list" }
             }

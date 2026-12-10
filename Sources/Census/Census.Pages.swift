@@ -37,6 +37,7 @@ extension Census {
             func shapes(run: Census.Run.ID?, repository: Census.Repository.ID?) async throws(Census.Absence) -> Census.Shape.Report
             func namesakes(run: Census.Run.ID?, atom: Census.Repository.ID?) async throws(Census.Absence) -> [Census.Namesake]
             func roles(run: Census.Run.ID?, role: Swift.String?) async throws(Census.Absence) -> [Census.Role]
+            func symbols(repository: Census.Repository.ID) async throws(Census.Absence) -> Census.Interface
         }
     }
 }

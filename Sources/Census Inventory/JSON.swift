@@ -354,6 +354,40 @@
             ])
         }
 
+        public init(_ interface: Census.Interface) {
+            self = .object([
+                ("repository", .string(interface.repository.underlying)),
+                ("sha", .string(interface.head.rawValue)),
+                ("platform", .string(interface.platform)),
+                ("run", .string(interface.run)),
+                ("at", .number(Int(clamping: interface.at.seconds))),
+                (
+                    "modules",
+                    .array(
+                        interface.modules.map { module in
+                            JSON.object([
+                                ("module", .string(module)),
+                                (
+                                    "symbols",
+                                    .array(
+                                        interface.symbols.filter { $0.module == module }.map { symbol in
+                                            JSON.object([
+                                                ("kind", .string(symbol.kind)),
+                                                ("name", .string(symbol.name)),
+                                                ("declaration", .string(symbol.declaration)),
+                                                ("conformances", .array(symbol.conformances.map(JSON.string))),
+                                            ])
+                                        }
+                                    )
+                                ),
+                            ])
+                        }
+                    )
+                ),
+                ("text", .string(interface.text)),
+            ])
+        }
+
         public init(_ result: Census.Harness.Result) {
             self.init([
                 ("repository", .text(result.repository.underlying)),

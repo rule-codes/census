@@ -18,7 +18,6 @@
     @testable import Census_Refresh
 
     @Suite struct `Census.Refresh Tests` {
-        /// A source whose GitHub answers every request with `status`.
         static func source(answering status: Int = 204) -> Census.Refresh.Source {
             .init(
                 control: "rule-codes",
@@ -32,7 +31,6 @@
             Census.Refresh(database: database, source: source(), clock: ContinuousClock(), now: { .init(secondsSinceUnixEpoch: 1_800_000_000) }, say: { _ in })
         }
 
-        /// The invented fleet's repositories of the one organization.
         static var fleet: Census.Run.Reading {
             var reading = Census.Run.Reading.sound
             reading.revisions.removeAll { !$0.revision.repository.id.underlying.hasPrefix("rule-codes/") }
@@ -43,7 +41,6 @@
             Dictionary(reading.revisions.map { ($0.revision.repository.id, $0.revision.commit.rawValue) }, uniquingKeysWith: { first, _ in first })
         }
 
-        /// The server's database stays small only because a refresh prunes after each run it stores.
         @Test func `a run a refresh stores leaves only the runs it keeps`() async throws {
             let database = try SQLite.Database()
             try await Census.Store(database).install()
@@ -53,8 +50,6 @@
             #expect(try await Census.Store(database).runs().map(\.id.underlying) == [2, 3])
         }
 
-        /// The reader reads what moved and sends it in documents. Once every document is stored nothing has moved, so
-        /// the reader's next start reads nothing: without that it would read the same repositories for ever.
         @Test func `documents received are stored as runs that carry the others, until nothing has moved`() async throws {
             let database = try SQLite.Database()
             try await Census.Store(database).install()
@@ -68,18 +63,15 @@
             }
             let held = try await refresh.held()
             #expect(Census.Refresh.Held.moved(among: pushed, beyond: held) == [])
-            // The parts name their reading, so they are one run.
             #expect(try await Census.Store(database).runs().map(\.name) == [reading.name])
             #expect(Census.Refresh.Held(parsing: Array(JSON(held).serialize().utf8)) == held)
             #expect(Set(try await Census.Store(database).repositories()) == Set(pushed.keys))
-            // A document holds only what a store keeps, so the parts store what the whole reading stores.
             let whole = try SQLite.Database()
             try await Census.Store(whole).install()
             _ = try await Census.Store(whole).ingest(reading)
             #expect(try await Census.Store(database).tally() == Census.Store(whole).tally())
         }
 
-        /// A reader that names no reading sends each document as a reading of its own.
         @Test func `documents that name no reading are a run each, each carrying the others`() async throws {
             let database = try SQLite.Database()
             try await Census.Store(database).install()
@@ -94,7 +86,6 @@
             #expect(Set(try await Census.Store(database).repositories()) == Set(Self.pushed(reading).keys))
         }
 
-        /// The documents of a reading sent again, as a reader that retries sends them, change nothing.
         @Test func `a document sent twice is stored once`() async throws {
             let database = try SQLite.Database()
             try await Census.Store(database).install()
@@ -112,7 +103,6 @@
             #expect(Set(try await Census.Store(database).repositories()) == Set(Self.pushed(reading).keys))
         }
 
-        /// The work of a document ends with its deadline: what it wrote is rolled back, and the failure says so.
         @Test func `a document not stored within the deadline stores nothing`() async throws {
             let database = try SQLite.Database()
             try await Census.Store(database).install()
@@ -131,7 +121,6 @@
             #expect(try await Census.Store(database).tally() == Census.Tally())
         }
 
-        /// A write whose task is cancelled ends at its next statement and is rolled back.
         @Test func `a cancelled store is rolled back`() async throws {
             let database = try SQLite.Database()
             try await Census.Store(database).install()
@@ -172,7 +161,6 @@
             #expect(try await Census.Store(database).runs().isEmpty)
         }
 
-        /// A sweep's record names bare repositories, which the control organization holds.
         static func record(_ name: String, finished: String = "2026-01-02T04:05:06Z") -> [UInt8] {
             Array(
                 #"""
@@ -195,7 +183,6 @@
             #expect(try await Census.Store(database).runs().isEmpty)
         }
 
-        /// A harness record names bare repositories, which the control organization holds.
         static func harness(_ name: String, verdict: String, started: String = "2026-01-02T04:05:06Z") -> [UInt8] {
             Array(
                 #"""
@@ -219,6 +206,31 @@
             #expect(results.map(\.after) == [6])
             await #expect(throws: Census.Refresh.Failure.self) { try await refresh.harnessed(Self.harness("hidden", verdict: "kept")) }
             await #expect(throws: Census.Refresh.Failure.self) { try await refresh.harnessed(Array(#"{"run": "r"}"#.utf8)) }
+        }
+
+        static func interface(_ repository: String) -> [UInt8] {
+            Array(
+                #"""
+                {"repository": "\#(repository)", "sha": "000000000000000000000000000000000000000a", "platform": "linux",
+                 "run": "https://invented.example/runs/3", "started": "2026-01-02T04:05:06Z",
+                 "modules": [{"module": "Alpha", "symbols": [
+                   {"kind": "struct", "name": "Alpha", "declaration": "struct Alpha", "conformances": ["Swift.Sendable"]},
+                   {"kind": "method", "name": "Alpha.run()", "declaration": "func run()", "conformances": []}]}]}
+                """#.utf8
+            )
+        }
+
+        @Test func `an interface record is kept as the repository's interface`() async throws {
+            let database = try SQLite.Database()
+            try await Census.Store(database).install()
+            let refresh = Self.refresh(over: database)
+            #expect(try await refresh.interfaced(Self.interface("rule-codes/alpha")) == 2)
+            let interface = try #require(try await Census.Store(database).interface(repository: "rule-codes/alpha"))
+            #expect(interface.symbols.map(\.name) == ["Alpha", "Alpha.run()"])
+            #expect(interface.symbols.map(\.conformances) == [["Swift.Sendable"], []])
+            #expect(interface.platform == "linux")
+            await #expect(throws: Census.Refresh.Failure.self) { try await refresh.interfaced(Self.interface("rule-codes/hidden")) }
+            await #expect(throws: Census.Refresh.Failure.self) { try await refresh.interfaced(Array(#"{"repository": "rule-codes/alpha"}"#.utf8)) }
         }
 
         @Test func `a sweep that names a hidden repository, or no sweep, is not recorded`() async throws {

@@ -13,6 +13,7 @@ extension Census.Server {
         case kinds(Kinds)
         case namesakes(Namesakes)
         case roles(Roles)
+        case interface(Interface)
         case shapes(Shapes)
         case runs(Runs)
         case tally(Tally)
@@ -109,6 +110,12 @@ extension Census.Server {
                         map: Self.place
                     )
                     Command::Command.Subcommand.Case(
+                        "interface",
+                        help: .init(abstract: "Write the public interface of a checkout, read from the symbol graph the compiler writes."),
+                        initial: { .init() },
+                        map: Self.interface
+                    )
+                    Command::Command.Subcommand.Case(
                         "tally",
                         help: .init(abstract: "Print how many rows each table holds."),
                         initial: { .init() },
@@ -135,6 +142,10 @@ extension Census.Server {
             case .findings(var command):
                 try await command.run()
                 self = .findings(command)
+
+            case .interface(var command):
+                try await command.run()
+                self = .interface(command)
 
             case .roles(var command):
                 try await command.run()

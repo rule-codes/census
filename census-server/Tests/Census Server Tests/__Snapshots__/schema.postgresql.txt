@@ -64,6 +64,18 @@ column imports 006 isExported boolean NOT NULL
 column imports 007 attributes text NOT NULL
 column imports 008 condition text NOT NULL
 column imports 009 files integer NOT NULL
+column interfaceSymbols 001 repository text NOT NULL
+column interfaceSymbols 002 ordinal integer NOT NULL
+column interfaceSymbols 003 module text NOT NULL
+column interfaceSymbols 004 kind text NOT NULL
+column interfaceSymbols 005 name text NOT NULL
+column interfaceSymbols 006 declaration text NOT NULL
+column interfaceSymbols 007 conformances text NOT NULL
+column interfaces 001 repository text NOT NULL
+column interfaces 002 head text NOT NULL
+column interfaces 003 platform text NOT NULL
+column interfaces 004 run text NOT NULL
+column interfaces 005 at timestamp with time zone NOT NULL
 column lint 001 repository text NOT NULL
 column lint 002 head text NOT NULL
 column lint 003 tool text NOT NULL
@@ -118,6 +130,7 @@ column placements 011 upstream text
 column placements 012 matches text
 column placements 013 ci text
 column placements 014 description text
+column placements 015 role text
 column products 001 revision integer NOT NULL
 column products 002 package text NOT NULL
 column products 003 name text NOT NULL
@@ -221,6 +234,12 @@ column targets 009 exposed boolean NOT NULL
 column targets 010 members integer NOT NULL
 column targets 011 gates text NOT NULL DEFAULT '[]'::text
 column targets 012 reads text NOT NULL DEFAULT '[]'::text
+column verdicts 001 report text NOT NULL
+column verdicts 002 key text NOT NULL
+column verdicts 003 verdict text NOT NULL
+column verdicts 004 job integer
+column verdicts 005 reason text NOT NULL
+column verdicts 006 at timestamp with time zone NOT NULL
 constraint declarations declarations_revision_fkey1 FOREIGN KEY (revision) REFERENCES "repositoryRevisions"(id) ON DELETE CASCADE
 constraint failures failures_revision_fkey FOREIGN KEY (revision) REFERENCES "repositoryRevisions"(id) ON DELETE CASCADE
 constraint imports imports_revision_fkey FOREIGN KEY (revision) REFERENCES "repositoryRevisions"(id) ON DELETE CASCADE
@@ -250,6 +269,8 @@ index failuresPackage CREATE INDEX "failuresPackage" ON public.failures USING bt
 index harnessResultsKey CREATE UNIQUE INDEX "harnessResultsKey" ON public."harnessResults" USING btree (repository, tool)
 index hopCountsRepository CREATE INDEX "hopCountsRepository" ON public."hopCounts" USING btree (repository)
 index importsPackage CREATE INDEX "importsPackage" ON public.imports USING btree (revision, package, target)
+index interfaceSymbolsKey CREATE UNIQUE INDEX "interfaceSymbolsKey" ON public."interfaceSymbols" USING btree (repository, ordinal)
+index interfacesKey CREATE UNIQUE INDEX "interfacesKey" ON public.interfaces USING btree (repository)
 index lintKey CREATE UNIQUE INDEX "lintKey" ON public.lint USING btree (repository, head, tool)
 index lintLatest CREATE INDEX "lintLatest" ON public.lint USING btree (repository, tool, at)
 index lintRulesKey CREATE UNIQUE INDEX "lintRulesKey" ON public."lintRules" USING btree (repository, tool, rule, severity)

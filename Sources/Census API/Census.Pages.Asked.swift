@@ -78,6 +78,9 @@
                 case 2:
                     self.init(call: .entry(.init(repository: Census.Repository.ID("\(segments[0])/\(segments[1])"))), form: form)
 
+                case 3 where segments[2] == "interface":
+                    self.init(call: .symbols(.init(repository: Census.Repository.ID("\(segments[0])/\(segments[1])"))), form: form)
+
                 default:
                     return nil
                 }
@@ -257,6 +260,10 @@
 
         public static func address(entry repository: Census.Repository.ID, form: Form = .page) -> Swift.String {
             catalogue + "/" + repository.underlying + (form == .json ? ".json" : "")
+        }
+
+        public static func address(interface repository: Census.Repository.ID, form: Form = .page) -> Swift.String {
+            catalogue + "/" + repository.underlying + "/interface" + (form == .json ? ".json" : "")
         }
 
         public static func address(status form: Form) -> Swift.String {

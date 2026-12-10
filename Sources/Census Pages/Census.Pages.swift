@@ -254,6 +254,17 @@
                         throw .unreadable
                     }
                     return Census.Role.filtered(result, hiding: { Self.hides(hidden, $0) }, role: input.role)
+                },
+                symbols: { input throws(Census.Absence) in
+                    if Self.hides(hidden, input.repository) { throw .notFound }
+                    let interface: Census.Interface?
+                    do throws(ISO.`9075`.Error) {
+                        interface = try await Census.Store(database).interface(repository: input.repository)
+                    } catch {
+                        throw .unreadable
+                    }
+                    guard let interface else { throw .notFound }
+                    return interface
                 }
             )
         }

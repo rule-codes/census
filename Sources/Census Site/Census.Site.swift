@@ -293,6 +293,16 @@
                         copy: Census.Pages.address(roles: input.role, run: input.run, form: .json),
                         content: Census.HTML.Roles(roles)
                     )
+                },
+                symbols: { application in
+                    let interface = try await application.run(on: pages)
+                    if json { return Self.copy(JSON(interface)) }
+                    return Self.page(
+                        in: setting,
+                        title: "Interface of \(interface.repository.underlying)",
+                        copy: Census.Pages.address(interface: interface.repository, form: .json),
+                        content: Census.HTML.Interface(interface)
+                    )
                 }
             )
             do {
