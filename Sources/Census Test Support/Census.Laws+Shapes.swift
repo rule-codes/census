@@ -29,6 +29,7 @@
                 }
                 return facts
             }
+            let long = (0..<600).map { "caseNumber\($0)" }
             let reading = Census.Run.Reading(
                 name: "shapes",
                 at: .init(secondsSinceUnixEpoch: 1_795_000_000),
@@ -41,6 +42,8 @@
                     cased("side", "Side", "Side", ["left", "right"]),
                     cased("hand", "Hand", "Hand", ["right", "left"]),
                     cased("turn", "Turn", "Turn", ["left", "right", "around"]),
+                    cased("long", "Long", "Long", long),
+                    cased("lengthy", "Lengthy", "Lengthy", long),
                 ]
             )
             let found = try await database.withRollback { connection throws(ISO.`9075`.Error) -> Census.Shape.Rows in
@@ -59,6 +62,11 @@
                 ),
                 .init(
                     kind: .enum,
+                    text: long.sorted { $0.utf8.lexicographicallyPrecedes($1.utf8) }.joined(separator: ", "),
+                    types: [.init(repository: "rule-codes/lengthy", path: "Lengthy"), .init(repository: "rule-codes/long", path: "Long")]
+                ),
+                .init(
+                    kind: .enum,
                     text: "left, right",
                     types: [.init(repository: "rule-codes/hand", path: "Hand"), .init(repository: "rule-codes/side", path: "Side")]
                 ),
@@ -68,7 +76,7 @@
                 "types of different repositories share a shape when their stored properties have the same types in order, generic parameters by position, or their cases the same names; one property, another order or another case is another shape"
             if report.shapes != expected { violations.append(.init(law: law, expected: "\(expected)", actual: "\(report.shapes)")) }
             if !report.unread.isEmpty { violations.append(.init(law: "a run read by this reader has no unread repository", expected: "[]", actual: "\(report.unread)")) }
-            let hidden = found.report(hiding: { $0 == "rule-codes/pair" || $0 == "rule-codes/pair-copy" || $0 == "rule-codes/side" })
+            let hidden = found.report(hiding: { $0 == "rule-codes/pair" || $0 == "rule-codes/pair-copy" || $0 == "rule-codes/side" || $0 == "rule-codes/long" })
             if !hidden.shapes.isEmpty {
                 violations.append(.init(law: "a group that hiding leaves with one repository is not shown", expected: "[]", actual: "\(hidden.shapes)"))
             }

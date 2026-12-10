@@ -245,7 +245,6 @@ index allocationCountsRepository CREATE INDEX "allocationCountsRepository" ON pu
 index allocationUncountedRepository CREATE INDEX "allocationUncountedRepository" ON public."allocationUncounted" USING btree (repository)
 index checksKey CREATE UNIQUE INDEX "checksKey" ON public.checks USING btree (repository, head, kind)
 index checksLatest CREATE INDEX "checksLatest" ON public.checks USING btree (repository, kind, at)
-index declarationsShape CREATE INDEX "declarationsShape" ON public.declarations USING btree (shape, kind)
 index declarationsTarget CREATE INDEX "declarationsTarget" ON public.declarations USING btree (revision, package, target)
 index failuresPackage CREATE INDEX "failuresPackage" ON public.failures USING btree (revision, package)
 index harnessResultsKey CREATE UNIQUE INDEX "harnessResultsKey" ON public."harnessResults" USING btree (repository, tool)

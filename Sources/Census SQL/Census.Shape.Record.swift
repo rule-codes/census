@@ -32,13 +32,6 @@
                 JOIN \(Census.Target.Record.self) g
                     ON g."revision" = y."revision" AND g."package" = y."package" AND g."name" = y."target"
                 WHERE y."shape" <> '' AND g."kind" = 'regular' AND NOT \(Census.Rule.suffix(#"g."name""#, " Test Support"))
-                    AND EXISTS (
-                        SELECT 1
-                        FROM \(Census.Declaration.Record.self) z
-                        JOIN \(Census.Run.Member.self) n ON n."revision" = z."revision" AND n."run" = \(bind: run.underlying)
-                        WHERE z."shape" = y."shape" AND z."kind" = y."kind" AND z."revision" <> y."revision"
-                            AND z."path" <> y."path"
-                    )
                 """,
                 as: Record.self
             )
