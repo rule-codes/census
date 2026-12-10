@@ -7,15 +7,18 @@
     public import Tagged
 
     extension Census.Traits {
-        /// The dependencies of every package of `run` but a fixture, each with the root package of the run its
-        /// repository holds, or null.
         public static func dependencies(of run: Census.Run.ID) -> SQL.Expression<Row.Dependency> {
-            #sql(
+            let built = Census.Repository.Class.downstream
+                .map { stated -> ISO.`9075`.Fragment in "\(bind: stated.description)" }
+                .joined(separator: ", ")
+            return #sql(
                 """
                 SELECT d."package" AS "package", d."identity" AS "identity", d."traits" AS "traits",
-                    d."conditions" AS "conditions", s."package" AS "source"
+                    d."conditions" AS "conditions", s."package" AS "source", d."location" AS "location",
+                    (r."class" IS NOT NULL AND r."class" IN (\(built))) AS "built"
                 FROM \(Census.Dependency.Record.self) d
                 JOIN \(Census.Run.Member.self) m ON m."revision" = d."revision" AND m."run" = \(bind: run.underlying)
+                JOIN \(Census.Revision.Record.self) r ON r."id" = d."revision"
                 JOIN \(Census.Package.Record.self) o
                     ON o."revision" = d."revision" AND o."package" = d."package" AND NOT o."isFixture"
                 LEFT JOIN \(Census.Run.Member.self) n
@@ -26,7 +29,6 @@
             )
         }
 
-        /// The target dependencies of every package of `run`.
         public static func requirements(of run: Census.Run.ID) -> SQL.Expression<Row.Requirement> {
             #sql(
                 """
@@ -39,7 +41,6 @@
             )
         }
 
-        /// The targets of every package of `run`, with their gates and the traits they read.
         public static func targets(of run: Census.Run.ID) -> SQL.Expression<Row.Target> {
             #sql(
                 """
@@ -51,7 +52,6 @@
             )
         }
 
-        /// The library products of every package of `run`.
         public static func products(of run: Census.Run.ID) -> SQL.Expression<Row.Product> {
             #sql(
                 """
@@ -64,7 +64,6 @@
             )
         }
 
-        /// The traits of every package of `run`.
         public static func traits(of run: Census.Run.ID) -> SQL.Expression<Row.Trait> {
             #sql(
                 """
@@ -76,7 +75,6 @@
             )
         }
 
-        /// The imports of every package of `run` that re-export a module.
         public static func exports(of run: Census.Run.ID) -> SQL.Expression<Row.Export> {
             #sql(
                 """
@@ -91,7 +89,6 @@
     }
 
     extension Census.Traits {
-        /// What the rows of the six statements hold.
         public init(
             dependencies: [Row.Dependency],
             requirements: [Row.Requirement],
@@ -107,6 +104,13 @@
                     return []
                 }
             }
+            let declaring = Swift.Set(dependencies.map(\.package))
+            func within(_ row: Row.Dependency) -> Census.Package.ID? {
+                guard row.source == nil else { return nil }
+                return declaring.filter { $0 != row.package && row.location.hasSuffix("/" + $0) }
+                    .max { $0.utf8.count < $1.utf8.count }
+                    .map { .init($0) }
+            }
             self.init(
                 dependencies: dependencies.map { row in
                     .init(
@@ -117,7 +121,9 @@
                             traits: names(row.traits),
                             conditions: names(row.conditions)
                         ),
-                        from: row.source.map { .init($0) }
+                        from: row.source.map { .init($0) },
+                        within: within(row),
+                        isBuilt: row.built
                     )
                 },
                 requirements: requirements.compactMap { row in

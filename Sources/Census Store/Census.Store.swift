@@ -1018,6 +1018,31 @@
             return Cardinal(Swift.UInt(listed.count))
         }
 
+        public func judge(_ verdicts: [Census.Verdict], at: Time.Instant) async throws(ISO.`9075`.Error) -> Cardinal {
+            try await database.write { connection throws(ISO.`9075`.Error) in
+                try Self.judge(verdicts, at: at, on: connection)
+            }
+        }
+
+        public static func judge(
+            _ verdicts: [Census.Verdict],
+            at: Time.Instant,
+            on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
+        ) throws(ISO.`9075`.Error) -> Cardinal {
+            for verdict in verdicts {
+                try proceed()
+                try #sql(
+                    """
+                    DELETE FROM \(Census.Verdict.Record.self) WHERE "report" = \(bind: verdict.report.rawValue) AND "key" = \(bind: verdict.key)
+                    """,
+                    as: Void.self
+                )
+                .execute(connection)
+            }
+            try insert(verdicts.map { Census.Verdict.Record($0, at: at) }, on: connection)
+            return Cardinal(Swift.UInt(verdicts.count))
+        }
+
         public func state(
             _ statements: [(GitHub.Repository.Slug, Census.Repository.Statement)],
             placing placements: [Census.Placement] = [],

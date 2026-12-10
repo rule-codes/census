@@ -361,6 +361,12 @@
             }
         }
 
+        public func verdicts() async throws(ISO.`9075`.Error) -> [Census.Verdict] {
+            try await database.read { connection throws(ISO.`9075`.Error) in
+                try Census.Verdict.Record.fetch.all(connection).compactMap(Census.Verdict.init)
+            }
+        }
+
         public func roles(in run: Census.Run.ID? = nil) async throws(ISO.`9075`.Error) -> [Census.Role] {
             try await database.read { connection throws(ISO.`9075`.Error) in
                 let asked = if let run { run } else { try Self.latest(on: connection) }

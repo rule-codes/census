@@ -904,7 +904,30 @@
                 .init(package: conditioned.packages[0].id, target: "POSIX Kernel", name: "Loader", provider: "loader", traits: ["Glob"])
             )
             let both: [Census.Rule] = [.unnamedTrait, .unneededTrait]
+            func built(asking traits: [String], as class: Census.Repository.Class?) -> Census.Run.Reading {
+                var app = Census.Revision.Facts.consumer("app", takes: "POSIX Kernel", of: posix, asking: traits, above: ["kernel"])
+                app.class = `class`
+                return fleet([posix, site("kernel", takes: "POSIX Kernel", of: posix, asking: ["default", "Glob"]), app])
+            }
             return [
+                .init(
+                    "a built package that does not name a trait a package below it asks of a library is found",
+                    built(asking: ["default"], as: .product),
+                    asking: both,
+                    finds: [.init(rule: .unnamedTrait, package: "rule-codes/app", detail: "rule-codes/posix: Glob, which rule-codes/kernel asks")]
+                ),
+                .init(
+                    "a built package that names every trait its graph asks of a library is not found",
+                    built(asking: ["default", "Glob"], as: .host),
+                    asking: both,
+                    finds: []
+                ),
+                .init(
+                    "a library that does not name a trait a package below it asks is not found: it is not what is built",
+                    built(asking: ["default"], as: nil),
+                    asking: both,
+                    finds: []
+                ),
                 .init(
                     "a manifest that takes a product behind a trait and does not ask for it is found",
                     fleet([router, site("site", takes: "Router Reply", of: router, asking: ["default"])]),

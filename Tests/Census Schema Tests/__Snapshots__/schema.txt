@@ -250,3 +250,10 @@ TABLE "targets"
   "members" INT NOT NULL
   "gates" TEXT NOT NULL
   "reads" TEXT NOT NULL
+TABLE "verdicts"
+  "report" TEXT NOT NULL
+  "key" TEXT NOT NULL
+  "verdict" TEXT NOT NULL
+  "job" INT
+  "reason" TEXT NOT NULL
+  "at" TIMESTAMP NOT NULL

@@ -175,6 +175,9 @@
             self = .object([
                 ("kind", .string(shape.kind.rawValue)),
                 ("shape", .string(shape.text)),
+                ("verdict", .string(shape.verdict?.judgement.rawValue ?? "")),
+                ("job", shape.verdict?.job.map { JSON.number($0) } ?? .null),
+                ("reason", .string(shape.verdict?.reason ?? "")),
                 (
                     "types",
                     .array(
@@ -223,6 +226,9 @@
                 ("path", .text(namesake.path.description)),
                 ("sameShape", .flag(namesake.sharesShape)),
                 ("kind", .init(word: namesake.kind)),
+                ("verdict", .text(namesake.verdict?.judgement.rawValue ?? "")),
+                ("job", namesake.verdict?.job.map { .number($0) } ?? .absent),
+                ("reason", .text(namesake.verdict?.reason ?? "")),
             ])
         }
     }

@@ -6,11 +6,6 @@
     import GitHub
 
     extension Census.Rule {
-        /// The one query that answers `rule` over the revisions `run` read: a row per finding, in no order; none for a
-        /// rule that ``Census/Graph`` answers from the rows of ``Census/Graph/nodes(of:)``,
-        /// ``Census/Graph/edges(of:)`` and ``Census/Graph/candidates(of:)``. A text `ORDER BY` follows the database's
-        /// collation, which differs between engines and between two installs of one engine, so the order is
-        /// ``Census/Rule/ordered(_:)``'s, made after the rows are read.
         public static func statement(
             for rule: Census.Rule,
             in run: Census.Run.ID
@@ -28,13 +23,9 @@
             }
         }
 
-        /// The run's libraries, as a common table expression without the `WITH`: `placed` is every revision of the run
-        /// whose class, as census's inventory holds it, is one of ``Census/Repository/Class/libraries``. A repository
-        /// of any other class, and one the inventory states no class of, is placed nowhere: it is stored, and no rule
-        /// judges it or a dependency on it. The class is the inventory's today, so an earlier run is asked with it too.
         static func placed(in run: Census.Run.ID) -> ISO.`9075`.Fragment {
             let libraries = Census.Repository.Class.libraries
-                .map { stated -> ISO.`9075`.Fragment in "\(bind: stated.rawValue)" }
+                .map { stated -> ISO.`9075`.Fragment in "\(bind: stated.description)" }
                 .joined(separator: ", ")
             return """
                 "placed" AS MATERIALIZED (
@@ -47,15 +38,12 @@
                 """
         }
 
-        /// Whether the placed library aliased `alias` states a class other than `extensions`.
         static func unextended(_ alias: String) -> ISO.`9075`.Fragment {
             """
             \(raw: alias)."class" <> \(bind: Census.Repository.Class.extensions.rawValue)
             """
         }
 
-        /// The join that keeps the rows of `alias` that belong to a root package. The naming rules ask these alone: a
-        /// nested package is an example or a benchmark, and claims no name.
         static func rooted(_ alias: String) -> ISO.`9075`.Fragment {
             """
             JOIN \(Census.Package.Record.self) o
@@ -63,17 +51,12 @@
             """
         }
 
-        /// The targets whose declarations are a library's: regular, shipped by a library product, and not
-        /// `… Test Support`. The condition over the target row aliased `alias`.
         static func shipped(_ alias: String) -> ISO.`9075`.Fragment {
             """
             \(raw: alias)."kind" = 'regular' AND \(raw: alias)."exposed" AND NOT \(suffix("\(alias).\"name\"", " Test Support"))
             """
         }
 
-        /// Whether the text in `column` ends in `suffix`, compared byte for byte. `LIKE` is no such test: SQLite's
-        /// ignores the case of ASCII letters and PostgreSQL's does not. A start below 1 is read apart by the two engines,
-        /// so the length is tested first.
         static func suffix(_ column: String, _ suffix: String) -> ISO.`9075`.Fragment {
             // swift-linter:disable:next string utf8 scanning
             // REASON: SQL LENGTH counts characters, not bytes, so the suffix is counted the same way.
@@ -83,11 +66,6 @@
                 """
         }
 
-        /// Every edge of the run, as a common table expression after ``placed(in:)``: a package of a placed library,
-        /// root or nested and never a test fixture, takes the placed library `target`, of another repository, when one of
-        /// its regular targets that is not `… Test Support` takes a product of a dependency whose `repository` is that
-        /// library's origin. `ungated` is 1 when one such target dependency names no trait condition, and 0 when every
-        /// one does. A dependency that only tests take, or that no target takes, is no edge.
         static var takes: ISO.`9075`.Fragment {
             """
             "takes" AS (
@@ -110,9 +88,6 @@
             """
         }
 
-        /// What a library's root package declares, each once, as a common table expression after ``placed(in:)``: its
-        /// public types, typealiases and macros in the targets ``shipped(_:)`` names. The store keeps public declarations
-        /// alone.
         static var own: ISO.`9075`.Fragment {
             """
             "own" AS MATERIALIZED (
@@ -129,9 +104,6 @@
             """
         }
 
-        /// The glue packages, as a common table expression after ``placed(in:)`` and ``own``: a library's root package
-        /// that declares a public member in a target ``shipped(_:)`` names, and no public type, typealias or macro but
-        /// enums without cases. A library of class `extensions` is glue by design, and is none.
         static var glue: ISO.`9075`.Fragment {
             """
             "glue" AS MATERIALIZED (
@@ -153,11 +125,6 @@
             """
         }
 
-        /// A key is a nested path with the requirements of the extension that declares it; a top-level type's owner is
-        /// `rule codes lint`'s `top level type owner`. The packages that declare a key and
-        /// those of them that claim it are counted in one pass, by two windows. Asked as
-        /// `"path" IN (… GROUP BY "path" HAVING COUNT(*) > 1)`, PostgreSQL 16 grouped the declared paths again for every
-        /// declared path: 5.4 s over a fleet of 775 packages, against 0.06 s by a window.
         static func duplicatePath(in run: Census.Run.ID) -> Census.Finding.Statement {
             #sql(
                 """
@@ -183,7 +150,6 @@
             )
         }
 
-        /// Every glue package, ``glue``, with the concept its repository's name claims.
         static func gluePackage(in run: Census.Run.ID) -> Census.Finding.Statement {
             #sql(
                 """
@@ -196,7 +162,6 @@
             )
         }
 
-        /// A manifest of a placed library that did not evaluate, outside a test fixture.
         static func unreadManifest(in run: Census.Run.ID) -> Census.Finding.Statement {
             #sql(
                 """
@@ -210,19 +175,6 @@
             )
         }
 
-        /// A composition that could be an atom: the root package of a library of class `composition` that ships a
-        /// target and needs nothing beyond the atoms. It needs more when it takes, by ``takes``, gated or not, a library
-        /// of another class than `atom`. It needs a package outside the fleet when a regular target of it that is not
-        /// `… Test Support` takes a product of a dependency that names a repository and is no placed library; what only a
-        /// macro target takes, as swift-syntax, is no such need, and a path or registry dependency names no repository. It
-        /// needs a platform framework when a target ``shipped(_:)`` names imports one of
-        /// ``Census/Import/frameworks`` that is no module the target takes as a dependency (the fleet's own `Kernel`
-        /// shares its name with a framework), unless the package has a primary target, one with the concept its repository's
-        /// name claims, and the import is in another target: that target is platform glue beside a model that needs no
-        /// platform. The detail is the class it can have. The packages that take more than atoms are found once, in
-        /// `high`, which is materialized, and joined away. Asked per composition inside a `NOT EXISTS`, or joined without
-        /// `MATERIALIZED`, PostgreSQL 16 built ``takes`` again for every composition: 298 s over a fleet of 771
-        /// packages, against 20 s.
         static func classPlacement(in run: Census.Run.ID) -> Census.Finding.Statement {
             let frameworks = Census.Import.frameworks.sorted()
                 .map { name -> ISO.`9075`.Fragment in "\(bind: name)" }
@@ -290,11 +242,6 @@
             )
         }
 
-        /// A package of a public repository the run read, root or nested and never a test fixture, that declares a
-        /// dependency on a repository the placements hold as not public: private or internal. Every declared
-        /// dependency counts, one that only tests take too: a clone of the package cannot resolve it. A repository is
-        /// public or not as the latest `census place` listed it; one it did not list is neither, and is not asked. The
-        /// detail is the dependency's repository.
         static func privateDependency(in run: Census.Run.ID) -> Census.Finding.Statement {
             #sql(
                 """
@@ -315,11 +262,9 @@
             )
         }
 
-        /// The run's downstream repositories, as a common table expression without the `WITH`: every revision of the
-        /// run whose class is one of ``Census/Repository/Class/downstream``.
         static func downstream(in run: Census.Run.ID) -> ISO.`9075`.Fragment {
             let classes = Census.Repository.Class.downstream
-                .map { stated -> ISO.`9075`.Fragment in "\(bind: stated.rawValue)" }
+                .map { stated -> ISO.`9075`.Fragment in "\(bind: stated.description)" }
                 .joined(separator: ", ")
             return """
                 "downstream" AS MATERIALIZED (
@@ -331,8 +276,6 @@
                 """
         }
 
-        /// A non-fixture package in the run (not itself a fork) that declares a dependency on an outside upstream
-        /// repository already replaced by an active fork in `placements` (L8).
         static func upstreamFork(in run: Census.Run.ID) -> Census.Finding.Statement {
             #sql(
                 """
@@ -350,29 +293,44 @@
                     AND REPLACE(LOWER(f."upstream"), '.git', '') = 'https://github.com/' || d."repository"
                 WHERE d."repository" IS NOT NULL
                     AND (r."class" IS NULL OR r."class" <> \(bind: Census.Repository.Class.fork.rawValue))
+                UNION
+                SELECT DISTINCT \(bind: Census.Rule.upstreamFork.rawValue) AS "rule", d."package" AS "package",
+                    f."owner" || '/' || f."name" || ' (the fork itself)' AS "detail"
+                FROM \(Census.Dependency.Record.self) d
+                JOIN \(Census.Run.Member.self) m ON m."revision" = d."revision" AND m."run" = \(bind: run.underlying)
+                JOIN \(Census.Revision.Record.self) r ON r."id" = d."revision"
+                JOIN \(Census.Package.Record.self) o
+                    ON o."revision" = d."revision" AND o."package" = d."package" AND NOT o."isFixture"
+                JOIN \(Census.Placement.Record.self) f
+                    ON f."class" = \(bind: Census.Repository.Class.fork.rawValue)
+                    AND NOT f."archived"
+                    AND LOWER(f."owner" || '/' || f."name") = LOWER(d."repository")
+                WHERE d."repository" IS NOT NULL
+                    AND (r."class" IS NULL OR r."class" <> \(bind: Census.Repository.Class.fork.rawValue))
                 """,
                 as: Census.Finding.Record.self
             )
         }
 
-        /// Cross-repository boundary violations across libraries, products, instances and hosts (R6, R9, R13, L8):
-        /// 1. A library depends on a downstream repository or film house.
-        /// 2. A product depends on an instance or a host repository.
-        /// 3. A product's regular non-Test Support target takes an internal product target (`Store`, `Feature`,
-        ///    `SwiftUI`, `SQL`, `Schema`, `HTML`, `Site`, `MCP`, `Command`, `Dependency`, `Test Support`, `Intents`,
-        ///    `App`, `Server`) of another product.
         static func productBoundary(in run: Census.Run.ID) -> Census.Finding.Statement {
             let libraries = Census.Repository.Class.libraries
-                .map { stated -> ISO.`9075`.Fragment in "\(bind: stated.rawValue)" }
+                .map { stated -> ISO.`9075`.Fragment in "\(bind: stated.description)" }
                 .joined(separator: ", ")
             let topLayers = (Census.Repository.Class.downstream + [.house])
-                .map { stated -> ISO.`9075`.Fragment in "\(bind: stated.rawValue)" }
+                .map { stated -> ISO.`9075`.Fragment in "\(bind: stated.description)" }
+                .joined(separator: ", ")
+            let aboveStatute = (Census.Repository.Class.downstream + [.house])
+                .map { stated -> ISO.`9075`.Fragment in "\(bind: stated.description)" }
+                .joined(separator: ", ")
+            let rulecodes = [Census.Repository.Class.atom, .standard, .composition, .extensions]
+                .map { stated -> ISO.`9075`.Fragment in "\(bind: stated.description)" }
                 .joined(separator: ", ")
             let forbiddenSuffixes: [String] = [
                 " Store", " Feature", " SwiftUI", " SQL", " Schema", " HTML", " Site", " MCP", " Command",
                 " Dependency", " Test Support", " Intents", " App", " Server",
             ]
-            let forbiddenCondition = forbiddenSuffixes
+            let forbiddenCondition =
+                forbiddenSuffixes
                 .map { suffix(#"e."product""#, $0) }
                 .joined(separator: " OR ")
             return #sql(
@@ -437,6 +395,19 @@
                     AND e."targetClass" = \(bind: Census.Repository.Class.host.rawValue)
                 UNION
                 SELECT DISTINCT \(bind: Census.Rule.productBoundary.rawValue) AS "rule", e."package" AS "package",
+                    e."targetRepository" || ' (statute depends on ' || e."targetClass" || ')' AS "detail"
+                FROM "edges" e
+                WHERE e."sourceClass" = \(bind: Census.Repository.Class.statute.rawValue)
+                    AND e."targetClass" IN (\(aboveStatute))
+                UNION
+                SELECT DISTINCT \(bind: Census.Rule.productBoundary.rawValue) AS "rule", e."package" AS "package",
+                    e."targetRepository" || ' (statute depends on a coenttb library)' AS "detail"
+                FROM "edges" e
+                WHERE e."sourceClass" = \(bind: Census.Repository.Class.statute.rawValue)
+                    AND e."targetClass" IN (\(rulecodes))
+                    AND LOWER(e."targetOrigin") LIKE 'coenttb/%'
+                UNION
+                SELECT DISTINCT \(bind: Census.Rule.productBoundary.rawValue) AS "rule", e."package" AS "package",
                     e."targetRepository" || ': ' || e."product" || ' (internal product target)' AS "detail"
                 FROM "edges" e
                 WHERE e."sourceClass" = \(bind: Census.Repository.Class.product.rawValue)
@@ -447,11 +418,6 @@
             )
         }
 
-        /// Duplicate downstream declarations (L8):
-        /// 1. A downstream repository declares a public non-macro, non-namespace type/typealias at the exact same path
-        ///    and requirements as a placed library.
-        /// 2. Two or more downstream repositories declare the same public nested non-macro, non-namespace type/typealias
-        ///    path and requirements.
         static func duplicateDownstream(in run: Census.Run.ID) -> Census.Finding.Statement {
             #sql(
                 """

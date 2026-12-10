@@ -378,6 +378,87 @@
     }
 
     extension Census.MCP {
+        public typealias Judging = @Sendable ([Census.Verdict]) async -> Swift.Int?
+
+        public static func judge(_ judge: @escaping Judging) -> MCP.Server.Tool {
+            let row: JSON = .object([
+                ("type", "object"),
+                ("required", .array(["report", "verdict", "reason"])),
+                (
+                    "properties",
+                    .object([
+                        (
+                            "report",
+                            .object([
+                                ("type", "string"), ("enum", .array(Census.Verdict.Report.allCases.map { .string($0.description) })),
+                                ("description", "namesake: one type of census_namesakes; shape: one group of census_shapes."),
+                            ])
+                        ),
+                        ("repository", .object([("type", "string"), ("description", "For a namesake: owner/name of the repository that declares the type.")])),
+                        ("path", .object([("type", "string"), ("description", "For a namesake: the type's path, such as Eigen.Pair.")])),
+                        ("kind", .object([("type", "string"), ("description", "For a shape: its kind, struct or enum.")])),
+                        ("shape", .object([("type", "string"), ("description", "For a shape: its text, as census_shapes gives it.")])),
+                        (
+                            "verdict",
+                            .object([
+                                ("type", "string"), ("enum", .array(Census.Verdict.Judgement.allCases.map { .string($0.description) })),
+                                ("description", "duplicate: it repeats a type the fleet holds, and a job removes it; different: it differs in meaning and stays."),
+                            ])
+                        ),
+                        ("job", .object([("type", "integer"), ("description", "For a duplicate: the number of the job in rule.codes' coordination that removes it.")])),
+                        ("reason", .object([("type", "string"), ("description", "Why, in one sentence.")])),
+                    ])
+                ),
+            ])
+            return MCP.Server.Tool(
+                name: "census_verdict",
+                description:
+                    "States the verdict on types that census_namesakes or census_shapes lists, in the place of an earlier verdict on the same type or shape: a duplicate with the job that removes it, or different in meaning with the reason.",
+                input: .object([
+                    ("type", "object"),
+                    ("required", .array(["verdicts"])),
+                    ("properties", .object([("verdicts", .object([("type", "array"), ("items", row)]))])),
+                ]),
+                environment: .modified,
+                call: { arguments in
+                    var verdicts: [Census.Verdict] = []
+                    for (index, row) in (arguments["verdicts"].array ?? []).enumerated() {
+                        guard let judgement = Census.Verdict.Judgement(rawValue: Swift.String(row["verdict"])) else {
+                            return failure("verdict \(index) is neither duplicate nor different")
+                        }
+                        let job = Swift.Int(row["job"])
+                        let reason = Swift.String(row["reason"])
+                        let verdict: Census.Verdict
+                        switch Census.Verdict.Report(rawValue: Swift.String(row["report"])) {
+                        case .namesake?:
+                            guard let repository = text(row["repository"]), let path = text(row["path"]) else {
+                                return failure("verdict \(index) names no repository and path")
+                            }
+                            verdict = .init(namesake: .init(repository), path: .init(dotted: path), judgement: judgement, job: job, reason: reason)
+
+                        case .shape?:
+                            guard let kind = Census.Declaration.Kind(rawValue: Swift.String(row["kind"])), let shape = text(row["shape"]) else {
+                                return failure("verdict \(index) names no kind and shape")
+                            }
+                            verdict = .init(shape: kind, text: shape, judgement: judgement, job: job, reason: reason)
+
+                        case nil:
+                            return failure("verdict \(index) names no report")
+                        }
+                        if let refusal = Census.Verdict.refusal(of: verdict) { return failure("verdict \(index): \(refusal)") }
+                        verdicts.append(verdict)
+                    }
+                    guard !verdicts.isEmpty else { return failure("verdicts names none") }
+                    guard let count = await judge(verdicts) else {
+                        return failure("census's verdicts could not be written just now; try again")
+                    }
+                    return LinuxFoundation.ModelContextProtocol.Tool.Call.Result(value: .object([("stated", .number(count))]), layout: .pretty)
+                }
+            )
+        }
+    }
+
+    extension Census.MCP {
         static func tool(
             _ name: Swift.String,
             _ description: Swift.String,

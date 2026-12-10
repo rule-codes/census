@@ -7,14 +7,17 @@ extension Census {
         public let path: Census.Declaration.Path
         public let kind: Census.Declaration.Kind
         public let sharesShape: Bool
+        public let verdict: Census.Verdict?
 
         public init(
             atom: Census.Repository.ID,
             repository: Census.Repository.ID,
             path: Census.Declaration.Path,
             kind: Census.Declaration.Kind,
-            sharesShape: Bool = false
+            sharesShape: Bool = false,
+            verdict: Census.Verdict? = nil
         ) {
+            self.verdict = verdict
             self.sharesShape = sharesShape
             self.atom = atom
             self.repository = repository
@@ -35,6 +38,21 @@ extension Census.Namesake {
             )
             for (x, y) in zip(a, b) where x != y { return x.utf8.lexicographicallyPrecedes(y.utf8) }
             return false
+        }
+    }
+
+    public static func judged(_ namesakes: [Self], by verdicts: [Census.Verdict]) -> [Self] {
+        var held: [String: Census.Verdict] = [:]
+        for verdict in verdicts where verdict.report == .namesake { held[verdict.key] = verdict }
+        return namesakes.map { entry in
+            Self(
+                atom: entry.atom,
+                repository: entry.repository,
+                path: entry.path,
+                kind: entry.kind,
+                sharesShape: entry.sharesShape,
+                verdict: held[Census.Verdict.key(namesake: entry.repository, path: entry.path)]
+            )
         }
     }
 

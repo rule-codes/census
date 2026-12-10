@@ -2,17 +2,12 @@ import Package
 import Tagged
 
 extension Census {
-    /// What the trait rules read of one run: each manifest's dependencies with the root package each comes from, the
-    /// products its targets take, and each package's traits, products, targets and re-exports.
     public struct Traits: Hashable, Sendable {
-        /// Each dependency with the root package of the run it comes from, or none when the run holds no such
-        /// package.
         public let dependencies: [Located]
         public let requirements: [Census.Requirement]
         public let targets: [Census.Target]
         public let products: [Census.Product]
         public let traits: [Census.Trait]
-        /// The imports that re-export a module, `@_exported`.
         public let exports: [Census.Import]
 
         public init(
@@ -34,7 +29,6 @@ extension Census {
 }
 
 extension Census.Traits {
-    /// What each manifest asks of each dependency that a package of the run is, in the order of the dependencies.
     public var derived: [Derived] {
         var traitsOf: [Census.Package.ID: [String: Census.Trait]] = [:]
         for trait in traits { traitsOf[trait.package, default: [:]][trait.name] = trait }
@@ -63,7 +57,6 @@ extension Census.Traits {
             dependenciesOf[located.dependency.package, default: []].append(located)
         }
 
-        /// What the packages `package` depends on, at any depth, ask of `from`: one build turns all of it on (R7).
         func asked(of from: Census.Package.ID, below package: Census.Package.ID) -> Set<String> {
             var asked: Set<String> = []
             var seen: Set<Census.Package.ID> = [package]
@@ -78,7 +71,6 @@ extension Census.Traits {
             return asked
         }
 
-        /// The traits `named` turn on in `package`: those named and every trait they enable, `default` included.
         func enabled(_ named: [String], in package: Census.Package.ID) -> Set<String> {
             var on: Set<String> = []
             var pending = named
@@ -89,8 +81,6 @@ extension Census.Traits {
             return on
         }
 
-        /// The targets of `package` that taking `product` builds: its own, the targets they depend on, and the
-        /// targets of the package they re-export, each once.
         func closure(of product: Census.Product, in package: Census.Package.ID) -> [Census.Target] {
             let own = targetsOf[package] ?? [:]
             var modules: [String: Package::Package.Target.Name] = [:]
@@ -152,23 +142,63 @@ extension Census.Traits {
         return derived
     }
 
-    /// What the two trait rules find: a product's target behind traits the manifest asks for none of, and a trait it
-    /// asks for that changes nothing it takes.
+    public var unstated: [Census.Finding] {
+        var enablesOf: [Census.Package.ID: [String: [String]]] = [:]
+        for trait in traits { enablesOf[trait.package, default: [:]][trait.name] = trait.enables }
+        var below: [Census.Package.ID: [Located]] = [:]
+        for located in dependencies { below[located.dependency.package, default: []].append(located) }
+        var findings: Set<Census.Finding> = []
+        for package in Set(dependencies.filter(\.isBuilt).map(\.dependency.package)) {
+            var named: [Census.Package.ID: Set<String>] = [:]
+            for located in below[package] ?? [] {
+                guard let library = located.from else { continue }
+                var pending = located.dependency.traits
+                while let next = pending.popLast() {
+                    guard named[library, default: []].insert(next).inserted else { continue }
+                    pending += enablesOf[library]?[next] ?? []
+                }
+            }
+            var asked: [Census.Package.ID: [String: Census.Package.ID]] = [:]
+            var seen: Set<Census.Package.ID> = [package]
+            var pending = (below[package] ?? []).compactMap { $0.from ?? $0.within }
+            while let next = pending.popLast() {
+                guard seen.insert(next).inserted else { continue }
+                for located in below[next] ?? [] {
+                    if let further = located.from ?? located.within { pending.append(further) }
+                    guard let library = located.from else { continue }
+                    for trait in located.dependency.traits where trait != "default" {
+                        if let held = asked[library]?[trait], held.underlying <= next.underlying { continue }
+                        asked[library, default: [:]][trait] = next
+                    }
+                }
+            }
+            for (library, traits) in asked {
+                for (trait, asker) in traits where !(named[library] ?? []).contains(trait) {
+                    findings.insert(
+                        .init(rule: .unnamedTrait, package: package, detail: "\(library.underlying): \(trait), which \(asker.underlying) asks")
+                    )
+                }
+            }
+        }
+        return Array(findings)
+    }
+
     public func findings(of rule: Census.Rule) -> [Census.Finding] {
         switch rule {
         case .unnamedTrait:
             Array(
                 Set(
-                    derived.flatMap { derived in
-                        derived.required.filter { !$0.isNamed }.map { requirement in
-                            Census.Finding(
-                                rule: .unnamedTrait,
-                                package: derived.package,
-                                detail: "\(derived.dependency.identity.underlying): \(requirement.traits.joined(separator: " or ")) "
-                                    + "for \(requirement.product)"
-                            )
+                    unstated
+                        + derived.flatMap { derived in
+                            derived.required.filter { !$0.isNamed }.map { requirement in
+                                Census.Finding(
+                                    rule: .unnamedTrait,
+                                    package: derived.package,
+                                    detail: "\(derived.dependency.identity.underlying): \(requirement.traits.joined(separator: " or ")) "
+                                        + "for \(requirement.product)"
+                                )
+                            }
                         }
-                    }
                 )
             )
 
@@ -183,8 +213,6 @@ extension Census.Traits {
         }
     }
 
-    /// The module a target builds, as an import names it: every character that is not a letter, a digit or `_`
-    /// becomes `_`, and a leading digit gets one before it.
     static func module(_ target: String) -> String {
         var module = String(target.map { $0.isLetter || $0.isNumber || $0 == "_" ? $0 : "_" })
         if module.first?.isNumber == true { module = "_" + module }

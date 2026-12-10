@@ -71,6 +71,29 @@
             #expect(Census.Namesake.filtered(namesakes, hiding: { _ in false }, atom: "rule-codes/error") == [])
         }
 
+        @Test func `a verdict is kept per namesake and per shape, and a later one replaces it`() async throws {
+            let database = try SQLite.Database()
+            let store = Census.Store(database)
+            try await store.install()
+            let at = Time.Instant(secondsSinceUnixEpoch: 1_795_000_000)
+            let first = Census.Verdict(namesake: "rule-codes/eigen", path: "Eigen.Pair", judgement: .duplicate, job: 212, reason: "the atom's shape")
+            let shape = Census.Verdict(shape: .struct, text: "$0, $1", judgement: .different, reason: "named parts")
+            _ = try await store.judge([first, shape], at: at)
+            let later = Census.Verdict(namesake: "Rule-Codes/eigen", path: "Eigen.Pair", judgement: .different, reason: "a value and its vector")
+            _ = try await store.judge([later], at: at)
+            let held = try await Census.Rules(database).verdicts()
+            #expect(Swift.Set(held) == [later, shape])
+            let namesakes: [Census.Namesake] = [
+                .init(atom: "rule-codes/pair", repository: "rule-codes/eigen", path: "Eigen.Pair", kind: .struct),
+                .init(atom: "rule-codes/pair", repository: "acme/books", path: "Books.Shelf.Pair", kind: .struct),
+            ]
+            #expect(Census.Namesake.judged(namesakes, by: held).map(\.verdict) == [later, nil])
+            let shapes = [Census.Shape(kind: .struct, text: "$0, $1", types: []), Census.Shape(kind: .enum, text: "$0, $1", types: [])]
+            #expect(Census.Shape.judged(shapes, by: held).map(\.verdict) == [shape, nil])
+            #expect(Census.Verdict.refusal(of: .init(shape: .enum, text: "a, b", judgement: .duplicate, reason: "one type")) != nil)
+            #expect(Census.Verdict.refusal(of: first) == nil)
+        }
+
         @Test func `a role is a library by name, with the others that declare its top-level name`() async throws {
             let database = try SQLite.Database()
             try await Census.Store(database).install()
@@ -190,7 +213,7 @@
                 organization: "acme",
                 name: "acme-host",
                 class: .host,
-                dependencies: [booksSlug, catalogSlug],
+                dependencies: [booksSlug, catalogSlug, forkSlug],
                 products: ["Acme Host"],
                 targets: ["Acme Host"],
                 types: ["Acme.Host"]
@@ -203,15 +226,27 @@
                 .init(package: "acme/acme-host", target: "Acme Host", kind: .product, name: "Catalog Store", provider: "catalog"),
             ]
 
+            let gammaSlug = GitHub.Repository.Slug(owner: "coenttb", name: "gamma")
+            let statute = Census.Revision.Facts.invented(
+                organization: "acme",
+                name: "statute",
+                class: .statute,
+                dependencies: [alphaSlug, booksSlug, gammaSlug],
+                products: ["Statute"],
+                targets: ["Statute"],
+                types: ["Statute.Text"]
+            )
+
             let reading = Census.Run.Reading(
                 name: "architecture",
                 at: .init(secondsSinceUnixEpoch: 100),
-                revisions: [alpha, beta, books, catalog, nlBooks, host]
+                revisions: [alpha, beta, books, catalog, nlBooks, host, statute]
             )
             _ = try await store.place(
                 .init(
-                    owners: ["rule-codes", "rule-forks", "acme"],
+                    owners: ["rule-codes", "rule-forks", "acme", "coenttb"],
                     placements: [
+                        .init(repository: gammaSlug, visibility: .public, archived: false, statement: .init(class: .composition)),
                         .init(repository: alphaSlug, visibility: .public, archived: false, statement: .init(class: .atom)),
                         .init(repository: betaSlug, visibility: .public, archived: false, statement: .init(class: .composition)),
                         .init(
@@ -234,7 +269,8 @@
             let forkFindings = try await rules.findings(of: [.upstreamFork], in: ingestion.run)
             #expect(
                 forkFindings == [
-                    .init(rule: .upstreamFork, package: "acme/books", detail: "outside/swift-tagged -> rule-forks/swift-tagged")
+                    .init(rule: .upstreamFork, package: "acme/acme-host", detail: "rule-forks/swift-tagged (the fork itself)"),
+                    .init(rule: .upstreamFork, package: "acme/books", detail: "outside/swift-tagged -> rule-forks/swift-tagged"),
                 ]
             )
 
@@ -243,6 +279,8 @@
                 boundaryFindings == [
                     .init(rule: .productBoundary, package: "acme/books", detail: "acme/catalog: Catalog Store (internal product target)"),
                     .init(rule: .productBoundary, package: "acme/books", detail: "acme/nl.books (product depends on instance)"),
+                    .init(rule: .productBoundary, package: "acme/statute", detail: "acme/books (statute depends on product)"),
+                    .init(rule: .productBoundary, package: "acme/statute", detail: "coenttb/gamma (statute depends on a coenttb library)"),
                     .init(rule: .productBoundary, package: "rule-codes/beta", detail: "acme/books (library depends on product)"),
                 ]
             )

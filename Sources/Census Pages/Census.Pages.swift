@@ -223,19 +223,23 @@
                     if let repository = input.repository, Self.hides(hidden, repository) { throw .notFound }
                     if let run = input.run, try await !Self.runs(on: database).contains(where: { $0.id == run }) { throw .notFound }
                     let result: Census.Shape.Rows
+                    let verdicts: [Census.Verdict]
                     do throws(ISO.`9075`.Error) {
                         result = try await Census.Rules(database).shapes(in: input.run)
+                        verdicts = try await Census.Rules(database).verdicts()
                     } catch {
                         throw .unreadable
                     }
-                    return result.report(hiding: { Self.hides(hidden, $0) }, repository: input.repository)
+                    let report = result.report(hiding: { Self.hides(hidden, $0) }, repository: input.repository)
+                    return .init(shapes: Census.Shape.judged(report.shapes, by: verdicts), unread: report.unread)
                 },
                 namesakes: { input throws(Census.Absence) in
                     if let atom = input.atom, Self.hides(hidden, atom) { throw .notFound }
                     if let run = input.run, try await !Self.runs(on: database).contains(where: { $0.id == run }) { throw .notFound }
                     let result: [Census.Namesake]
                     do throws(ISO.`9075`.Error) {
-                        result = try await Census.Rules(database).namesakes(in: input.run)
+                        let verdicts = try await Census.Rules(database).verdicts()
+                        result = Census.Namesake.judged(try await Census.Rules(database).namesakes(in: input.run), by: verdicts)
                     } catch {
                         throw .unreadable
                     }

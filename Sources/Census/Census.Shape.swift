@@ -5,8 +5,10 @@ extension Census {
         public let kind: Census.Declaration.Kind
         public let text: String
         public let types: [Bearer]
+        public let verdict: Census.Verdict?
 
-        public init(kind: Census.Declaration.Kind, text: String, types: [Bearer]) {
+        public init(kind: Census.Declaration.Kind, text: String, types: [Bearer], verdict: Census.Verdict? = nil) {
+            self.verdict = verdict
             self.kind = kind
             self.text = text
             self.types = types
@@ -137,6 +139,14 @@ extension Census.Shape {
             if $0.types.count != $1.types.count { return $0.types.count > $1.types.count }
             if $0.kind != $1.kind { return precedes($0.kind.rawValue, $1.kind.rawValue) }
             return precedes($0.text, $1.text)
+        }
+    }
+
+    public static func judged(_ shapes: [Census.Shape], by verdicts: [Census.Verdict]) -> [Census.Shape] {
+        var held: [String: Census.Verdict] = [:]
+        for verdict in verdicts where verdict.report == .shape { held[verdict.key] = verdict }
+        return shapes.map { shape in
+            .init(kind: shape.kind, text: shape.text, types: shape.types, verdict: held[Census.Verdict.key(shape: shape.kind, text: shape.text)])
         }
     }
 

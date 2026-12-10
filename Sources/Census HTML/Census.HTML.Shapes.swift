@@ -14,9 +14,11 @@
                 summary =
                     Swift.String(report.shapes.count) + " shapes are shared by " + Swift.String(types)
                     + " types of different repositories under different names. "
-                    + Swift.String(report.unread.count) + " repositories are not read for their shapes yet."
+                    + Swift.String(report.unread.count) + " repositories are not read for their shapes yet. "
+                    + Swift.String(report.shapes.count { $0.types.count >= 3 && $0.verdict == nil })
+                    + " shapes that three or more types share have no verdict yet."
                 groups = Table(
-                    heads: ["Types", "Kind", "Shape", "Declared as"],
+                    heads: ["Types", "Kind", "Shape", "Declared as", "Verdict"],
                     rows: report.shapes.map { shape in
                         Row(
                             cells: [
@@ -24,6 +26,7 @@
                                 shape.kind.rawValue,
                                 shape.text,
                                 shape.types.map { $0.path.description + " (" + $0.repository.underlying + ")" }.joined(separator: ", "),
+                                Census.HTML.Namesakes.text(of: shape.verdict),
                             ],
                             link: nil
                         )

@@ -14,7 +14,7 @@
             #expect(
                 Census_Schema::Census_Schema.migrator(for: SQLite.Database.self).names == [
                     "Census 1", "Census 2", "Census 3", "Census 4", "Census 5", "Census 6", "Census 7", "Census 8", "Census 9", "Census 10", "Census 11", "Census 12", "Census 13", "Census 14",
-                    "Census 15", "Census 16", "Census 17",
+                    "Census 15", "Census 16", "Census 17", "Census 18",
                 ]
             )
         }

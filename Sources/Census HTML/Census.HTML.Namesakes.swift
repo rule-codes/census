@@ -24,7 +24,10 @@
                 summary =
                     Swift.String(namesakes.count) + " types in " + Swift.String(declaring) + " repositories are named for "
                     + Swift.String(counts.count) + " atoms that their package does not take. "
-                    + Swift.String(namesakes.count(where: \.sharesShape)) + " of them have the shape of a type of that atom."
+                    + Swift.String(namesakes.count(where: \.sharesShape)) + " of them have the shape of a type of that atom. "
+                    + Swift.String(namesakes.count { $0.verdict?.judgement == .duplicate }) + " are duplicates with a job, "
+                    + Swift.String(namesakes.count { $0.verdict?.judgement == .different }) + " differ in meaning and "
+                    + Swift.String(namesakes.count { $0.verdict == nil }) + " have no verdict yet."
                 atoms = Table(
                     heads: ["Atom", "Types", "Repositories"],
                     rows: counts.map { entry in
@@ -36,15 +39,23 @@
                     numbers: [1, 2]
                 )
                 types = Table(
-                    heads: ["Atom", "Repository", "Type", "Kind", "Same shape"],
+                    heads: ["Atom", "Repository", "Type", "Kind", "Same shape", "Verdict"],
                     rows: namesakes.map { entry in
                         Row(
-                            cells: [entry.atom.underlying, entry.repository.underlying, entry.path.description, entry.kind.rawValue, entry.sharesShape ? "yes" : ""],
+                            cells: [entry.atom.underlying, entry.repository.underlying, entry.path.description, entry.kind.rawValue, entry.sharesShape ? "yes" : "", Self.text(of: entry.verdict)],
                             link: (1, Census.Pages.address(worklist: entry.repository))
                         )
                     }
                 )
             }
+        }
+    }
+
+    extension Census.HTML.Namesakes {
+        static func text(of verdict: Census.Verdict?) -> Swift.String {
+            guard let verdict else { return "" }
+            let job = verdict.job.map { ", job " + Swift.String($0) } ?? ""
+            return verdict.judgement.rawValue + job + ": " + verdict.reason
         }
     }
 
