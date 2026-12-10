@@ -316,6 +316,7 @@
                 ("owners", .array(listing.owners.map { .string($0.underlying) })),
                 ("at", .number(Int(clamping: listing.at.seconds))),
                 ("complete", .bool(listing.complete)),
+                ("gone", .array(listing.gone.map { .string($0.underlying) })),
                 ("placements", .array(listing.placements.map(JSON.init))),
             ])
         }

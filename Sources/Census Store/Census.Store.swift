@@ -1046,12 +1046,12 @@
                 let row = Census.Placement.Record(placement, at: listing.at)
                 listed[Inventory.key(row)] = placement.statement == .init() ? held.rows[Inventory.key(row)].map { row.stating($0) } ?? row : row
             }
+            let gone = Swift.Set(listing.gone.map { $0.underlying.lowercased() })
             var moved: [Swift.String: Census.Placement.Record] = [:]
-            if listing.complete {
-                for (key, row) in held.rows where named.contains(row.owner) && listed[key] == nil {
-                    moved[row.name.lowercased()] = moved[row.name.lowercased()] == nil ? row : nil
-                    held.rows[key] = nil
-                }
+            for (key, row) in held.rows
+            where (listing.complete && named.contains(row.owner) || gone.contains(row.owner)) && listed[key] == nil {
+                moved[row.name.lowercased()] = moved[row.name.lowercased()] == nil ? row : nil
+                held.rows[key] = nil
             }
             for (key, row) in listed {
                 if held.rows[key] == nil, let from = moved[row.name.lowercased()], row.class == nil, row.readme == nil {

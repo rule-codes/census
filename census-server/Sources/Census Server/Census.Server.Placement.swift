@@ -23,8 +23,8 @@ extension Census.Server.Placement {
     /// Every repository of `owners`, archived ones included, each with its visibility, listed at `at` over `http` with
     /// `token`; with `public`, the public ones alone, and the listing is not complete. An account's private
     /// repositories are listed only when `token` is that account's. A listing is whole or fails: an owner that answers
-    /// fewer repositories than it counts fails it, and so does an owner GitHub does not know. It states nothing of any
-    /// repository: what census's inventory states stays.
+    /// fewer repositories than it counts fails it. An owner GitHub does not know is listed as gone, so that its
+    /// repositories leave the inventory. It states nothing of any repository: what census's inventory states stays.
     public static func listing(
         owners: [GitHub.Owner.Login],
         public: Swift.Bool = false,
@@ -35,6 +35,8 @@ extension Census.Server.Placement {
     ) async throws(Census.Server.Error) -> Census.Placement.Listing {
         guard !owners.isEmpty else { throw .configuration("no owner is named to list") }
         var placements: [Census.Placement] = []
+        var listed: [GitHub.Owner.Login] = []
+        var gone: [GitHub.Owner.Login] = []
         for owner in owners {
             let kind = try await Self.answer(
                 "query($owner: String!) { repositoryOwner(login: $owner) { __typename } }",
@@ -42,17 +44,23 @@ extension Census.Server.Placement {
                 http: http,
                 token: token
             )
+            guard !kind["repositoryOwner"].isNull else {
+                progress("GitHub knows no owner \(owner): its repositories leave the inventory")
+                gone.append(owner)
+                continue
+            }
             let field: Swift.String
             switch Swift.String(kind["repositoryOwner"]["__typename"]) {
             case "Organization": field = "organization"
             case "User": field = "user"
-            default: throw .configuration("GitHub knows no owner \(owner)")
+            default: throw .configuration("GitHub answered an owner \(owner) that census cannot read")
             }
-            let listed = try await Self.repositories(of: owner, as: field, public: `public`, http: http, token: token)
-            progress("placed \(listed.count) repositories of \(owner), \(listed.count { $0.visibility != .public }) of them not public")
-            placements += listed
+            let repositories = try await Self.repositories(of: owner, as: field, public: `public`, http: http, token: token)
+            progress("placed \(repositories.count) repositories of \(owner), \(repositories.count { $0.visibility != .public }) of them not public")
+            placements += repositories
+            listed.append(owner)
         }
-        return Census.Placement.Listing(owners: owners, placements: placements, at: at, complete: !`public`)
+        return Census.Placement.Listing(owners: listed, placements: placements, at: at, complete: !`public`, gone: gone)
     }
 
     /// Every repository `owner` holds, page by page; `field` is `organization` or `user`, which GitHub asks apart.

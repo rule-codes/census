@@ -13,14 +13,20 @@
             } catch {
                 throw .placement("\(error)")
             }
-            guard document.isObject, let listed = document["owners"].array, !listed.isEmpty else { throw .placement("no owners") }
+            guard document.isObject, let listed = document["owners"].array else { throw .placement("no owners") }
             guard let seconds = Int64(document["at"]) else { throw .placement("no time it was listed") }
-            var owners: [GitHub.Owner.Login] = []
-            for owner in listed {
-                let login = Swift.String(owner)
-                guard owner.isString, !login.isEmpty else { throw .placement("an owner is no login") }
-                owners.append(.init(login))
+            func logins(_ values: [JSON]) throws(Census.Inventory.Error) -> [GitHub.Owner.Login] {
+                var logins: [GitHub.Owner.Login] = []
+                for value in values {
+                    let login = Swift.String(value)
+                    guard value.isString, !login.isEmpty else { throw .placement("an owner is no login") }
+                    logins.append(.init(login))
+                }
+                return logins
             }
+            let owners = try logins(listed)
+            let gone = try logins(document["gone"].array ?? [])
+            guard !owners.isEmpty || !gone.isEmpty else { throw .placement("no owners") }
             let named = Swift.Set(owners.map { $0.underlying.lowercased() })
             var placements: [Census.Placement] = []
             for (index, row) in (document["placements"].array ?? []).enumerated() {
@@ -51,7 +57,8 @@
                 owners: owners,
                 placements: placements,
                 at: Time.Instant(secondsSinceUnixEpoch: seconds),
-                complete: Bool(document["complete"]) ?? true
+                complete: Bool(document["complete"]) ?? true,
+                gone: gone
             )
         }
     }
