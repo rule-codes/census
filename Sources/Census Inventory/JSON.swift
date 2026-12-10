@@ -198,6 +198,7 @@
         public init(_ role: Census.Role) {
             self = .object([
                 ("role", .string(role.name)),
+                ("stated", role.stated.map(JSON.string) ?? .null),
                 ("holder", .string(role.holder.underlying)),
                 ("class", .string(role.class.rawValue)),
                 ("description", role.description.map(JSON.string) ?? .null),
@@ -305,6 +306,7 @@
             if let upstream = statement.upstream { fields.append(("upstream", .text(upstream))) }
             if let matches = statement.matches { fields.append(("matches", .text(matches))) }
             if let ci = statement.ci { fields.append(("ci", .text(ci))) }
+            if let role = statement.role { fields.append(("role", .text(role))) }
             if let depth = placement.depth { fields.append(("depth", .number(depth))) }
             self.init(fields)
         }

@@ -107,12 +107,15 @@
                     others: [.init(repository: "acme/books", path: "Lock", kind: .struct)]
                 ),
                 .init(holder: "rule-codes/lock-free", class: .atom),
+                .init(holder: "rule-codes/contract", class: .atom),
+                .init(holder: "rule-codes/interface", class: .atom, description: "Calls as data.", stated: "contracts"),
             ]
+            #expect(Census.Role.filtered(roles, hiding: { _ in false }, role: "contract").map(\.name) == ["interface", "contract"])
             #expect(Census.Role.filtered(roles, hiding: { _ in false }, role: "pages").map(\.name) == ["html"])
             #expect(Census.Role.filtered(roles, hiding: { _ in false }, role: "Locks").map(\.name) == ["lock", "lock-free"])
             #expect(Census.Role.filtered(roles, hiding: { _ in false }, role: "threads shared").map(\.name) == ["lock"])
             #expect(Census.Role.filtered(roles, hiding: { $0 == "acme/books" }).flatMap(\.others) == [])
-            #expect(Census.Role.filtered(roles, hiding: { $0 == "rule-codes/lock" }).map(\.name) == ["html", "lock-free"])
+            #expect(Census.Role.filtered(roles, hiding: { $0 == "rule-codes/lock" }).map(\.name) == ["html", "lock-free", "contract", "interface"])
         }
 
         @Test func `upstream fork, product boundary, duplicate downstream and thinning enforce top-layer architecture`() async throws {

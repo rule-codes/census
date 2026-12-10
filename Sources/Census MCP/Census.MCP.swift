@@ -327,6 +327,7 @@
                         ("upstream", .object([("type", "string"), ("description", "A fork's upstream, as its URL.")])),
                         ("matches", .object([("type", "string"), ("description", "The upstream version a fork matches.")])),
                         ("ci", .object([("type", "string"), ("description", "per-issue for reproducers its own workflow runs one by one.")])),
+                        ("role", .object([("type", "string"), ("description", "The role it holds in the fleet, in a few words, such as: contracts. census_roles answers by it.")])),
                         (
                             "visibility",
                             .object([("type", "string"), ("enum", .array(["public", "private", "internal"])), ("description", "Where it is held, for a repository the inventory does not hold yet.")])

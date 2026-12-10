@@ -133,6 +133,7 @@ TABLE "placements"
   "matches" TEXT
   "ci" TEXT
   "description" TEXT
+  "role" TEXT
 TABLE "products"
   "revision" INT NOT NULL
   "package" TEXT NOT NULL

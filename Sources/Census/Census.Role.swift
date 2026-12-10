@@ -5,17 +5,20 @@ extension Census {
         public let holder: Census.Repository.ID
         public let `class`: Census.Repository.Class
         public let description: String?
+        public let stated: String?
         public let others: [Other]
 
         public init(
             holder: Census.Repository.ID,
             class: Census.Repository.Class,
             description: String? = nil,
+            stated: String? = nil,
             others: [Other] = []
         ) {
             self.holder = holder
             self.class = `class`
             self.description = description
+            self.stated = stated
             self.others = others
         }
     }
@@ -27,7 +30,7 @@ extension Census.Role {
     }
 
     public init(_ role: Self, others: [Other]) {
-        self.init(holder: role.holder, class: role.class, description: role.description, others: others)
+        self.init(holder: role.holder, class: role.class, description: role.description, stated: role.stated, others: others)
     }
 
     public static func assembled(_ holders: [Self], others: [(holder: Census.Repository.ID, other: Other)]) -> [Self] {
@@ -51,7 +54,15 @@ extension Census.Role {
     }
 
     public func answers(_ asked: String) -> Bool {
-        let text = (name + " " + (description ?? "")).lowercased()
+        Self.holds(name + " " + (stated ?? "") + " " + (description ?? ""), asked)
+    }
+
+    public func states(_ asked: String) -> Bool {
+        stated.map { Self.holds($0, asked) } ?? false
+    }
+
+    static func holds(_ held: String, _ asked: String) -> Bool {
+        let text = held.lowercased()
         return asked.lowercased().split(whereSeparator: \.isWhitespace).allSatisfy { word in
             var forms = [String(word)]
             if word.hasSuffix("es") { forms.append(String(word.dropLast(2))) }
@@ -68,8 +79,8 @@ extension Census.Role {
         let shown = roles.filter { !hidden($0.holder) }.map { role in Self(role, others: role.others.filter { !hidden($0.repository) }) }
         guard let asked, !asked.split(whereSeparator: \.isWhitespace).isEmpty else { return shown }
         let lowered = asked.lowercased()
-        func rank(_ role: Self) -> Int { role.name == lowered ? 0 : role.name.contains(lowered) ? 1 : 2 }
+        func rank(_ role: Self) -> Int { role.states(asked) ? 0 : role.name == lowered ? 1 : role.name.contains(lowered) ? 2 : 3 }
         let answering = shown.filter { $0.answers(asked) }
-        return (0...2).flatMap { place in answering.filter { rank($0) == place } }
+        return (0...3).flatMap { place in answering.filter { rank($0) == place } }
     }
 }

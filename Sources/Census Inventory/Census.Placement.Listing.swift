@@ -6,11 +6,6 @@
     import Time
 
     extension Census.Placement.Listing {
-        /// The listing the document in `bytes` holds, as ``JSON/init(_:)-(Census.Placement.Listing)`` writes it: its
-        /// `owners`, `at` in seconds since the Unix epoch, whether it is `complete` (true when it does not say), and its
-        /// `placements`, each of which may state what ``JSON/init(_:)-(Census.Placement)`` names. A document without
-        /// owners or a time, a placement that is no `owner/name`, whose visibility or class this census does not know,
-        /// or whose owner the listing does not name, is refused whole.
         public init(parsing bytes: [Swift.UInt8]) throws(Census.Inventory.Error) {
             let document: JSON
             do throws(JSON.Error) {
@@ -62,9 +57,6 @@
     }
 
     extension Census.Repository.Statement {
-        /// What `row` states of `repository`: its `class`, `readme`, `platforms` (a list), `embedded-target`,
-        /// `upstream`, `matches` and `ci`, each none when the row leaves it out or holds null. A class this census
-        /// does not know, and platforms that are no list of words, are refused.
         public init(_ row: JSON, of repository: GitHub.Repository.Slug) throws(Census.Inventory.Error) {
             func text(_ key: Swift.String) -> Swift.String? {
                 row[key].isString && !Swift.String(row[key]).isEmpty ? Swift.String(row[key]) : nil
@@ -90,7 +82,8 @@
                 embeddedTarget: text("embedded-target"),
                 upstream: text("upstream"),
                 matches: text("matches"),
-                ci: text("ci")
+                ci: text("ci"),
+                role: text("role")
             )
         }
     }
