@@ -36,7 +36,7 @@ extension Census.Server.CLI.Interface {
             discussion: """
                 Runs swift package dump-symbol-graph in the checkout, with every trait and else with none, and writes \
                 one record for census post --kind interface: the repository, the head of the checkout, the platform, \
-                the run, the time it started, and per module of the package every public symbol its sources declare, \
+                the run, the time it started, and per module of the package every public symbol the files of its own target declare, \
                 with its kind, its name, its declaration and its conformances. Copyable, Escapable and \
                 SendableMetatype are left out: a type has them by default, or by another conformance it states. The record goes to --out, else to standard output; one \
                 line goes to standard error: how many symbols in how many modules.
@@ -65,6 +65,7 @@ extension Census.Server.CLI.Interface {
             let started = Census.Server.Clock.now()
             let head = try Self.head(of: checkout)
             let directory = try Self.graphs(of: checkout)
+            let directories = try Self.directories(of: checkout)
             var graphs: [Compiler.Symbol.Graph] = []
             for name in Census.Server.CLI.Record.names(in: directory) where name.hasSuffix(".symbols.json") {
                 let bytes = try await Census.Server.CLI.Read.bytes(of: directory + "/" + name, option: "the symbol graph")
@@ -80,7 +81,8 @@ extension Census.Server.CLI.Interface {
                 head: head,
                 platform: platform,
                 run: run,
-                started: Census.Server.CLI.Record.text(started)
+                started: Census.Server.CLI.Record.text(started),
+                directories: directories
             )
             let modules = record["modules"].array ?? []
             let symbols = modules.reduce(0) { $0 + ($1["symbols"].array?.count ?? 0) }
@@ -104,7 +106,8 @@ extension Census.Server.CLI.Interface {
         head: Swift.String,
         platform: Swift.String,
         run: Swift.String,
-        started: Swift.String
+        started: Swift.String,
+        directories: [Swift.String: Swift.String] = [:]
     ) -> JSON {
         var modules: [Swift.String] = []
         var symbols: [Swift.String: [(name: Swift.String, json: JSON)]] = [:]
@@ -113,7 +116,7 @@ extension Census.Server.CLI.Interface {
                 modules.append(graph.module)
                 symbols[graph.module] = []
             }
-            for symbol in graph.declared {
+            for symbol in directories[graph.module].map(graph.declared(in:)) ?? graph.declared {
                 let conformances = graph.conformances(of: symbol).filter { conformance in
                     !["Swift.Copyable", "Swift.Escapable", "Swift.SendableMetatype"].contains(conformance.protocol)
                 }
@@ -164,6 +167,26 @@ extension Census.Server.CLI.Interface {
         let head = Swift.String(decoding: output, as: Swift.UTF8.self).filter { !$0.isWhitespace }
         guard Git.Object.ID(rawValue: head) != nil else { throw .configuration("\(checkout) has no head") }
         return head
+    }
+
+    static func directories(of checkout: Swift.String) throws(Census.Server.Error) -> [Swift.String: Swift.String] {
+        let output = try Self.spawn("swift", ["package", "describe", "--type", "json"], in: checkout, seconds: 600)
+        let text = Swift.String(decoding: output, as: Swift.UTF8.self)
+        let description: JSON
+        do throws(JSON.Error) {
+            description = try JSON.parse(Swift.String(text[(text.firstIndex(of: "{") ?? text.startIndex)...]))
+        } catch {
+            throw .configuration("swift package describe in \(checkout) wrote no JSON: \(error)")
+        }
+        let root = Swift.String(description["path"])
+        var directories: [Swift.String: Swift.String] = [:]
+        for target in description["targets"].array ?? [] {
+            let module = Swift.String(target["c99name"])
+            let path = Swift.String(target["path"])
+            guard !module.isEmpty, !path.isEmpty else { continue }
+            directories[module] = path.hasPrefix("/") ? path : root + "/" + path
+        }
+        return directories
     }
 
     static func graphs(of checkout: Swift.String) throws(Census.Server.Error) -> Swift.String {

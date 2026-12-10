@@ -7,17 +7,23 @@ import JSON
 import Testing
 
 @Suite struct `Census.Server.CLI.Interface Tests` {
-    @Test func `a record holds each declared symbol by module and name, without the conformances every type has`() throws {
-        let box = Compiler.Symbol(identifier: "s:3BoxAAV", kind: "struct", components: ["Box"], declaration: "struct Box<Value>", location: "file:///Box.swift")
+    @Test func `a record holds each declared symbol by module and name, from its own target, without the conformances every type has`() throws {
+        let box = Compiler.Symbol(identifier: "s:3BoxAAV", kind: "struct", components: ["Box"], declaration: "struct Box<Value>", location: "file:///box/Sources/Box/Box.swift")
         let map = Compiler.Symbol(
             identifier: "s:3BoxAAV3map",
             kind: "method",
             components: ["Box", "map()"],
             declaration: "func map()",
             requirements: "Value: Equatable",
-            location: "file:///Box.swift"
+            location: "file:///box/Sources/Box/Box.swift"
         )
-        let exported = Compiler.Symbol(identifier: "s:7CarrierAAO", kind: "enum", components: ["Carrier"], declaration: "enum Carrier")
+        let exported = Compiler.Symbol(
+            identifier: "s:7CarrierAAO",
+            kind: "enum",
+            components: ["Carrier"],
+            declaration: "enum Carrier",
+            location: "file:///box/.build/checkouts/carrier/Sources/Carrier/Carrier.swift"
+        )
         let graph = Compiler.Symbol.Graph(
             module: "Box",
             symbols: [map, box, exported],
@@ -32,7 +38,8 @@ import Testing
             head: "000000000000000000000000000000000000000a",
             platform: "linux",
             run: "https://invented.example/runs/1",
-            started: "2026-01-02T04:05:06Z"
+            started: "2026-01-02T04:05:06Z",
+            directories: ["Box": "/box/Sources/Box"]
         )
         let interface = try Census.Interface(parsing: Array(record.serialize().utf8))
         #expect(interface.symbols.map(\.name) == ["Box", "Box.map()"])
