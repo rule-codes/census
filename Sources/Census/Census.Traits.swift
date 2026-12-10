@@ -150,8 +150,10 @@ extension Census.Traits {
         var findings: Set<Census.Finding> = []
         for package in Set(dependencies.filter(\.isBuilt).map(\.dependency.package)) {
             var named: [Census.Package.ID: Set<String>] = [:]
+            var needed: Set<Census.Package.ID> = []
             for located in below[package] ?? [] {
                 guard let library = located.from else { continue }
+                if located.dependency.traits.contains(where: { $0 != "default" }) { needed.insert(library) }
                 var pending = located.dependency.traits
                 while let next = pending.popLast() {
                     guard named[library, default: []].insert(next).inserted else { continue }
@@ -172,7 +174,7 @@ extension Census.Traits {
                     }
                 }
             }
-            for (library, traits) in asked {
+            for (library, traits) in asked where needed.contains(library) {
                 for (trait, asker) in traits where !(named[library] ?? []).contains(trait) {
                     findings.insert(
                         .init(rule: .unnamedTrait, package: package, detail: "\(library.underlying): \(trait), which \(asker.underlying) asks")

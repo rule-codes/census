@@ -911,9 +911,9 @@
             }
             return [
                 .init(
-                    "a built package that does not name a trait a package below it asks of a library is found",
-                    built(asking: ["default"], as: .product),
-                    asking: both,
+                    "a built package that names a library with a trait, and not with one a package below it asks, is found",
+                    built(asking: ["default", "Invented"], as: .product),
+                    asking: [.unnamedTrait],
                     finds: [.init(rule: .unnamedTrait, package: "rule-codes/app", detail: "rule-codes/posix: Glob, which rule-codes/kernel asks")]
                 ),
                 .init(
@@ -923,9 +923,15 @@
                     finds: []
                 ),
                 .init(
-                    "a library that does not name a trait a package below it asks is not found: it is not what is built",
-                    built(asking: ["default"], as: nil),
+                    "a built package that names a library with no trait of its own is not found",
+                    built(asking: ["default"], as: .product),
                     asking: both,
+                    finds: []
+                ),
+                .init(
+                    "a library that does not name a trait a package below it asks is not found: it is not what is built",
+                    built(asking: ["default", "Invented"], as: nil),
+                    asking: [.unnamedTrait],
                     finds: []
                 ),
                 .init(
