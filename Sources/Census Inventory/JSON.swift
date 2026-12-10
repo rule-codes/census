@@ -188,6 +188,30 @@
             ])
         }
 
+        public init(roles: [Census.Role]) {
+            self = .object([("roles", .array(roles.map(JSON.init)))])
+        }
+
+        public init(_ role: Census.Role) {
+            self = .object([
+                ("role", .string(role.name)),
+                ("holder", .string(role.holder.underlying)),
+                ("class", .string(role.class.rawValue)),
+                ("description", role.description.map(JSON.string) ?? .null),
+                (
+                    "others",
+                    .array(
+                        role.others.map { other in
+                            JSON.object([
+                                ("repository", .string(other.repository.underlying)), ("path", .string(other.path.description)),
+                                ("kind", .string(other.kind.rawValue)),
+                            ])
+                        }
+                    )
+                ),
+            ])
+        }
+
         public init(namesakes: [Census.Namesake]) {
             self = .object([("namesakes", .array(namesakes.map(JSON.init)))])
         }

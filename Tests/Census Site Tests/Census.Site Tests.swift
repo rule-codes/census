@@ -148,6 +148,17 @@
             #expect(mcp.serialize() == copy)
         }
 
+        @Test func `roles are served as HTML, JSON and an MCP tool`() async throws {
+            let (site, pages) = try await Self.site()
+            let page = Self.text(await Self.get("/repositories/roles", from: site))
+            #expect(page.contains("<h1>Roles</h1>"))
+            #expect(page.contains("What it is for"))
+            let copy = Self.text(await Self.get("/repositories/roles.json", from: site))
+            #expect(copy == JSON(roles: try await pages.roles(run: nil, role: nil)).serialize())
+            let mcp = try await Census.MCP.answer(.roles(.init(run: nil, role: nil)), from: pages)
+            #expect(mcp.serialize() == copy)
+        }
+
         @Test func `the catalogue, a library and the status are pages, copies and tools; a hidden library is in none`() async throws {
             let (site, pages) = try await Self.site()
             let catalogue = try await pages.catalogue(stated: nil, name: nil)

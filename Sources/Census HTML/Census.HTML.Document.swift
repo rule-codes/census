@@ -43,6 +43,7 @@
             .init("Work list", to: Census.Pages.address(worklist: nil)),
             .init("Findings", to: Census.Pages.address(findings: nil)),
             .init("Thinning", to: Census.Pages.address(thinning: nil)),
+            .init("Roles", to: Census.Pages.address(roles: nil)),
             .init("Namesakes", to: Census.Pages.address(namesakes: nil)),
             .init("Shapes", to: Census.Pages.address(shapes: nil)),
             .init("Runs", to: Census.Pages.address(runs: .page)),

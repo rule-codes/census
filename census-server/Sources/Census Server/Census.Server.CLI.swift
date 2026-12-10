@@ -12,6 +12,7 @@ extension Census.Server {
         case worklist(Worklist)
         case kinds(Kinds)
         case namesakes(Namesakes)
+        case roles(Roles)
         case shapes(Shapes)
         case runs(Runs)
         case tally(Tally)
@@ -72,6 +73,12 @@ extension Census.Server {
                         map: Self.namesakes
                     )
                     Command::Command.Subcommand.Case(
+                        "roles",
+                        help: .init(abstract: "Print which library plays each role, and who else declares its name."),
+                        initial: { .init() },
+                        map: Self.roles
+                    )
+                    Command::Command.Subcommand.Case(
                         "shapes",
                         help: .init(abstract: "Print the shapes that types of different repositories share under different names."),
                         initial: { .init() },
@@ -128,6 +135,10 @@ extension Census.Server {
             case .findings(var command):
                 try await command.run()
                 self = .findings(command)
+
+            case .roles(var command):
+                try await command.run()
+                self = .roles(command)
 
             case .shapes(var command):
                 try await command.run()

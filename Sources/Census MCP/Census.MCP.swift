@@ -46,7 +46,9 @@
                     census_thinning surfaces top-layer thinning opportunities: top-heavy downstream repositories (leaves, \
                     hosts, instances) and low-level modules imported repeatedly across downstream repositories. \
                     census_namesakes lists each public nested type whose last name has the concept of an atom that its \
-                    package does not take: a question whether the atom can be used, never a verdict.
+                    package does not take: a question whether the atom can be used, never a verdict. census_roles \
+                    answers which package plays a role: each library with what it is for, and every other repository \
+                    that declares its top-level name.
                     """,
                 tools: tools(pages)
             )
@@ -259,6 +261,25 @@
                     [run, ("atom", .object([("type", "string"), ("description", "owner/name of one atom, such as rule-codes/pair; every atom when not given.")]))]
                 ) { arguments throws(Refusal) in
                     .namesakes(.init(run: try Self.run(arguments), atom: Self.text(arguments["atom"]).map { Census.Repository.ID($0) }))
+                },
+                Self.tool(
+                    "census_roles",
+                    "Which package plays a role: each library of the fleet by name, with its class, what it is for (its description), and every other repository that declares a public top-level type of its name. A role has one holder: code reaches the role through that package. `others` is a question, never a verdict.",
+                    [
+                        run,
+                        (
+                            "role",
+                            .object([
+                                ("type", "string"),
+                                (
+                                    "description",
+                                    "Words of the role asked, such as lock, json or typed statements: only the libraries whose name or description holds every word, the one named so first; every library when not given."
+                                ),
+                            ])
+                        ),
+                    ]
+                ) { arguments throws(Refusal) in
+                    .roles(.init(run: try Self.run(arguments), role: Self.text(arguments["role"])))
                 },
             ].map { $0(pages) } + [placement(pages)]
         }
@@ -473,6 +494,9 @@
 
             case .namesakes(let application):
                 JSON(namesakes: try await pages.namesakes(run: application.input.run, atom: application.input.atom))
+
+            case .roles(let application):
+                JSON(roles: try await pages.roles(run: application.input.run, role: application.input.role))
             }
         }
 

@@ -282,6 +282,17 @@
                         copy: Census.Pages.address(namesakes: input.atom, run: input.run, form: .json),
                         content: Census.HTML.Namesakes(namesakes)
                     )
+                },
+                roles: { application in
+                    let roles = try await application.run(on: pages)
+                    let input = application.input
+                    if json { return Self.copy(JSON(roles: roles)) }
+                    return Self.page(
+                        in: setting,
+                        title: input.role.map { "Roles for \($0)" } ?? "Roles",
+                        copy: Census.Pages.address(roles: input.role, run: input.run, form: .json),
+                        content: Census.HTML.Roles(roles)
+                    )
                 }
             )
             do {

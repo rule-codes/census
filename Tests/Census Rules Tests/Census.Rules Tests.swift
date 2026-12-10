@@ -71,6 +71,27 @@
             #expect(Census.Namesake.filtered(namesakes, hiding: { _ in false }, atom: "rule-codes/error") == [])
         }
 
+        @Test func `a role is a library by name, with the others that declare its top-level name`() async throws {
+            let database = try SQLite.Database()
+            try await Census.Store(database).install()
+            #expect(try await Census.Laws.roles(on: database) == [])
+            let roles: [Census.Role] = [
+                .init(holder: "rule-codes/html", class: .composition, description: "Use this package when you build HTML pages in Swift."),
+                .init(
+                    holder: "rule-codes/lock",
+                    class: .atom,
+                    description: "A value shared between threads.",
+                    others: [.init(repository: "acme/books", path: "Lock", kind: .struct)]
+                ),
+                .init(holder: "rule-codes/lock-free", class: .atom),
+            ]
+            #expect(Census.Role.filtered(roles, hiding: { _ in false }, role: "pages").map(\.name) == ["html"])
+            #expect(Census.Role.filtered(roles, hiding: { _ in false }, role: "Locks").map(\.name) == ["lock", "lock-free"])
+            #expect(Census.Role.filtered(roles, hiding: { _ in false }, role: "threads shared").map(\.name) == ["lock"])
+            #expect(Census.Role.filtered(roles, hiding: { $0 == "acme/books" }).flatMap(\.others) == [])
+            #expect(Census.Role.filtered(roles, hiding: { $0 == "rule-codes/lock" }).map(\.name) == ["html", "lock-free"])
+        }
+
         @Test func `upstream fork, product boundary, duplicate downstream and thinning enforce top-layer architecture`() async throws {
             let database = try SQLite.Database()
             let store = Census.Store(database)

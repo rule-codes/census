@@ -361,6 +361,25 @@
             }
         }
 
+        public func roles(in run: Census.Run.ID? = nil) async throws(ISO.`9075`.Error) -> [Census.Role] {
+            try await database.read { connection throws(ISO.`9075`.Error) in
+                let asked = if let run { run } else { try Self.latest(on: connection) }
+                guard let asked else { return [] }
+                return try Self.roles(of: asked, on: connection)
+            }
+        }
+
+        public static func roles(
+            of run: Census.Run.ID,
+            on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
+        ) throws(ISO.`9075`.Error) -> [Census.Role] {
+            let holders = try Census.Role.statement(of: run).fetch.all(connection).compactMap(Census.Role.init)
+            let others = try Census.Role.Other.statement(of: run).fetch.all(connection).compactMap { record in
+                Census.Role.Other(record).map { (holder: Census.Repository.ID(record.holder), other: $0) }
+            }
+            return Census.Role.assembled(holders, others: others)
+        }
+
         public func shapes(in run: Census.Run.ID? = nil) async throws(ISO.`9075`.Error) -> Census.Shape.Rows {
             try await database.read { connection throws(ISO.`9075`.Error) in
                 let asked = if let run { run } else { try Self.latest(on: connection) }

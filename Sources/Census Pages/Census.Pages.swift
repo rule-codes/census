@@ -240,6 +240,16 @@
                         throw .unreadable
                     }
                     return Census.Namesake.filtered(result, hiding: { Self.hides(hidden, $0) }, atom: input.atom)
+                },
+                roles: { input throws(Census.Absence) in
+                    if let run = input.run, try await !Self.runs(on: database).contains(where: { $0.id == run }) { throw .notFound }
+                    let result: [Census.Role]
+                    do throws(ISO.`9075`.Error) {
+                        result = try await Census.Rules(database).roles(in: input.run)
+                    } catch {
+                        throw .unreadable
+                    }
+                    return Census.Role.filtered(result, hiding: { Self.hides(hidden, $0) }, role: input.role)
                 }
             )
         }
