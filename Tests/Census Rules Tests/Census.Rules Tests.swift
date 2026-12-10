@@ -79,7 +79,7 @@
             let alphaSlug = GitHub.Repository.Slug(owner: "rule-codes", name: "alpha")
             let betaSlug = GitHub.Repository.Slug(owner: "rule-codes", name: "beta")
             let outsideSlug = GitHub.Repository.Slug(owner: "outside", name: "swift-tagged")
-            let forkSlug = GitHub.Repository.Slug(owner: "rule-consortium", name: "swift-tagged")
+            let forkSlug = GitHub.Repository.Slug(owner: "rule-forks", name: "swift-tagged")
             let booksSlug = GitHub.Repository.Slug(owner: "acme", name: "books")
             let catalogSlug = GitHub.Repository.Slug(owner: "acme", name: "catalog")
             let nlBooksSlug = GitHub.Repository.Slug(owner: "acme", name: "nl.books")
@@ -189,7 +189,7 @@
             )
             _ = try await store.place(
                 .init(
-                    owners: ["rule-codes", "rule-consortium", "acme"],
+                    owners: ["rule-codes", "rule-forks", "acme"],
                     placements: [
                         .init(repository: alphaSlug, visibility: .public, archived: false, statement: .init(class: .atom)),
                         .init(repository: betaSlug, visibility: .public, archived: false, statement: .init(class: .composition)),
@@ -213,7 +213,7 @@
             let forkFindings = try await rules.findings(of: [.upstreamFork], in: ingestion.run)
             #expect(
                 forkFindings == [
-                    .init(rule: .upstreamFork, package: "acme/books", detail: "outside/swift-tagged -> rule-consortium/swift-tagged")
+                    .init(rule: .upstreamFork, package: "acme/books", detail: "outside/swift-tagged -> rule-forks/swift-tagged")
                 ]
             )
 
