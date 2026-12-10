@@ -37,9 +37,6 @@
     }
 
     extension Census.Rules {
-        /// The most rows one insert carries, so that its bindings stay under every engine's limit.
-        static var batch: Int { 500 }
-
         /// The run ingested last.
         public static func latest(on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable) throws(ISO.`9075`.Error) -> Census.Run.ID? {
             try Census.Run.Record.select { $0.id.max() }.fetch.one(connection).flatMap { $0 }.map { Census.Run.ID($0) }
@@ -95,11 +92,8 @@
             _ rows: [Row],
             on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
         ) throws(ISO.`9075`.Error) where Row.QueryOutput == Row {
-            var start = rows.startIndex
-            while start < rows.endIndex {
-                let end = min(start + batch, rows.endIndex)
-                try Row.insert { Array(rows[start..<end]) }.execute(connection)
-                start = end
+            try SQL::SQL.Batch.forEach(rows) { chunk throws(ISO.`9075`.Error) in
+                try Row.insert { Array(chunk) }.execute(connection)
             }
         }
 
