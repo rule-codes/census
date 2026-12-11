@@ -739,6 +739,10 @@
                 ("validate", .array(work.validate.sorted { Swift.String($0["name"]) < Swift.String($1["name"]) })),
                 ("hops", .array(work.hops.sorted { Swift.String($0["name"]) < Swift.String($1["name"]) })),
                 ("readme", .array(work.readme.sorted { Swift.String($0["name"]) < Swift.String($1["name"]) })),
+                ("interface", .array(work.interface.sorted { Swift.String($0["name"]) < Swift.String($1["name"]) })),
+                ("coverage", .array(work.coverage.sorted { Swift.String($0["name"]) < Swift.String($1["name"]) })),
+                ("conformances", .array(work.conformances.sorted { Swift.String($0["name"]) < Swift.String($1["name"]) })),
+                ("settings", .array(work.settings.sorted { Swift.String($0["name"]) < Swift.String($1["name"]) })),
             ])
         }
 

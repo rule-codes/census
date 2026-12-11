@@ -24,6 +24,10 @@
             public var validate: [JSON]
             public var hops: [JSON]
             public var readme: [JSON]
+            public var interface: [JSON]
+            public var coverage: [JSON]
+            public var conformances: [JSON]
+            public var settings: [JSON]
 
             public init(
                 platform: Swift.String,
@@ -43,7 +47,11 @@
                 allocations: [JSON] = [],
                 validate: [JSON] = [],
                 hops: [JSON] = [],
-                readme: [JSON] = []
+                readme: [JSON] = [],
+                interface: [JSON] = [],
+                coverage: [JSON] = [],
+                conformances: [JSON] = [],
+                settings: [JSON] = []
             ) {
                 self.platform = platform
                 self.probe = probe
@@ -63,6 +71,10 @@
                 self.validate = validate
                 self.hops = hops
                 self.readme = readme
+                self.interface = interface
+                self.coverage = coverage
+                self.conformances = conformances
+                self.settings = settings
             }
         }
     }

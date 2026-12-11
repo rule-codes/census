@@ -108,7 +108,11 @@
             var counts: [Census.Allocation.Count] = []
             var uncounted: [Census.Allocation.Uncounted] = []
             var hops: [Census.Hop.Count] = []
-            for (gate, key) in [(Census.Check.Kind.allocations, "allocations"), (.validate, "validate"), (.hops, "hops"), (.readme, "readme")] {
+            let keys: [(Census.Check.Kind, Swift.String)] = [
+                (.allocations, "allocations"), (.validate, "validate"), (.hops, "hops"), (.readme, "readme"),
+                (.interface, "interface"), (.coverage, "coverage"), (.conformances, "conformances"), (.settings, "settings"),
+            ]
+            for (gate, key) in keys {
                 for result in record[key].array ?? [] {
                     guard
                         let repository = repository(result),

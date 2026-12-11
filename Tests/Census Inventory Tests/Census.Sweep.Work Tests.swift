@@ -99,6 +99,23 @@
             #expect(String(state["lint"]["alpha"]) == "000000000000000000000000000000000000000a 000000000000000000000000000000000000000e")
         }
 
+        @Test func `the record holds the interface, coverage, conformances and settings lines, each read as a check of its kind`() throws {
+            var work = try Self.work()
+            func line(_ state: String, _ detail: String) throws -> JSON {
+                try JSON.parse(#"{"name": "alpha", "sha": "000000000000000000000000000000000000000a", "state": "\#(state)", "detail": "\#(detail)"}"#)
+            }
+            work.interface = [try line("green", "41 symbols")]
+            work.coverage = [try line("red", "3 of 40 functions never ran")]
+            work.conformances = [try line("excepted", "no public value type")]
+            work.settings = [try line("red", "tags not protected")]
+            let record = JSON(record: work)
+            #expect(record["settings"].array?.map { String($0["detail"]) } == ["tags not protected"])
+            let sweep = try Census.Sweep(parsing: Array(record.serialize().utf8), organization: "rule-codes")
+            #expect(sweep.gates.map(\.kind) == [.interface, .coverage, .conformances, .settings])
+            #expect(sweep.gates.map(\.state) == [.green, .red, .excepted, .red])
+            #expect(sweep.gates.map(\.detail) == ["41 symbols", "3 of 40 functions never ran", "no public value type", "tags not protected"])
+        }
+
         @Test func `the record holds each readme line, and the census reads it as a check of kind readme`() throws {
             var work = try Self.work()
             work.readme = [

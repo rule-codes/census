@@ -57,7 +57,8 @@ extension Census.Server.CLI.Record {
             abstract: "Write the record of a sweep and its platform's state from what the sweep's jobs left behind.",
             discussion: """
                 --work holds plan.json and heads.json, and what each part wrote: results-*.jsonl, timing-*.json and \
-                toolchain-*.json, lint-*.jsonl from the lint, and allocations-*.jsonl, validate-*.jsonl, hops-*.jsonl and readme-*.jsonl from the \
+                toolchain-*.json, lint-*.jsonl from the lint, and allocations-*.jsonl, validate-*.jsonl, hops-*.jsonl, \
+                readme-*.jsonl, interface-*.jsonl, coverage-*.jsonl, conformances-*.jsonl and settings-*.jsonl from the \
                 checks, one line per repository. --sweeps is a checkout of the branch sweeps. The \
                 record is written to records/<platform>/<time>-<run>.json there, under <platform>-probe for --probe, and \
                 state/<platform>.json takes the sweep's heads, its green repositories and what it linted; a probe changes \
@@ -126,7 +127,11 @@ extension Census.Server.CLI.Record {
                 allocations: try await each("allocations-", ".jsonl"),
                 validate: try await each("validate-", ".jsonl"),
                 hops: try await each("hops-", ".jsonl"),
-                readme: try await each("readme-", ".jsonl")
+                readme: try await each("readme-", ".jsonl"),
+                interface: try await each("interface-", ".jsonl"),
+                coverage: try await each("coverage-", ".jsonl"),
+                conformances: try await each("conformances-", ".jsonl"),
+                settings: try await each("settings-", ".jsonl")
             )
             let file = "records/\(sweep.kind)/\(Self.stamp(now))-\(run.split(separator: "/").last.map(Swift.String.init) ?? "run").json"
             let record = JSON(record: sweep)
