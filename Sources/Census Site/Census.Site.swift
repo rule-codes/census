@@ -124,6 +124,9 @@
                         content: Census.HTML.Sweeps(sweeps)
                     )
                 },
+                plans: { application in
+                    Self.copy(JSON(plans: try await application.run(on: pages)))
+                },
                 harness: { application in
                     let harness = try await application.run(on: pages)
                     let input = application.input

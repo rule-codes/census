@@ -199,6 +199,7 @@ let package = Package(
                 .target(name: "Census Rules"),
                 .product(name: "ISO 9075 Call-Level Interface", package: "iso-9075"),
                 .product(name: "Tagged", package: "tagged"),
+                .product(name: "Time", package: "time"),
             ]
         ),
         .target(
@@ -414,6 +415,7 @@ let package = Package(
         .testTarget(
             name: "Census Refresh Tests",
             dependencies: [
+                .product(name: "Byte", package: "byte"),
                 .target(name: "Census"),
                 .target(name: "Census Inventory"),
                 .target(name: "Census Refresh"),

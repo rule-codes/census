@@ -6,13 +6,15 @@
     public import GitHub
     public import ISO_9075_Call_Level_Interface
     public import Tagged
+    public import Time
 
     extension Census.Pages {
         public init<Database: ISO.`9075`.Database>(
             _ database: Database,
             hiding hidden: Swift.Set<Census.Repository.ID>,
             showing visibilities: Swift.Set<GitHub.Repository.Visibility> = [.public],
-            measuring size: (@Sendable () async -> Cardinal?)? = nil
+            measuring size: (@Sendable () async -> Cardinal?)? = nil,
+            now: (@Sendable () -> Time.Instant)? = nil
         ) {
             self.init(
                 worklist: { input throws(Census.Absence) in
@@ -82,6 +84,17 @@
                     }
                     if input.sweep != nil, sweeps.isEmpty { throw .notFound }
                     return Census.Sweeps(database: await size?(), sweeps: sweeps)
+                },
+                plans: { _ throws(Census.Absence) in
+                    guard let now else { throw .notFound }
+                    let shown = try await Self.shown(on: database, hiding: hidden)
+                    do throws(ISO.`9075`.Error) {
+                        return try await Census.Store(database)
+                            .plans(since: Time.Instant(secondsSinceUnixEpoch: now().seconds - 8 * 3_600))
+                            .map { $0.showing { shown.contains($0.underlying.lowercased()) } }
+                    } catch {
+                        throw .unreadable
+                    }
                 },
                 harness: { input throws(Census.Absence) in
                     if let repository = input.repository, Self.hides(hidden, repository) { throw .notFound }

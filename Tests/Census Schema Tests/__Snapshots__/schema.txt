@@ -282,6 +282,19 @@ TABLE "sweepJobs"
   "started" TIMESTAMP
   "completed" TIMESTAMP
   "conclusion" TEXT NOT NULL
+TABLE "sweepPlanParts"
+  "run" TEXT NOT NULL
+  "position" INT NOT NULL
+  "part" TEXT NOT NULL
+TABLE "sweepPlanRepositories"
+  "run" TEXT NOT NULL
+  "position" INT NOT NULL
+  "place" INT NOT NULL
+  "repository" TEXT NOT NULL
+TABLE "sweepPlans"
+  "run" TEXT NOT NULL
+  "kind" TEXT NOT NULL
+  "started" TIMESTAMP NOT NULL
 TABLE "sweeps"
   "id" INT NOT NULL
   "kind" TEXT NOT NULL

@@ -41,6 +41,7 @@ extension Census.Server.CLI.Post {
             discussion: """
                 --kind sweep sends each record to <census>/sweeps, oldest first as given, and leaves out a probe's or a \
                 partial sweep's record (under records/<platform>-probe or -partial): the census does not hold one. \
+                --kind plan sends the plan of a sweep that starts to <census>/sweeps/plans. \
                 --kind harness sends each record of the harness to <census>/harness. \
                 --kind reading sends each document of census read to <census>, which stores it as a run. --kind placement \
                 sends each listing of census place to <census>/placement. --kind interface sends each record of census \
@@ -56,7 +57,7 @@ extension Census.Server.CLI.Post {
 
     public static var schema: Command::Command.Schema.Definition<Self> {
         .init {
-            Command::Command.Option(\.kind, name: .long(.literal("kind")), placeholder: "sweep|harness|reading|placement|interface|coverage|conformances|unused", help: .init(abstract: "What the files are."))
+            Command::Command.Option(\.kind, name: .long(.literal("kind")), placeholder: "sweep|plan|harness|reading|placement|interface|coverage|conformances|unused", help: .init(abstract: "What the files are."))
             Command::Command.Option(\.census, name: .long(.literal("census")), placeholder: "address", help: .init(abstract: "The census's hook."))
             Command::Command.Flag(\.strict, name: .long(.literal("strict")), help: .init(abstract: "Fail when a record was not taken."))
             Command::Command.Positional.Many(\.files, name: "files", placeholder: "file", help: .init(abstract: "The records or documents, in the order they are sent."))
@@ -64,8 +65,8 @@ extension Census.Server.CLI.Post {
     }
 
     public mutating func validate() throws(Command::Command.Error) {
-        guard ["sweep", "harness", "reading", "placement", "interface"].contains(kind) || Census.Server.CLI.Report.kinds.contains(kind) else {
-            throw .validationFailed(reason: "--kind is sweep, harness, reading, placement, interface, coverage, conformances or unused")
+        guard ["sweep", "plan", "harness", "reading", "placement", "interface"].contains(kind) || Census.Server.CLI.Report.kinds.contains(kind) else {
+            throw .validationFailed(reason: "--kind is sweep, plan, harness, reading, placement, interface, coverage, conformances or unused")
         }
     }
 
@@ -77,7 +78,7 @@ extension Census.Server.CLI.Post {
             if strict { throw .exit(code: 1) }
             return
         }
-        let address = kind == "reading" ? census : "\(census)/\(sweep ? "sweeps" : kind)"
+        let address = kind == "reading" ? census : "\(census)/\(sweep ? "sweeps" : kind == "plan" ? "sweeps/plans" : kind)"
         let content = "application/vnd.census.\(kind)+json"
         let http = HTTP.Client.network(limit: 33_554_432, timeout: .seconds(120))
         var taken = 0

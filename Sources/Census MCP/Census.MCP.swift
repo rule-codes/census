@@ -595,6 +595,8 @@
             case .sweeps(let application):
                 JSON(sweeps: try await pages.sweeps(kind: application.input.kind, sweep: application.input.sweep))
 
+            case .plans: JSON(plans: try await pages.plans())
+
             case .harness(let application):
                 JSON(harness: try await pages.harness(repository: application.input.repository, tool: application.input.tool))
 

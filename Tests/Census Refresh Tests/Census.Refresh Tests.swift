@@ -1,4 +1,5 @@
 #if Refresh && Rules
+    import Byte
     import Cardinal
     import Census
     import Census_Inventory
@@ -314,6 +315,65 @@
                 try await refresh.swept(Array(#"{"platform": "solaris", "run": "r", "finished": "2026-01-02T04:05:06Z"}"#.utf8))
             }
             #expect(try await Census.Store(database).checks().isEmpty)
+        }
+
+        static func plan(_ names: [String], run: String = "https://github.com/rule-codes/.github/actions/runs/123") -> [UInt8] {
+            let tests = names.map { "\"\($0)\"" }.joined(separator: ",")
+            return Array(
+                #"""
+                {"kind":"linux","run":"\#(run)","started":"2026-12-11T17:19:04Z","parts":[{"id":"linux-1","tested":[\#(tests)]}]}
+                """#.utf8
+            )
+        }
+
+        static func posting(_ body: [UInt8], to path: String, signedWith secret: String) throws -> Census.Refresh.Request {
+            var headers = IETF.RFC.`9110`.Message.Headers()
+            headers.append(try .init(name: Census.Refresh.Hook.signature, value: Census.Refresh.Hook.signature(of: body, secret: secret)))
+            return .init(method: .post, target: .init(unchecked: path), headers: headers, content: body.map { Byte(bitPattern: $0) })
+        }
+
+        @Test func `a sweep's plan is kept until its record arrives`() async throws {
+            let database = try SQLite.Database()
+            try await Census.Store(database).install()
+            let refresh = Self.refresh(over: database)
+            let plan = try await refresh.planned(Self.plan(["absorption", "byte"]))
+            #expect(plan.kind == .linux)
+            #expect(plan.parts == [.init(id: "linux-1", repositories: ["rule-codes/absorption", "rule-codes/byte"])])
+            #expect(try await Census.Store(database).plans(since: .init(secondsSinceUnixEpoch: 0)) == [plan])
+        }
+
+        @Test func `a plan that names a hidden repository, or no plan, is not kept`() async throws {
+            let database = try SQLite.Database()
+            try await Census.Store(database).install()
+            let refresh = Self.refresh(over: database)
+            await #expect(throws: Census.Refresh.Failure.refused("rule-codes/hidden is no repository of this census")) {
+                try await refresh.planned(Self.plan(["absorption", "hidden"]))
+            }
+            await #expect(throws: Census.Refresh.Failure.self) { try await refresh.planned(Array("not json".utf8)) }
+            await #expect(throws: Census.Refresh.Failure.self) {
+                try await refresh.planned(Array(#"{"kind": "linux", "run": "r", "started": "yesterday"}"#.utf8))
+            }
+            #expect(try await Census.Store(database).plans(since: .init(secondsSinceUnixEpoch: 0)).isEmpty)
+        }
+
+        @Test func `the plans hook keeps a signed plan, and refuses a wrong signature`() async throws {
+            let database = try SQLite.Database()
+            try await Census.Store(database).install()
+            let refresh = Self.refresh(over: database)
+            let (woken, wake) = AsyncStream<Void>.makeStream()
+            let body = Self.plan(["absorption", "byte"])
+            let forged = try Self.posting(body, to: Census.Refresh.Hook.plans, signedWith: "other")
+            #expect(await refresh.answer(forged, readers: "secret", onIngested: { wake.yield() })?.status == .unauthorized)
+            #expect(try await Census.Store(database).plans(since: .init(secondsSinceUnixEpoch: 0)).isEmpty)
+            let signed = try Self.posting(body, to: Census.Refresh.Hook.plans, signedWith: "secret")
+            let answer = await refresh.answer(signed, readers: "secret", onIngested: { wake.yield() })
+            #expect(answer?.status == .created)
+            #expect(answer?.content == Census.Refresh.json(.created, .object([("parts", .number(1)), ("repositories", .number(2))])).content)
+            wake.finish()
+            var wakes = 0
+            for await _ in woken { wakes += 1 }
+            #expect(wakes == 1)
+            #expect(try await Census.Store(database).plans(since: .init(secondsSinceUnixEpoch: 0)).count == 1)
         }
 
         @Test func `the reader is started by one request GitHub answers with 204`() async throws {

@@ -446,6 +446,33 @@
                 #expect(asked("/repositories/sweeps?sweep=0") == nil)
             }
 
+            @Test func `the running plans show only the repositories the pages show, of the last 8 hours`() async throws {
+                let database = try SQLite.Database()
+                let store = Census.Store(database)
+                try await store.install()
+                _ = try await store.ingest(.unsound)
+                let now = Time.Instant(secondsSinceUnixEpoch: 100_000)
+                let running = Census.Sweep.Plan(
+                    kind: .linux,
+                    run: "https://invented.example/runs/running",
+                    started: .init(secondsSinceUnixEpoch: 100_000 - 3_600),
+                    parts: [.init(id: "linux-1", repositories: [Self.held, Self.other, Self.retired])]
+                )
+                let stale = Census.Sweep.Plan(
+                    kind: .linux,
+                    run: "https://invented.example/runs/stale",
+                    started: .init(secondsSinceUnixEpoch: 100_000 - 9 * 3_600),
+                    parts: [.init(id: "linux-1", repositories: [Self.held])]
+                )
+                try await store.record(running)
+                try await store.record(stale)
+                let pages = Census.Pages(database, hiding: [Self.other], now: { now })
+                let plans = try await pages.plans()
+                #expect(plans.map(\.run) == [running.run])
+                #expect(plans.first?.parts == [.init(id: "linux-1", repositories: [Self.held])])
+                await #expect(throws: Census.Absence.notFound) { try await Census.Pages(database, hiding: []).plans() }
+            }
+
             static func get(_ address: String, from site: Census.Site) async -> Census.Site.Answer? {
                 await `Census.Site Tests`.get(address, from: site)
             }

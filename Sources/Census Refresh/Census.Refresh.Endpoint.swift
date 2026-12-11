@@ -15,6 +15,10 @@
 
         public static let sweep = IETF.RFC.`9110`.MediaType("application", "vnd.census.sweep+json")
 
+        public static let plans = "/hooks/census/sweeps/plans"
+
+        public static let plan = IETF.RFC.`9110`.MediaType("application", "vnd.census.plan+json")
+
         public static let harnesses = "/hooks/census/harness"
 
         public static let harness = IETF.RFC.`9110`.MediaType("application", "vnd.census.harness+json")
@@ -46,13 +50,14 @@
             if type?.type == coverage.type && type?.subtype == coverage.subtype { return 32 << 20 }
             if type?.type == conformance.type && type?.subtype == conformance.subtype { return 32 << 20 }
             if type?.type == usage.type && type?.subtype == usage.subtype { return 32 << 20 }
+            if type?.type == plan.type && type?.subtype == plan.subtype { return 8 << 20 }
             if type?.type == harness.type && type?.subtype == harness.subtype { return 8 << 20 }
             if type?.type == placement.type && type?.subtype == placement.subtype { return 8 << 20 }
             return nil
         }
 
         public static func serves(_ path: Swift.String) -> Swift.Bool {
-            path == readings || path == sweeps || path == harnesses || path == placements || path == interfaces
+            path == readings || path == sweeps || path == plans || path == harnesses || path == placements || path == interfaces
                 || path == coverages || path == conformances || path == unused
         }
     }
@@ -92,6 +97,17 @@
                         .object([
                             ("checks", .number(Swift.Int(clamping: recorded.checks))),
                             ("lint", .number(Swift.Int(clamping: recorded.lint))),
+                        ])
+                    )
+
+                case Hook.plans:
+                    let plan = try await self.planned(body)
+                    onIngested?()
+                    return Self.json(
+                        .created,
+                        .object([
+                            ("parts", .number(plan.parts.count)),
+                            ("repositories", .number(plan.repositories.count)),
                         ])
                     )
 

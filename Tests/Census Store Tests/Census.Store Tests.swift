@@ -23,6 +23,10 @@
             #expect(violations == [])
         }
 
+        @Test func `the store keeps the laws of a sweep's plan on SQLite`() async throws {
+            #expect(try await Census.Laws.plans(on: try SQLite.Database()) == [])
+        }
+
         @Test func `a listing keeps what the inventory states, and only a complete one removes a repository`() async throws {
             let store = Census.Store(try SQLite.Database())
             try await store.install()
