@@ -232,7 +232,7 @@
             }
             let written: Cardinal
             do throws(ISO.`9075`.Error) {
-                written = try await Census.Store(database).record(coverage)
+                written = try await Self.record(coverage, on: database)
             } catch {
                 throw .database("\(error)")
             }
@@ -254,7 +254,7 @@
             }
             let written: Cardinal
             do throws(ISO.`9075`.Error) {
-                written = try await Census.Store(database).record(conformances)
+                written = try await Self.record(conformances, on: database)
             } catch {
                 throw .database("\(error)")
             }
@@ -276,7 +276,7 @@
             }
             let written: Cardinal
             do throws(ISO.`9075`.Error) {
-                written = try await Census.Store(database).record(unused)
+                written = try await Self.record(unused, on: database)
             } catch {
                 throw .database("\(error)")
             }
@@ -367,6 +367,27 @@
             on database: Database
         ) async throws(ISO.`9075`.Error) -> Cardinal {
             try await Census.Store(database).place(listing)
+        }
+
+        static func record<Database: ISO.`9075`.Database>(
+            _ report: Census.Coverage,
+            on database: Database
+        ) async throws(ISO.`9075`.Error) -> Cardinal {
+            try await Census.Store(database).record(report)
+        }
+
+        static func record<Database: ISO.`9075`.Database>(
+            _ report: Census.Conformances,
+            on database: Database
+        ) async throws(ISO.`9075`.Error) -> Cardinal {
+            try await Census.Store(database).record(report)
+        }
+
+        static func record<Database: ISO.`9075`.Database>(
+            _ report: Census.Unused,
+            on database: Database
+        ) async throws(ISO.`9075`.Error) -> Cardinal {
+            try await Census.Store(database).record(report)
         }
 
         static func record<Database: ISO.`9075`.Database>(

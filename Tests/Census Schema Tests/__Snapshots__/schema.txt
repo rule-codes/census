@@ -25,6 +25,44 @@ TABLE "checks"
   "detail" TEXT NOT NULL
   "run" TEXT NOT NULL
   "at" TIMESTAMP NOT NULL
+TABLE "conformanceAnswers"
+  "repository" TEXT NOT NULL
+  "ordinal" INT NOT NULL
+  "target" TEXT NOT NULL
+  "type" TEXT NOT NULL
+  "conformance" TEXT NOT NULL
+  "state" TEXT NOT NULL
+  "frozen" BOOL NOT NULL
+  "generic" BOOL NOT NULL
+  "finding" TEXT NOT NULL
+  "message" TEXT NOT NULL
+TABLE "conformances"
+  "repository" TEXT NOT NULL
+  "head" TEXT NOT NULL
+  "platform" TEXT NOT NULL
+  "run" TEXT NOT NULL
+  "at" TIMESTAMP NOT NULL
+  "state" TEXT NOT NULL
+  "types" INT NOT NULL
+TABLE "coverageFunctions"
+  "repository" TEXT NOT NULL
+  "ordinal" INT NOT NULL
+  "target" TEXT NOT NULL
+  "name" TEXT NOT NULL
+  "file" TEXT NOT NULL
+  "line" INT NOT NULL
+  "count" INT NOT NULL
+  "state" TEXT NOT NULL
+TABLE "coverages"
+  "repository" TEXT NOT NULL
+  "head" TEXT NOT NULL
+  "platform" TEXT NOT NULL
+  "run" TEXT NOT NULL
+  "at" TIMESTAMP NOT NULL
+  "state" TEXT NOT NULL
+  "lines" INT NOT NULL
+  "executedLines" INT NOT NULL
+  "passed" BOOL NOT NULL
 TABLE "declarations"
   "revision" INT NOT NULL
   "package" TEXT NOT NULL
@@ -266,6 +304,21 @@ TABLE "targets"
   "members" INT NOT NULL
   "gates" TEXT NOT NULL
   "reads" TEXT NOT NULL
+TABLE "unused"
+  "repository" TEXT NOT NULL
+  "head" TEXT NOT NULL
+  "platform" TEXT NOT NULL
+  "run" TEXT NOT NULL
+  "at" TIMESTAMP NOT NULL
+  "dependents" TEXT NOT NULL
+TABLE "unusedSymbols"
+  "repository" TEXT NOT NULL
+  "ordinal" INT NOT NULL
+  "module" TEXT NOT NULL
+  "name" TEXT NOT NULL
+  "kind" TEXT NOT NULL
+  "word" TEXT NOT NULL
+  "dependents" TEXT NOT NULL
 TABLE "verdicts"
   "report" TEXT NOT NULL
   "key" TEXT NOT NULL
