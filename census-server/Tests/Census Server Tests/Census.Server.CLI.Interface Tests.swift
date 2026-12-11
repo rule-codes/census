@@ -14,7 +14,7 @@ import Testing
             kind: "method",
             components: ["Box", "map()"],
             declaration: "func map()",
-            requirements: "Value: Equatable",
+            requirements: ["Value: Equatable"],
             location: "file:///box/Sources/Box/Box.swift"
         )
         let exported = Compiler.Symbol(

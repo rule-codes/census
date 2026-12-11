@@ -121,7 +121,7 @@ extension Census.Server.CLI.Interface {
                     !["Swift.Copyable", "Swift.Escapable", "Swift.SendableMetatype"].contains(conformance.protocol)
                 }
                 if symbol.kind == "extension", conformances.isEmpty { continue }
-                let declaration = symbol.requirements.isEmpty ? symbol.declaration : symbol.declaration + " where " + symbol.requirements
+                let declaration = symbol.requirements.isEmpty ? symbol.declaration : symbol.declaration + " where " + symbol.requirements.joined(separator: ", ")
                 symbols[graph.module, default: []].append(
                     (
                         symbol.name,
