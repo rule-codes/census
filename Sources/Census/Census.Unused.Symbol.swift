@@ -1,5 +1,5 @@
 extension Census.Unused {
-    public struct Symbol: Hashable, Sendable {
+    @frozen public struct Symbol: Hashable, Sendable {
         public let module: String
         public let name: String
         public let kind: String

@@ -1,5 +1,5 @@
 extension Census.Coverage.Function {
-    public enum State: String, CaseIterable, Hashable, Sendable {
+    @frozen public enum State: String, CaseIterable, Hashable, Sendable {
         case executed
         case never = "never executed"
         case absent

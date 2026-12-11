@@ -3,7 +3,7 @@ public import Interface
 
 extension Census {
     @Interface(inputConformances: ["Swift.Equatable", "Swift.Sendable"])
-    public struct Pages: Pages.Interface, Sendable {
+    @frozen public struct Pages: Pages.Interface, Sendable {
         public protocol Interface {
             func worklist(
                 run: Census.Run.ID?,

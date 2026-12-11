@@ -75,7 +75,7 @@
                 guard let secret else { return Answer(status: .notFound, headers: [], content: []) }
                 guard request.method == .post else { return Answer(status: .methodNotAllowed, headers: [], content: []) }
                 let body = (request.content ?? []).map(\.bitPattern)
-                let signature = request.headers[IETF.RFC.`9110`.Field.Name(unchecked: Hook.signature)].first?.rawValue ?? ""
+                let signature = request.headers[IETF.RFC.`9110`.Field.Name(unchecked: Hook.signature)].first?.text ?? ""
                 guard Hook.verifies(signature, body: body, secret: secret) else {
                     return Answer(status: .unauthorized, headers: [], content: [])
                 }

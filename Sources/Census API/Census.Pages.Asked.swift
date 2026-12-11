@@ -6,7 +6,7 @@
     import WHATWG_URL_Form_Encoding
 
     extension Census.Pages {
-        public struct Asked: Swift.Sendable {
+        @frozen public struct Asked: Swift.Sendable {
             public let call: Call
             public let form: Form
             public let order: Census.Catalogue.Order?

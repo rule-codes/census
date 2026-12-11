@@ -2,7 +2,7 @@ public import Git
 public import Time
 
 extension Census {
-    public struct Coverage: Hashable, Sendable {
+    @frozen public struct Coverage: Hashable, Sendable {
         public let repository: Census.Repository.ID
         public let head: Git.Object.ID
         public let platform: String

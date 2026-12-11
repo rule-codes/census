@@ -6,7 +6,7 @@
     import Tagged
 
     extension Census.HTML {
-        public struct Entry: Sendable {
+        @frozen public struct Entry: Sendable {
             let entry: Census.Catalogue.Entry
             let licence: Census.Catalogue.Licence?
             let placement: Census.Placement?

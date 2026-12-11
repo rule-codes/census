@@ -3,7 +3,7 @@
     import Tagged
 
     extension Census.Inventory {
-        public enum Error: Swift.Error, Hashable, Sendable {
+        @frozen public enum Error: Swift.Error, Hashable, Sendable {
             case unreadable(Table, Swift.String)
             case unwritable(Table, Swift.String)
             case document(Swift.String)

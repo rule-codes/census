@@ -6,7 +6,7 @@
     import Tagged
 
     extension Census.HTML {
-        public struct Coverage: Sendable {
+        @frozen public struct Coverage: Sendable {
             let summary: Swift.String
             let table: Table
 

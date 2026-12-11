@@ -1,5 +1,5 @@
 extension Census.Conformances {
-    public struct Answer: Hashable, Sendable {
+    @frozen public struct Answer: Hashable, Sendable {
         public let target: String
         public let type: String
         public let conformance: String

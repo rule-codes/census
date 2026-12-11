@@ -7,7 +7,7 @@
 
     extension Census.Unused.Symbol {
         @Table("unusedSymbols")
-        public struct Record: SQL::SQL.Table, Equatable, Sendable {
+        @frozen public struct Record: SQL::SQL.Table, Equatable, Sendable {
             public let repository: String
             public let ordinal: Int
             public let module: String

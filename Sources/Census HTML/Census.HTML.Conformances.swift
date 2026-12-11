@@ -6,7 +6,7 @@
     import Tagged
 
     extension Census.HTML {
-        public struct Conformances: Sendable {
+        @frozen public struct Conformances: Sendable {
             let summary: Swift.String
             let table: Table
 

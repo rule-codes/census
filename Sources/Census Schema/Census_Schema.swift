@@ -3,7 +3,7 @@
     public import SQL
     public import SQL_Migrations
 
-    public enum Census_Schema {}
+    @frozen public enum Census_Schema {}
 
     extension Census_Schema {
         public static func migrator<Database: ISO.`9075`.Database>(

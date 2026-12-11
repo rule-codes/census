@@ -11,7 +11,9 @@
             on database: Database
         ) async throws(ISO.`9075`.Error) -> [Violation] {
             let repository: Census.Repository.ID = "rule-codes/Box"
-            func head(_ letter: Swift.String) -> Git.Object.ID { Git.Object.ID(rawValue: Swift.String(repeating: letter, count: 40))! }
+            let heads = ["a", "b", "c"].compactMap { Git.Object.ID(rawValue: Swift.String(repeating: $0, count: 40)) }
+            guard heads.count == 3 else { return [.init(law: "an invented head is a head", expected: "3 heads", actual: "\(heads.count)")] }
+            func head(_ letter: Swift.String) -> Git.Object.ID { heads[["a", "b", "c"].firstIndex(of: letter) ?? 0] }
             func at(_ seconds: Swift.Int64) -> Time.Instant { .init(secondsSinceUnixEpoch: seconds) }
             func coverage(_ letter: Swift.String, _ seconds: Swift.Int64, _ state: Census.Check.State) -> Census.Coverage {
                 .init(
@@ -77,20 +79,39 @@
             }
             let asked: [Census.Coverage?] = [first.0, later.0, later.0].map { held in
                 Census.Coverage(
-                    repository: "rule-codes/box", head: held.head, platform: held.platform, run: held.run, at: held.at, state: held.state,
-                    lines: held.lines, executedLines: held.executedLines, passed: held.passed, functions: held.functions
+                    repository: "rule-codes/box",
+                    head: held.head,
+                    platform: held.platform,
+                    run: held.run,
+                    at: held.at,
+                    state: held.state,
+                    lines: held.lines,
+                    executedLines: held.executedLines,
+                    passed: held.passed,
+                    functions: held.functions
                 )
             }
             let answered: [Census.Conformances?] = [first.1, later.1, later.1].map { held in
                 Census.Conformances(
-                    repository: "rule-codes/box", head: held.head, platform: held.platform, run: held.run, at: held.at, state: held.state,
-                    types: held.types, answers: held.answers
+                    repository: "rule-codes/box",
+                    head: held.head,
+                    platform: held.platform,
+                    run: held.run,
+                    at: held.at,
+                    state: held.state,
+                    types: held.types,
+                    answers: held.answers
                 )
             }
             let listed: [Census.Unused?] = [first.2, later.2, later.2].map { held in
                 Census.Unused(
-                    repository: "rule-codes/box", head: held.head, platform: held.platform, run: held.run, at: held.at,
-                    dependents: held.dependents, symbols: held.symbols
+                    repository: "rule-codes/box",
+                    head: held.head,
+                    platform: held.platform,
+                    run: held.run,
+                    at: held.at,
+                    dependents: held.dependents,
+                    symbols: held.symbols
                 )
             }
             let holds = found.0 == asked && found.1 == answered && found.2 == listed

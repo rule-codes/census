@@ -8,7 +8,7 @@
 
     extension Census.Coverage {
         @Table("coverages")
-        public struct Record: SQL::SQL.Table, Equatable, Sendable {
+        @frozen public struct Record: SQL::SQL.Table, Equatable, Sendable {
             public let repository: String
             public let head: String
             public let platform: String
