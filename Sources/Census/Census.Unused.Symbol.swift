@@ -1,5 +1,6 @@
 extension Census.Unused {
-    @frozen public struct Symbol: Hashable, Sendable {
+    // UNFROZEN: A record of fields still being designed.
+    public struct Symbol: Hashable, Sendable {
         public let module: String
         public let name: String
         public let kind: String

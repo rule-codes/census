@@ -1,7 +1,8 @@
 public import Tagged
 
 extension Census {
-    @frozen public struct Settled: Hashable, Sendable {
+    // UNFROZEN: A record of fields still being designed.
+    public struct Settled: Hashable, Sendable {
         public let repository: Census.Repository.ID
         public let path: Census.Declaration.Path
         public let kind: Census.Declaration.Kind

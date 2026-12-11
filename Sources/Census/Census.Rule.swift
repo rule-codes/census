@@ -1,7 +1,8 @@
 import Tagged
 
 extension Census {
-    @frozen public enum Rule: String, CaseIterable, Hashable, Sendable {
+    // UNFROZEN: The census's rules; gains a case for each new rule.
+    public enum Rule: String, CaseIterable, Hashable, Sendable {
         case packageCycle = "package cycle"
         case duplicatePath = "duplicate path"
         case kindPackage = "kind package"

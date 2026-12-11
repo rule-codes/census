@@ -6,8 +6,9 @@
     public import Tagged
 
     extension Census.Unused.Symbol {
+        // UNFROZEN: A row of a table whose columns are still being designed.
         @Table("unusedSymbols")
-        @frozen public struct Record: SQL::SQL.Table, Equatable, Sendable {
+        public struct Record: SQL::SQL.Table, Equatable, Sendable {
             public let repository: String
             public let ordinal: Int
             public let module: String

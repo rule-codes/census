@@ -5,7 +5,8 @@ public import Tagged
 public import Text
 
 extension Census {
-    @frozen public struct Declaration: Hashable, Sendable {
+    // UNFROZEN: A record of fields still being designed.
+    public struct Declaration: Hashable, Sendable {
         public let package: Census.Package.ID
         public let target: Package::Package.Target.Name
         public let path: Path

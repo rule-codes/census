@@ -4,7 +4,8 @@
     public import JSON
 
     extension Census.Sweep {
-        @frozen public struct Work: Swift.Sendable {
+        // UNFROZEN: A sweep's output; gains a field for each new check.
+        public struct Work: Swift.Sendable {
             public var platform: Swift.String
             public var probe: Swift.Bool
             public var partial: Swift.Bool

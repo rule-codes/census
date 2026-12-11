@@ -7,8 +7,9 @@
     public import Time
 
     extension Census.Unused {
+        // UNFROZEN: A row of a table whose columns are still being designed.
         @Table("unused")
-        @frozen public struct Record: SQL::SQL.Table, Equatable, Sendable {
+        public struct Record: SQL::SQL.Table, Equatable, Sendable {
             public let repository: String
             public let head: String
             public let platform: String

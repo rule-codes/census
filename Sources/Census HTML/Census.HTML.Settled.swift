@@ -5,9 +5,10 @@
     import Tagged
 
     extension Census.HTML {
-        @frozen public struct Settled: Sendable {
-            @usableFromInline let summary: Swift.String
-            @usableFromInline let types: Table
+        // UNFROZEN: A page's parts; they change with the page.
+        public struct Settled: Sendable {
+            let summary: Swift.String
+            let types: Table
 
             public init(_ settled: [Census.Settled]) {
                 let repositories = Swift.Set(settled.map(\.repository)).count

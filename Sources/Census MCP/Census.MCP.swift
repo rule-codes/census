@@ -9,7 +9,7 @@
     import Tagged
 
     extension Census {
-        @frozen public enum MCP {}
+        public enum MCP {}
     }
 
     extension Census.MCP {

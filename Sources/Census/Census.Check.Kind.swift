@@ -1,5 +1,6 @@
 extension Census.Check {
-    @frozen public enum Kind: String, CaseIterable, Hashable, Sendable {
+    // UNFROZEN: The kinds of check; gains a case for each new check.
+    public enum Kind: String, CaseIterable, Hashable, Sendable {
         case linux
         case macos
         case windows

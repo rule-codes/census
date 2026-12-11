@@ -5,8 +5,9 @@
     public import Tagged
 
     extension Census.Settled {
+        // UNFROZEN: A row of a query whose columns are still being designed.
         @Selection
-        @frozen public struct Record: Equatable, Sendable {
+        public struct Record: Equatable, Sendable {
             public let repository: String
             public let path: String
             public let kind: String

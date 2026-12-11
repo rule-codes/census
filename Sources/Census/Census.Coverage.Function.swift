@@ -1,5 +1,6 @@
 extension Census.Coverage {
-    @frozen public struct Function: Hashable, Sendable {
+    // UNFROZEN: A record of fields still being designed.
+    public struct Function: Hashable, Sendable {
         public let target: String
         public let name: String
         public let file: String

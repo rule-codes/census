@@ -2,8 +2,9 @@ public import GitHub
 public import Interface
 
 extension Census {
+    // UNFROZEN: A witness of the pages; gains a field for each new page.
     @Interface(inputConformances: ["Swift.Equatable", "Swift.Sendable"])
-    @frozen public struct Pages: Pages.Interface, Sendable {
+    public struct Pages: Pages.Interface, Sendable {
         public protocol Interface {
             func worklist(
                 run: Census.Run.ID?,

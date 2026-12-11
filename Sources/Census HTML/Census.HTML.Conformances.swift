@@ -6,7 +6,8 @@
     import Tagged
 
     extension Census.HTML {
-        @frozen public struct Conformances: Sendable {
+        // UNFROZEN: A page's parts; they change with the page.
+        public struct Conformances: Sendable {
             let summary: Swift.String
             let table: Table
 

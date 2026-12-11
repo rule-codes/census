@@ -6,8 +6,9 @@
     public import Tagged
 
     extension Census.Coverage.Function {
+        // UNFROZEN: A row of a table whose columns are still being designed.
         @Table("coverageFunctions")
-        @frozen public struct Record: SQL::SQL.Table, Equatable, Sendable {
+        public struct Record: SQL::SQL.Table, Equatable, Sendable {
             public let repository: String
             public let ordinal: Int
             public let target: String

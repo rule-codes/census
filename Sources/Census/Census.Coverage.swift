@@ -2,7 +2,8 @@ public import Git
 public import Time
 
 extension Census {
-    @frozen public struct Coverage: Hashable, Sendable {
+    // UNFROZEN: A record of fields still being designed.
+    public struct Coverage: Hashable, Sendable {
         public let repository: Census.Repository.ID
         public let head: Git.Object.ID
         public let platform: String

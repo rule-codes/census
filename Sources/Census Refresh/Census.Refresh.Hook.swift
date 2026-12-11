@@ -4,7 +4,7 @@
     import GitHub_Webhook
 
     extension Census.Refresh {
-        @frozen public enum Hook {}
+        public enum Hook {}
     }
 
     extension Census.Refresh.Hook {

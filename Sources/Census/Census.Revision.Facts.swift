@@ -3,7 +3,8 @@ import Package_Manager_Model
 public import Tagged
 
 extension Census.Revision {
-    @frozen public struct Facts: Hashable, Sendable {
+    // UNFROZEN: The facts read from a revision; gains a field for each new fact.
+    public struct Facts: Hashable, Sendable {
         public let revision: Census.Revision
         public var `class`: Census.Repository.Class?
         public var description: String?

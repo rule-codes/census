@@ -5,8 +5,9 @@
     public import Time
 
     extension Census.Declaration {
+        // UNFROZEN: A row of a table whose columns are still being designed.
         @Table("layouts")
-        @frozen public struct Layout: SQL::SQL.Table, Equatable, Sendable {
+        public struct Layout: SQL::SQL.Table, Equatable, Sendable {
             public let repository: String
             public let package: String
             public let path: String

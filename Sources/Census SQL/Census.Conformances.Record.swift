@@ -7,8 +7,9 @@
     public import Time
 
     extension Census.Conformances {
+        // UNFROZEN: A row of a table whose columns are still being designed.
         @Table("conformances")
-        @frozen public struct Record: SQL::SQL.Table, Equatable, Sendable {
+        public struct Record: SQL::SQL.Table, Equatable, Sendable {
             public let repository: String
             public let head: String
             public let platform: String

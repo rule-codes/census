@@ -13,7 +13,8 @@
     import Tagged
 
     extension Census {
-        @frozen public struct Site: Swift.Sendable {
+        // UNFROZEN: The site's settings; gains a field for each new setting.
+        public struct Site: Swift.Sendable {
             public let pages: Census.Pages
             public let setting: WHATWG.HTML.Site.Setting
             public let licence: Census.Catalogue.Licence?

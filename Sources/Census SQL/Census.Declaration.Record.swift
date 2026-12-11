@@ -9,8 +9,9 @@
     import Text
 
     extension Census.Declaration {
+        // UNFROZEN: A row of a table whose columns are still being designed.
         @Table("declarations")
-        @frozen public struct Record: SQL::SQL.Table, Equatable, Sendable {
+        public struct Record: SQL::SQL.Table, Equatable, Sendable {
             public let revision: Int
             public let package: String
             public let target: String

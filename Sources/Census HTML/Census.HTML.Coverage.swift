@@ -6,7 +6,8 @@
     import Tagged
 
     extension Census.HTML {
-        @frozen public struct Coverage: Sendable {
+        // UNFROZEN: A page's parts; they change with the page.
+        public struct Coverage: Sendable {
             let summary: Swift.String
             let table: Table
 

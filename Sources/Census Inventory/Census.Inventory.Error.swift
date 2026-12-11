@@ -3,7 +3,8 @@
     import Tagged
 
     extension Census.Inventory {
-        @frozen public enum Error: Swift.Error, Hashable, Sendable {
+        // UNFROZEN: The inventory's errors; gains a case for each new failure.
+        public enum Error: Swift.Error, Hashable, Sendable {
             case unreadable(Table, Swift.String)
             case unwritable(Table, Swift.String)
             case document(Swift.String)

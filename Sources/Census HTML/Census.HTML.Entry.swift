@@ -6,7 +6,8 @@
     import Tagged
 
     extension Census.HTML {
-        @frozen public struct Entry: Sendable {
+        // UNFROZEN: A page's parts; they change with the page.
+        public struct Entry: Sendable {
             let entry: Census.Catalogue.Entry
             let licence: Census.Catalogue.Licence?
             let placement: Census.Placement?
