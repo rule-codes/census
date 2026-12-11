@@ -27,10 +27,25 @@
 
         public static let interface = IETF.RFC.`9110`.MediaType("application", "vnd.census.interface+json")
 
+        public static let coverages = "/hooks/census/coverage"
+
+        public static let coverage = IETF.RFC.`9110`.MediaType("application", "vnd.census.coverage+json")
+
+        public static let conformances = "/hooks/census/conformances"
+
+        public static let conformance = IETF.RFC.`9110`.MediaType("application", "vnd.census.conformances+json")
+
+        public static let unused = "/hooks/census/unused"
+
+        public static let usage = IETF.RFC.`9110`.MediaType("application", "vnd.census.unused+json")
+
         public static func limit(_ type: IETF.RFC.`9110`.MediaType?) -> Swift.Int? {
             if type?.type == reading.type && type?.subtype == reading.subtype { return 32 << 20 }
             if type?.type == sweep.type && type?.subtype == sweep.subtype { return 32 << 20 }
             if type?.type == interface.type && type?.subtype == interface.subtype { return 32 << 20 }
+            if type?.type == coverage.type && type?.subtype == coverage.subtype { return 32 << 20 }
+            if type?.type == conformance.type && type?.subtype == conformance.subtype { return 32 << 20 }
+            if type?.type == usage.type && type?.subtype == usage.subtype { return 32 << 20 }
             if type?.type == harness.type && type?.subtype == harness.subtype { return 8 << 20 }
             if type?.type == placement.type && type?.subtype == placement.subtype { return 8 << 20 }
             return nil
@@ -38,6 +53,7 @@
 
         public static func serves(_ path: Swift.String) -> Swift.Bool {
             path == readings || path == sweeps || path == harnesses || path == placements || path == interfaces
+                || path == coverages || path == conformances || path == unused
         }
     }
 
@@ -85,6 +101,18 @@
 
                 case Hook.interfaces:
                     let written = try await self.interfaced(body)
+                    return Self.json(.created, .object([("symbols", .number(Swift.Int(clamping: written)))]))
+
+                case Hook.coverages:
+                    let written = try await self.covered(body)
+                    return Self.json(.created, .object([("functions", .number(Swift.Int(clamping: written)))]))
+
+                case Hook.conformances:
+                    let written = try await self.conformed(body)
+                    return Self.json(.created, .object([("answers", .number(Swift.Int(clamping: written)))]))
+
+                case Hook.unused:
+                    let written = try await self.unused(body)
                     return Self.json(.created, .object([("symbols", .number(Swift.Int(clamping: written)))]))
 
                 case Hook.placements:

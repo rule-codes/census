@@ -220,6 +220,72 @@
     }
 
     extension Census.Refresh {
+        public func covered(_ bytes: [Swift.UInt8]) async throws(Census.Refresh.Failure) -> Cardinal {
+            let coverage: Census.Coverage
+            do throws(Census.Inventory.Error) {
+                coverage = try Census.Coverage(parsing: bytes)
+            } catch {
+                throw .document("\(error)")
+            }
+            if hides(coverage.repository.underlying) {
+                throw .refused("\(coverage.repository.underlying) is no repository of this census")
+            }
+            let written: Cardinal
+            do throws(ISO.`9075`.Error) {
+                written = try await Census.Store(database).record(coverage)
+            } catch {
+                throw .database("\(error)")
+            }
+            say("census: the coverage of \(coverage.repository.underlying) at \(coverage.head) wrote \(written) functions")
+            return written
+        }
+    }
+
+    extension Census.Refresh {
+        public func conformed(_ bytes: [Swift.UInt8]) async throws(Census.Refresh.Failure) -> Cardinal {
+            let conformances: Census.Conformances
+            do throws(Census.Inventory.Error) {
+                conformances = try Census.Conformances(parsing: bytes)
+            } catch {
+                throw .document("\(error)")
+            }
+            if hides(conformances.repository.underlying) {
+                throw .refused("\(conformances.repository.underlying) is no repository of this census")
+            }
+            let written: Cardinal
+            do throws(ISO.`9075`.Error) {
+                written = try await Census.Store(database).record(conformances)
+            } catch {
+                throw .database("\(error)")
+            }
+            say("census: the conformances of \(conformances.repository.underlying) at \(conformances.head) wrote \(written) answers")
+            return written
+        }
+    }
+
+    extension Census.Refresh {
+        public func unused(_ bytes: [Swift.UInt8]) async throws(Census.Refresh.Failure) -> Cardinal {
+            let unused: Census.Unused
+            do throws(Census.Inventory.Error) {
+                unused = try Census.Unused(parsing: bytes)
+            } catch {
+                throw .document("\(error)")
+            }
+            if hides(unused.repository.underlying) {
+                throw .refused("\(unused.repository.underlying) is no repository of this census")
+            }
+            let written: Cardinal
+            do throws(ISO.`9075`.Error) {
+                written = try await Census.Store(database).record(unused)
+            } catch {
+                throw .database("\(error)")
+            }
+            say("census: the unused of \(unused.repository.underlying) at \(unused.head) wrote \(written) symbols")
+            return written
+        }
+    }
+
+    extension Census.Refresh {
         public func harnessed(_ bytes: [Swift.UInt8]) async throws(Census.Refresh.Failure) -> Cardinal {
             let harness: Census.Harness
             do throws(Census.Inventory.Error) {

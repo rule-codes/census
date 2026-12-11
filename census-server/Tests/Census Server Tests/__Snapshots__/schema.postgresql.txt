@@ -22,6 +22,40 @@ column checks 005 since timestamp with time zone NOT NULL
 column checks 006 detail text NOT NULL
 column checks 007 run text NOT NULL
 column checks 008 at timestamp with time zone NOT NULL
+column conformanceAnswers 001 repository text NOT NULL
+column conformanceAnswers 002 ordinal integer NOT NULL
+column conformanceAnswers 003 target text NOT NULL
+column conformanceAnswers 004 type text NOT NULL
+column conformanceAnswers 005 conformance text NOT NULL
+column conformanceAnswers 006 state text NOT NULL
+column conformanceAnswers 007 frozen boolean NOT NULL
+column conformanceAnswers 008 generic boolean NOT NULL
+column conformanceAnswers 009 finding text NOT NULL
+column conformanceAnswers 010 message text NOT NULL
+column conformances 001 repository text NOT NULL
+column conformances 002 head text NOT NULL
+column conformances 003 platform text NOT NULL
+column conformances 004 run text NOT NULL
+column conformances 005 at timestamp with time zone NOT NULL
+column conformances 006 state text NOT NULL
+column conformances 007 types integer NOT NULL
+column coverageFunctions 001 repository text NOT NULL
+column coverageFunctions 002 ordinal integer NOT NULL
+column coverageFunctions 003 target text NOT NULL
+column coverageFunctions 004 name text NOT NULL
+column coverageFunctions 005 file text NOT NULL
+column coverageFunctions 006 line integer NOT NULL
+column coverageFunctions 007 count integer NOT NULL
+column coverageFunctions 008 state text NOT NULL
+column coverages 001 repository text NOT NULL
+column coverages 002 head text NOT NULL
+column coverages 003 platform text NOT NULL
+column coverages 004 run text NOT NULL
+column coverages 005 at timestamp with time zone NOT NULL
+column coverages 006 state text NOT NULL
+column coverages 007 lines integer NOT NULL
+column coverages 008 executedLines integer NOT NULL
+column coverages 009 passed boolean NOT NULL
 column declarations 001 revision integer NOT NULL
 column declarations 002 package text NOT NULL
 column declarations 003 target text NOT NULL
@@ -235,6 +269,19 @@ column targets 009 exposed boolean NOT NULL
 column targets 010 members integer NOT NULL
 column targets 011 gates text NOT NULL DEFAULT '[]'::text
 column targets 012 reads text NOT NULL DEFAULT '[]'::text
+column unused 001 repository text NOT NULL
+column unused 002 head text NOT NULL
+column unused 003 platform text NOT NULL
+column unused 004 run text NOT NULL
+column unused 005 at timestamp with time zone NOT NULL
+column unused 006 dependents text NOT NULL
+column unusedSymbols 001 repository text NOT NULL
+column unusedSymbols 002 ordinal integer NOT NULL
+column unusedSymbols 003 module text NOT NULL
+column unusedSymbols 004 name text NOT NULL
+column unusedSymbols 005 kind text NOT NULL
+column unusedSymbols 006 word text NOT NULL
+column unusedSymbols 007 dependents text NOT NULL
 column verdicts 001 report text NOT NULL
 column verdicts 002 key text NOT NULL
 column verdicts 003 verdict text NOT NULL
@@ -265,6 +312,10 @@ index allocationCountsRepository CREATE INDEX "allocationCountsRepository" ON pu
 index allocationUncountedRepository CREATE INDEX "allocationUncountedRepository" ON public."allocationUncounted" USING btree (repository)
 index checksKey CREATE UNIQUE INDEX "checksKey" ON public.checks USING btree (repository, head, kind)
 index checksLatest CREATE INDEX "checksLatest" ON public.checks USING btree (repository, kind, at)
+index conformanceAnswersKey CREATE UNIQUE INDEX "conformanceAnswersKey" ON public."conformanceAnswers" USING btree (repository, ordinal)
+index conformancesKey CREATE UNIQUE INDEX "conformancesKey" ON public.conformances USING btree (repository)
+index coverageFunctionsKey CREATE UNIQUE INDEX "coverageFunctionsKey" ON public."coverageFunctions" USING btree (repository, ordinal)
+index coveragesKey CREATE UNIQUE INDEX "coveragesKey" ON public.coverages USING btree (repository)
 index declarationsTarget CREATE INDEX "declarationsTarget" ON public.declarations USING btree (revision, package, target)
 index failuresPackage CREATE INDEX "failuresPackage" ON public.failures USING btree (revision, package)
 index harnessResultsKey CREATE UNIQUE INDEX "harnessResultsKey" ON public."harnessResults" USING btree (repository, tool)
@@ -303,3 +354,5 @@ index sweepsKind CREATE INDEX "sweepsKind" ON public.sweeps USING btree (kind, a
 index sweepsRun CREATE UNIQUE INDEX "sweepsRun" ON public.sweeps USING btree (run)
 index targetDependenciesPackage CREATE INDEX "targetDependenciesPackage" ON public."targetDependencies" USING btree (revision, package, target)
 index targetsKey CREATE UNIQUE INDEX "targetsKey" ON public.targets USING btree (revision, package, name)
+index unusedKey CREATE UNIQUE INDEX "unusedKey" ON public.unused USING btree (repository)
+index unusedSymbolsKey CREATE UNIQUE INDEX "unusedSymbolsKey" ON public."unusedSymbols" USING btree (repository, ordinal)

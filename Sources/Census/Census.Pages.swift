@@ -38,6 +38,9 @@ extension Census {
             func namesakes(run: Census.Run.ID?, atom: Census.Repository.ID?) async throws(Census.Absence) -> [Census.Namesake]
             func roles(run: Census.Run.ID?, role: Swift.String?) async throws(Census.Absence) -> [Census.Role]
             func symbols(repository: Census.Repository.ID) async throws(Census.Absence) -> Census.Interface
+            func coverage(repository: Census.Repository.ID) async throws(Census.Absence) -> Census.Coverage
+            func conformances(repository: Census.Repository.ID) async throws(Census.Absence) -> Census.Conformances
+            func unused(repository: Census.Repository.ID) async throws(Census.Absence) -> Census.Unused
         }
     }
 }

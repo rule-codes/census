@@ -99,6 +99,7 @@
             try await Census.Store(database).install()
             #expect(try await Census.Laws.roles(on: database) == [])
             #expect(try await Census.Laws.interface(on: database) == [])
+            #expect(try await Census.Laws.reports(on: database) == [])
             let roles: [Census.Role] = [
                 .init(holder: "rule-codes/html", class: .composition, description: "Use this package when you build HTML pages in Swift."),
                 .init(

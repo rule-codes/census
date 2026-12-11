@@ -13,6 +13,7 @@
             case sweep(Swift.String)
             case harness(Swift.String)
             case interface(Swift.String)
+            case report(Swift.String)
             case placement(Swift.String)
         }
     }

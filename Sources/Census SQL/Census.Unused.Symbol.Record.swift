@@ -1,0 +1,42 @@
+#if SQL
+    public import Cardinal
+    public import Census
+    public import SQL
+    import SQL_Macros
+    public import Tagged
+
+    extension Census.Unused.Symbol {
+        @Table("unusedSymbols")
+        public struct Record: SQL::SQL.Table, Equatable, Sendable {
+            public let repository: String
+            public let ordinal: Int
+            public let module: String
+            public let name: String
+            public let kind: String
+            public let word: String
+            public let dependents: String
+
+            public init(_ symbol: Census.Unused.Symbol, of repository: Census.Repository.ID, at ordinal: Cardinal) {
+                self.repository = repository.underlying.lowercased()
+                self.ordinal = Int(clamping: ordinal)
+                module = symbol.module
+                name = symbol.name
+                kind = symbol.kind
+                word = symbol.word
+                dependents = symbol.dependents.joined(separator: "\n")
+            }
+        }
+    }
+
+    extension Census.Unused.Symbol {
+        public init(_ record: Record) {
+            self.init(
+                module: record.module,
+                name: record.name,
+                kind: record.kind,
+                word: record.word,
+                dependents: record.dependents.isEmpty ? [] : record.dependents.split(separator: "\n").map(String.init)
+            )
+        }
+    }
+#endif

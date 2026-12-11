@@ -44,7 +44,8 @@ extension Census.Server.CLI.Post {
                 --kind harness sends each record of the harness to <census>/harness. \
                 --kind reading sends each document of census read to <census>, which stores it as a run. --kind placement \
                 sends each listing of census place to <census>/placement. --kind interface sends each record of census \
-                interface to <census>/interface. Each body is \
+                interface to <census>/interface. --kind coverage, conformances and unused send each record of census \
+                report of that kind to <census>/coverage, <census>/conformances and <census>/unused. Each body is \
                 signed with CENSUS_READING_SECRET in X-Hub-Signature-256. A record the census does not take is a warning \
                 and the command ends well, so that a sweep never fails on its post; with --strict, and always for \
                 documents and listings, the command fails when one was not taken or the secret is not set. One line per file goes to \
@@ -55,7 +56,7 @@ extension Census.Server.CLI.Post {
 
     public static var schema: Command::Command.Schema.Definition<Self> {
         .init {
-            Command::Command.Option(\.kind, name: .long(.literal("kind")), placeholder: "sweep|harness|reading|placement|interface", help: .init(abstract: "What the files are."))
+            Command::Command.Option(\.kind, name: .long(.literal("kind")), placeholder: "sweep|harness|reading|placement|interface|coverage|conformances|unused", help: .init(abstract: "What the files are."))
             Command::Command.Option(\.census, name: .long(.literal("census")), placeholder: "address", help: .init(abstract: "The census's hook."))
             Command::Command.Flag(\.strict, name: .long(.literal("strict")), help: .init(abstract: "Fail when a record was not taken."))
             Command::Command.Positional.Many(\.files, name: "files", placeholder: "file", help: .init(abstract: "The records or documents, in the order they are sent."))
@@ -63,14 +64,14 @@ extension Census.Server.CLI.Post {
     }
 
     public mutating func validate() throws(Command::Command.Error) {
-        guard ["sweep", "harness", "reading", "placement", "interface"].contains(kind) else {
-            throw .validationFailed(reason: "--kind is sweep, harness, reading, placement or interface")
+        guard ["sweep", "harness", "reading", "placement", "interface"].contains(kind) || Census.Server.CLI.Report.kinds.contains(kind) else {
+            throw .validationFailed(reason: "--kind is sweep, harness, reading, placement, interface, coverage, conformances or unused")
         }
     }
 
     public mutating func run() async throws(Command::Command.Error) {
         let sweep = kind == "sweep"
-        let strict = self.strict || kind == "reading" || kind == "placement" || kind == "interface"
+        let strict = self.strict || kind == "reading" || kind == "placement" || kind == "interface" || Census.Server.CLI.Report.kinds.contains(kind)
         guard let secret = Environment.read("CENSUS_READING_SECRET"), !secret.isEmpty else {
             Census.Server.CLI.say("::warning::the secret CENSUS_READING_SECRET is not set: nothing is posted")
             if strict { throw .exit(code: 1) }

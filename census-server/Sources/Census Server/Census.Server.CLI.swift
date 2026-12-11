@@ -12,6 +12,7 @@ extension Census.Server {
         case namesakes(Namesakes)
         case roles(Roles)
         case interface(Interface)
+        case report(Report)
         case shapes(Shapes)
         case runs(Runs)
         case tally(Tally)
@@ -121,6 +122,12 @@ extension Census.Server {
                         map: Self.interface
                     )
                     Command::Command.Subcommand.Case(
+                        "report",
+                        help: .init(abstract: "Write the record of a rule codes coverage, conformances or unused run, from its --json lines."),
+                        initial: { .init() },
+                        map: Self.report
+                    )
+                    Command::Command.Subcommand.Case(
                         "tally",
                         help: .init(abstract: "Print how many rows each table holds."),
                         initial: { .init() },
@@ -151,6 +158,10 @@ extension Census.Server {
             case .interface(var command):
                 try await command.run()
                 self = .interface(command)
+
+            case .report(var command):
+                try await command.run()
+                self = .report(command)
 
             case .roles(var command):
                 try await command.run()

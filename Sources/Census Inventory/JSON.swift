@@ -356,6 +356,111 @@
             ])
         }
 
+        public init(_ coverage: Census.Coverage) {
+            self = .object([
+                ("repository", .string(coverage.repository.underlying)),
+                ("sha", .string(coverage.head.rawValue)),
+                ("platform", .string(coverage.platform)),
+                ("run", .string(coverage.run)),
+                ("at", .number(Int(clamping: coverage.at.seconds))),
+                ("state", .string(coverage.state.rawValue)),
+                ("functions", .number(coverage.executed + coverage.never)),
+                ("executed", .number(coverage.executed)),
+                ("never executed", .number(coverage.never)),
+                ("absent", .number(coverage.absent)),
+                ("lines", .number(coverage.lines)),
+                ("lines executed", .number(coverage.executedLines)),
+                ("tests passed", .bool(coverage.passed)),
+                (
+                    "targets",
+                    .array(
+                        coverage.targets.map { target in
+                            JSON.object([
+                                ("target", .string(target)),
+                                (
+                                    "functions",
+                                    .array(
+                                        coverage.functions.filter { $0.target == target }.map { function in
+                                            JSON.object([
+                                                ("function", .string(function.name)),
+                                                ("file", .string(function.file)),
+                                                ("line", .number(function.line)),
+                                                ("count", .number(function.count)),
+                                                ("state", .string(function.state.rawValue)),
+                                            ])
+                                        }
+                                    )
+                                ),
+                            ])
+                        }
+                    )
+                ),
+            ])
+        }
+
+        public init(_ conformances: Census.Conformances) {
+            self = .object([
+                ("repository", .string(conformances.repository.underlying)),
+                ("sha", .string(conformances.head.rawValue)),
+                ("platform", .string(conformances.platform)),
+                ("run", .string(conformances.run)),
+                ("at", .number(Int(clamping: conformances.at.seconds))),
+                ("state", .string(conformances.state.rawValue)),
+                ("types", .number(conformances.types)),
+                ("possible and missing", .number(conformances.count("possible and missing"))),
+                ("declared and inferred", .number(conformances.count("declared and inferred"))),
+                ("unknown", .number(conformances.unknown)),
+                ("absent", .number(conformances.absent)),
+                (
+                    "answers",
+                    .array(
+                        conformances.answers.map { answer in
+                            JSON.object([
+                                ("target", .string(answer.target)),
+                                ("type", .string(answer.type)),
+                                ("conformance", .string(answer.conformance)),
+                                ("state", .string(answer.state)),
+                                ("frozen", .bool(answer.frozen)),
+                                ("generic", .bool(answer.generic)),
+                                ("finding", .string(answer.finding)),
+                                ("message", .string(answer.message)),
+                            ])
+                        }
+                    )
+                ),
+            ])
+        }
+
+        public init(_ unused: Census.Unused) {
+            self = .object([
+                ("repository", .string(unused.repository.underlying)),
+                ("sha", .string(unused.head.rawValue)),
+                ("platform", .string(unused.platform)),
+                ("run", .string(unused.run)),
+                ("at", .number(Int(clamping: unused.at.seconds))),
+                ("dependents", .array(unused.dependents.map(JSON.string))),
+                ("symbols", .number(unused.symbols.count)),
+                ("unused symbols", .number(unused.unused.count)),
+                ("names", .number(unused.names.count)),
+                ("unused names", .number(unused.unusedNames.count)),
+                (
+                    "entries",
+                    .array(
+                        unused.symbols.map { symbol in
+                            JSON.object([
+                                ("module", .string(symbol.module)),
+                                ("symbol", .string(symbol.name)),
+                                ("kind", .string(symbol.kind)),
+                                ("word", .string(symbol.word)),
+                                ("state", .string(symbol.dependents.isEmpty ? "unused" : "used")),
+                                ("dependents", .array(symbol.dependents.map(JSON.string))),
+                            ])
+                        }
+                    )
+                ),
+            ])
+        }
+
         public init(_ interface: Census.Interface) {
             self = .object([
                 ("repository", .string(interface.repository.underlying)),

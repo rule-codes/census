@@ -233,6 +233,77 @@
             await #expect(throws: Census.Refresh.Failure.self) { try await refresh.interfaced(Array(#"{"repository": "rule-codes/alpha"}"#.utf8)) }
         }
 
+        static func report(_ repository: String, _ lines: String) -> [UInt8] {
+            Array(
+                #"""
+                {"repository": "\#(repository)", "sha": "000000000000000000000000000000000000000b", "platform": "linux",
+                 "run": "https://invented.example/runs/4", "started": "2026-01-02T04:05:06Z", "lines": [\#(lines)]}
+                """#.utf8
+            )
+        }
+
+        static let coverage = """
+            {"target": "Alpha", "function": "Alpha.run()", "file": "Sources/Alpha/Alpha.swift", "line": 3, "count": 2, "state": "executed"},
+            {"target": "Alpha", "function": "Alpha.stop()", "file": "Sources/Alpha/Alpha.swift", "line": 9, "count": 0, "state": "never executed"},
+            {"target": "Alpha", "declaration": "Alpha.metal", "state": "absent"},
+            {"package": "alpha", "state": "red", "functions": 2, "executed": 1, "never executed": 1, "absent": 1,
+             "lines": 12, "lines executed": 8, "tests passed": true}
+            """
+
+        static let conformances = """
+            {"target": "Alpha", "type": "Alpha", "conformance": "Sendable", "state": "declared", "frozen": false, "generic": false, "finding": "declared and inferred"},
+            {"target": "Alpha", "type": "Alpha", "conformance": "Hashable", "state": "missing", "frozen": false, "generic": false, "finding": "possible and missing"},
+            {"target": "Alpha", "type": "Alpha.Pack", "state": "unknown", "message": "a type on its path has a value generic or a pack"},
+            {"package": "alpha", "state": "red", "types": 2, "possible and missing": 1, "declared and inferred": 1, "unknown": 1, "absent": 0}
+            """
+
+        static let unused = """
+            {"module": "Alpha", "symbol": "Alpha", "kind": "struct", "word": "Alpha", "state": "used", "dependents": ["rule-codes/beta"]},
+            {"module": "Alpha", "symbol": "Alpha.stop()", "kind": "method", "word": "stop", "state": "unused", "dependents": []},
+            {"package": "alpha", "dependents": ["rule-codes/beta"], "symbols": 2, "unused symbols": 1, "names": 2, "unused names": 1}
+            """
+
+        @Test func `a coverage record is kept as the repository's coverage`() async throws {
+            let database = try SQLite.Database()
+            try await Census.Store(database).install()
+            let refresh = Self.refresh(over: database)
+            #expect(try await refresh.covered(Self.report("rule-codes/alpha", Self.coverage)) == 3)
+            let coverage = try #require(try await Census.Store(database).coverage(repository: "rule-codes/alpha"))
+            #expect(coverage.state == .red)
+            #expect(coverage.functions.map(\.state) == [.executed, .never, .absent])
+            #expect(coverage.functions.map(\.name) == ["Alpha.run()", "Alpha.stop()", "Alpha.metal"])
+            #expect((coverage.lines, coverage.executedLines, coverage.passed) == (12, 8, true))
+            #expect(JSON(coverage)["never executed"] == .number(1))
+            await #expect(throws: Census.Refresh.Failure.self) { try await refresh.covered(Self.report("rule-codes/hidden", Self.coverage)) }
+            await #expect(throws: Census.Refresh.Failure.self) { try await refresh.covered(Self.report("rule-codes/alpha", "")) }
+        }
+
+        @Test func `a conformances record is kept as the repository's conformances`() async throws {
+            let database = try SQLite.Database()
+            try await Census.Store(database).install()
+            let refresh = Self.refresh(over: database)
+            #expect(try await refresh.conformed(Self.report("rule-codes/alpha", Self.conformances)) == 3)
+            let conformances = try #require(try await Census.Store(database).conformances(repository: "rule-codes/alpha"))
+            #expect(conformances.state == .red)
+            #expect(conformances.types == 2)
+            #expect(conformances.findings.map(\.conformance) == ["Sendable", "Hashable"])
+            #expect(conformances.unknown == 1)
+            #expect(conformances.answers.last?.conformance == "")
+            await #expect(throws: Census.Refresh.Failure.self) { try await refresh.conformed(Self.report("rule-codes/hidden", Self.conformances)) }
+        }
+
+        @Test func `an unused record is kept as the repository's unused names`() async throws {
+            let database = try SQLite.Database()
+            try await Census.Store(database).install()
+            let refresh = Self.refresh(over: database)
+            #expect(try await refresh.unused(Self.report("rule-codes/alpha", Self.unused)) == 2)
+            let unused = try #require(try await Census.Store(database).unused(repository: "rule-codes/alpha"))
+            #expect(unused.dependents == ["rule-codes/beta"])
+            #expect(unused.unused.map(\.name) == ["Alpha.stop()"])
+            #expect(unused.unusedNames == ["stop"])
+            await #expect(throws: Census.Refresh.Failure.self) { try await refresh.unused(Self.report("rule-codes/hidden", Self.unused)) }
+        }
+
         @Test func `a sweep that names a hidden repository, or no sweep, is not recorded`() async throws {
             let database = try SQLite.Database()
             try await Census.Store(database).install()

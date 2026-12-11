@@ -265,6 +265,39 @@
                     }
                     guard let interface else { throw .notFound }
                     return interface
+                },
+                coverage: { input throws(Census.Absence) in
+                    if Self.hides(hidden, input.repository) { throw .notFound }
+                    let held: Census.Coverage?
+                    do throws(ISO.`9075`.Error) {
+                        held = try await Census.Store(database).coverage(repository: input.repository)
+                    } catch {
+                        throw .unreadable
+                    }
+                    guard let held else { throw .notFound }
+                    return held
+                },
+                conformances: { input throws(Census.Absence) in
+                    if Self.hides(hidden, input.repository) { throw .notFound }
+                    let held: Census.Conformances?
+                    do throws(ISO.`9075`.Error) {
+                        held = try await Census.Store(database).conformances(repository: input.repository)
+                    } catch {
+                        throw .unreadable
+                    }
+                    guard let held else { throw .notFound }
+                    return held
+                },
+                unused: { input throws(Census.Absence) in
+                    if Self.hides(hidden, input.repository) { throw .notFound }
+                    let held: Census.Unused?
+                    do throws(ISO.`9075`.Error) {
+                        held = try await Census.Store(database).unused(repository: input.repository)
+                    } catch {
+                        throw .unreadable
+                    }
+                    guard let held else { throw .notFound }
+                    return held
                 }
             )
         }

@@ -97,6 +97,12 @@
                 " · "
                 HTML.a(href: .init(value: Census.Pages.address(interface: entry.repository))) { "Interface" }
                 " · "
+                HTML.a(href: .init(value: Census.Pages.address(coverage: entry.repository))) { "Coverage" }
+                " · "
+                HTML.a(href: .init(value: Census.Pages.address(conformances: entry.repository))) { "Conformances" }
+                " · "
+                HTML.a(href: .init(value: Census.Pages.address(unused: entry.repository))) { "Unused names" }
+                " · "
                 HTML.a(href: .init(value: Census.Pages.address(worklist: entry.repository))) { "Work list" }
             }
             HTML.h2 { "Use it" }

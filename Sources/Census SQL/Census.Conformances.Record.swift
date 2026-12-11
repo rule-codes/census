@@ -1,0 +1,31 @@
+#if SQL
+    public import Census
+    import Git
+    public import SQL
+    import SQL_Macros
+    import Tagged
+    public import Time
+
+    extension Census.Conformances {
+        @Table("conformances")
+        public struct Record: SQL::SQL.Table, Equatable, Sendable {
+            public let repository: String
+            public let head: String
+            public let platform: String
+            public let run: String
+            public let at: Time.Instant
+            public let state: String
+            public let types: Int
+
+            public init(_ conformances: Census.Conformances) {
+                repository = conformances.repository.underlying.lowercased()
+                head = conformances.head.rawValue
+                platform = conformances.platform
+                run = conformances.run
+                at = conformances.at
+                state = conformances.state.rawValue
+                types = conformances.types
+            }
+        }
+    }
+#endif

@@ -303,6 +303,36 @@
                         copy: Census.Pages.address(interface: interface.repository, form: .json),
                         content: Census.HTML.Interface(interface)
                     )
+                },
+                coverage: { application in
+                    let held = try await application.run(on: pages)
+                    if json { return Self.copy(JSON(held)) }
+                    return Self.page(
+                        in: setting,
+                        title: "Coverage of \(held.repository.underlying)",
+                        copy: Census.Pages.address(coverage: held.repository, form: .json),
+                        content: Census.HTML.Coverage(held)
+                    )
+                },
+                conformances: { application in
+                    let held = try await application.run(on: pages)
+                    if json { return Self.copy(JSON(held)) }
+                    return Self.page(
+                        in: setting,
+                        title: "Conformances of \(held.repository.underlying)",
+                        copy: Census.Pages.address(conformances: held.repository, form: .json),
+                        content: Census.HTML.Conformances(held)
+                    )
+                },
+                unused: { application in
+                    let held = try await application.run(on: pages)
+                    if json { return Self.copy(JSON(held)) }
+                    return Self.page(
+                        in: setting,
+                        title: "Unused public names of \(held.repository.underlying)",
+                        copy: Census.Pages.address(unused: held.repository, form: .json),
+                        content: Census.HTML.Unused(held)
+                    )
                 }
             )
             do {

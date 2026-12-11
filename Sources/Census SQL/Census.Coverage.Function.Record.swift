@@ -1,0 +1,39 @@
+#if SQL
+    public import Cardinal
+    public import Census
+    public import SQL
+    import SQL_Macros
+    public import Tagged
+
+    extension Census.Coverage.Function {
+        @Table("coverageFunctions")
+        public struct Record: SQL::SQL.Table, Equatable, Sendable {
+            public let repository: String
+            public let ordinal: Int
+            public let target: String
+            public let name: String
+            public let file: String
+            public let line: Int
+            public let count: Int
+            public let state: String
+
+            public init(_ function: Census.Coverage.Function, of repository: Census.Repository.ID, at ordinal: Cardinal) {
+                self.repository = repository.underlying.lowercased()
+                self.ordinal = Int(clamping: ordinal)
+                target = function.target
+                name = function.name
+                file = function.file
+                line = function.line
+                count = function.count
+                state = function.state.rawValue
+            }
+        }
+    }
+
+    extension Census.Coverage.Function {
+        public init?(_ record: Record) {
+            guard let state = State(rawValue: record.state) else { return nil }
+            self.init(target: record.target, name: record.name, file: record.file, line: record.line, count: record.count, state: state)
+        }
+    }
+#endif
