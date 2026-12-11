@@ -7,7 +7,7 @@
     public import Tagged
 
     extension Census {
-        public struct Rules<Database: ISO.`9075`.Reader>: Sendable {
+        @frozen public struct Rules<Database: ISO.`9075`.Reader>: Sendable {
             public let database: Database
 
             public init(_ database: Database) {
@@ -359,6 +359,21 @@
                 guard let asked else { return [] }
                 return try Self.namesakes(of: asked, on: connection)
             }
+        }
+
+        public func settled(in run: Census.Run.ID? = nil) async throws(ISO.`9075`.Error) -> [Census.Settled] {
+            try await database.read { connection throws(ISO.`9075`.Error) in
+                let asked = if let run { run } else { try Self.latest(on: connection) }
+                guard let asked else { return [] }
+                return try Self.settled(of: asked, on: connection)
+            }
+        }
+
+        public static func settled(
+            of run: Census.Run.ID,
+            on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
+        ) throws(ISO.`9075`.Error) -> [Census.Settled] {
+            Census.Settled.ordered(try Census.Settled.statement(of: run).fetch.all(connection).compactMap(Census.Settled.init))
         }
 
         public func verdicts() async throws(ISO.`9075`.Error) -> [Census.Verdict] {

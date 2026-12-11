@@ -13,7 +13,6 @@
 
     @Suite
     struct `Census.Reader.Walker Tests` {
-        /// What the walker reads from `source`, as a file of an invented target.
         static func facts(_ source: Swift.String) -> Census.Reader.Facts {
             Census.Reader.Walker.facts(
                 source: source,
@@ -54,6 +53,31 @@
                     == ["Either"]
             )
             #expect(Census.Reader.Gate.traits(of: [.gated(["Either"]), .open], declared: ["Either"]) == [])
+        }
+
+        @Test
+        func `a type records whether it is frozen, whether it stays unfrozen, and its layout`() {
+            let facts = Self.facts(
+                """
+                @frozen public struct Point<Scalar> {
+                    public var x: Scalar
+                    public let y: Swift.Int
+                    public var sum: Int { 0 }
+                    public static let zero = 0
+                }
+                // UNFROZEN: a registry that gains codes.
+                public enum Code { case a, b(Int), c(value: String) }
+                @_fixed_layout public enum Empty {}
+                """
+            )
+            #expect(facts.declarations.map(\.isFrozen) == [true, false, true])
+            #expect(facts.declarations.map(\.staysUnfrozen) == [false, true, false])
+            #expect(facts.declarations.map(\.hasLayout) == [true, true, false])
+            #expect(
+                facts.declarations.map { $0.layout(of: facts.members) } == [
+                    "x: $0, y: Int", "a, b(Int), c(value: String)", "",
+                ]
+            )
         }
 
         @Test

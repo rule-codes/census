@@ -7,11 +7,9 @@
     extension Census.Reader.Walker {
         final class Visitor: SyntaxVisitor {
             var facts = Census.Reader.Facts()
-            /// How often each member name is used.
             var uses: [Swift.String: Swift.Int] = [:]
             let location: Census.Reader.Walker.Location
             var scopes: [Scope] = []
-            /// Whether each visited scope-bearing declaration pushed a scope.
             var pushed: [Swift.Bool] = []
             let converter: SourceLocationConverter
 
@@ -29,7 +27,6 @@
                 scopes.last { $0.kind != .generics }?.moduleSelector ?? ""
             }
 
-            /// The requirements of the extension that encloses what is declared here, when one does.
             var requirements: Swift.String {
                 scopes.last { $0.kind == .extension }?.requirements ?? ""
             }
@@ -139,7 +136,6 @@
             }
             override func visitPost(_ node: TypeAliasDeclSyntax) { pop() }
 
-            /// A macro is declared at a path as a type is, and brings its generic parameters into scope for its head.
             override func visit(_ node: MacroDeclSyntax) -> SyntaxVisitorContinueKind {
                 if !Self.inBody(Syntax(node)) {
                     facts.declarations.append(
@@ -396,6 +392,8 @@
                         stored: Cardinal(Swift.UInt(stored)),
                         inherits: Self.inherited(inheritance),
                         isInExtension: enclosing?.kind == .extension,
+                        isFrozen: Self.isFrozen(Syntax(node)),
+                        staysUnfrozen: Self.staysUnfrozen(Syntax(node)),
                         requirements: requirements,
                         module: moduleSelector,
                         condition: Self.condition(Syntax(node)),
@@ -415,9 +413,6 @@
                 pushed.append(true)
             }
 
-            /// Records a member that is not local to a body, at the line of
-            /// `node`, its name. An enum case and a protocol's requirement take
-            /// the access of their type.
             func member(
                 _ signature: Census.Reader.Walker.Signature,
                 at node: some SyntaxProtocol,
@@ -475,9 +470,6 @@
                 if pushed.popLast() == true { scopes.removeLast() }
             }
 
-            /// The written access level; else the one written on the
-            /// enclosing extension (`private` there is `fileprivate`); else
-            /// `internal`.
             func effectiveAccess(_ modifiers: DeclModifierListSyntax) -> Census.Access {
                 if let written = Self.access(modifiers) { return written }
                 if let enclosing = scopes.last, enclosing.kind == .extension, let inherited = enclosing.access {
@@ -501,7 +493,6 @@
             return first.properties.isUppercase
         }
 
-        /// The chain a type names: `(module, ["A", "B"])` for `Module::A<X>.B`.
         static func chain(_ type: TypeSyntax) -> (Swift.String, [Swift.String])? {
             if let identifier = type.as(IdentifierTypeSyntax.self) {
                 return (identifier.moduleSelector.map { strip($0.moduleName.text) } ?? "", [strip(identifier.name.text)])
@@ -516,8 +507,6 @@
             return nil
         }
 
-        /// The written access level, or none. `open` is public; a setter's
-        /// own level (`private(set)`) is not the declaration's.
         static func access(_ modifiers: DeclModifierListSyntax) -> Census.Access? {
             for modifier in modifiers where modifier.detail == nil {
                 if modifier.name.text == "open" { return .public }
@@ -544,7 +533,6 @@
                 || declaration.is(ProtocolDeclSyntax.self) || declaration.is(TypeAliasDeclSyntax.self)
         }
 
-        /// The member declarations of a body, with every `#if` clause opened.
         static func members(_ block: MemberBlockSyntax) -> [DeclSyntax] {
             var result: [DeclSyntax] = []
             func collect(_ list: MemberBlockItemListSyntax) {
@@ -562,8 +550,22 @@
             return result
         }
 
-        /// The stored instance properties one `var` or `let` declares: each
-        /// binding without accessors, or with only observers.
+        static func isFrozen(_ node: Syntax) -> Swift.Bool {
+            guard let attributes = node.asProtocol((any WithAttributesSyntax).self)?.attributes else { return false }
+            return attributes.contains { element in
+                guard let attribute = element.as(AttributeSyntax.self) else { return false }
+                let name = attribute.attributeName.trimmedDescription
+                return name == "frozen" || name == "_fixed_layout"
+            }
+        }
+
+        static func staysUnfrozen(_ node: Syntax) -> Swift.Bool {
+            node.leadingTrivia.contains { piece in
+                guard case .lineComment(let text) = piece else { return false }
+                return text.dropFirst(2).drop { $0 == " " }.hasPrefix("UNFROZEN:")
+            }
+        }
+
         static func storedBindings(_ variable: VariableDeclSyntax) -> Swift.Int {
             if variable.modifiers.contains(where: { ["static", "class"].contains($0.name.text) }) { return 0 }
             return variable.bindings.filter { binding in
@@ -577,7 +579,6 @@
             }.count
         }
 
-        /// Whether `node` sits inside a function, accessor or closure body.
         static func inBody(_ node: Syntax) -> Swift.Bool {
             var current = node
             while let parent = current.parent {
@@ -589,8 +590,6 @@
             return false
         }
 
-        /// Whether `node` is local: anywhere inside a function, accessor or
-        /// closure body, a local type's members included.
         static func local(_ node: Syntax) -> Swift.Bool {
             var current = node
             while let parent = current.parent {
@@ -601,7 +600,6 @@
             return false
         }
 
-        /// Whether `node` is declared directly in a protocol's body.
         static func requirement(_ node: Syntax) -> Swift.Bool {
             var current = node
             while let parent = current.parent {
@@ -611,7 +609,6 @@
             return false
         }
 
-        /// Whether `node` is what a call calls, generic arguments aside.
         static func called(_ node: Syntax) -> Swift.Bool {
             var current = node
             if let parent = current.parent?.as(GenericSpecializationExprSyntax.self), parent.expression.id == current.id {
@@ -620,16 +617,12 @@
             return current.parent?.as(FunctionCallExprSyntax.self)?.calledExpression.id == current.id
         }
 
-        /// A name as a reference writes it: `name`, or `name(a:_:)` when it
-        /// carries argument labels.
         static func spelled(_ reference: DeclReferenceExprSyntax) -> Swift.String {
             let name = strip(reference.baseName.text)
             guard let labels = reference.argumentNames else { return name }
             return name + Census.Reader.Walker.Signature.labels(labels.arguments.map(\.name.text))
         }
 
-        /// The member whose head names the type at `node`, spelled as a reference; empty when `position` is no place in
-        /// a member's head, or the member is local to a body.
         static func member(heading node: Syntax, at position: Census.Reference.Position) -> Swift.String {
             switch position {
             case .parameter, .return, .stored, .case, .genericArgument, .constraint, .other: break
@@ -660,7 +653,6 @@
             return ""
         }
 
-        /// Where, outside a body, a type is named.
         static func position(_ node: Syntax) -> Census.Reference.Position {
             if inBody(node) { return .body }
             var current = node
@@ -701,8 +693,6 @@
             return .other
         }
 
-        /// The text of the enclosing `#if` clause chain, outermost first:
-        /// `A`, `!(A) && B` for an `#elseif B`, `!(A) && !(B)` for an `#else`.
         static func condition(_ node: Syntax) -> Swift.String {
             var parts: [Swift.String] = []
             var current = node

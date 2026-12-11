@@ -120,6 +120,77 @@
             #expect(Census.Role.filtered(roles, hiding: { $0 == "rule-codes/lock" }).map(\.name) == ["html", "lock-free", "contract", "interface"])
         }
 
+        @Test func `a frozen type whose layout changes breaks the rule until it is restored or unfrozen`() async throws {
+            let database = try SQLite.Database()
+            let store = Census.Store(database)
+            try await store.install()
+            let rules = Census.Rules(database)
+            func findings(_ commit: Swift.Int, frozen: Swift.Bool, stored: [Swift.String]) async throws -> [Census.Finding] {
+                let reading = Census.Run.Reading(
+                    name: "point \(commit)",
+                    at: .init(secondsSinceUnixEpoch: Swift.Int64(commit)),
+                    revisions: [Self.point(commit, frozen: frozen, stored: stored)]
+                )
+                return try await rules.findings(of: [.frozenLayoutChange], in: try await store.ingest(reading).run)
+            }
+            let changed = Census.Finding(rule: .frozenLayoutChange, package: "rule-codes/point", detail: "Point: frozen as (x: Double), now (x: Double, y: Double)")
+            #expect(try await findings(1, frozen: true, stored: ["x"]) == [])
+            #expect(try await findings(2, frozen: true, stored: ["x", "y"]) == [changed])
+            #expect(try await findings(3, frozen: true, stored: ["x", "y"]) == [changed])
+            #expect(try await findings(4, frozen: true, stored: ["x"]) == [])
+            #expect(try await findings(5, frozen: false, stored: ["x", "y"]) == [])
+            #expect(try await findings(6, frozen: true, stored: ["x", "y"]) == [])
+            #expect(try await findings(7, frozen: false, stored: ["x"]) == [])
+        }
+
+        @Test func `a type that kept its layout over enough heads and is not frozen is settled`() async throws {
+            let database = try SQLite.Database()
+            let store = Census.Store(database)
+            try await store.install()
+            let rules = Census.Rules(database)
+            func settled(_ commit: Swift.Int, frozen: Swift.Bool = false, stays: Swift.Bool = false) async throws -> [Census.Settled] {
+                let reading = Census.Run.Reading(
+                    name: "point \(commit)",
+                    at: .init(secondsSinceUnixEpoch: Swift.Int64(commit)),
+                    revisions: [Self.point(commit, frozen: frozen, staysUnfrozen: stays, stored: ["x", "y"])]
+                )
+                return try await rules.settled(in: try await store.ingest(reading).run)
+            }
+            for commit in 1..<Census.Settled.heads { #expect(try await settled(commit) == []) }
+            let point = Census.Settled(repository: "rule-codes/point", path: "Point", kind: .struct, layout: "x: Double, y: Double", heads: Census.Settled.heads)
+            #expect(try await settled(Census.Settled.heads) == [point])
+            #expect(try await settled(Census.Settled.heads + 1, stays: true) == [])
+            #expect(try await settled(Census.Settled.heads + 2, frozen: true) == [])
+        }
+
+        static func point(_ commit: Swift.Int, frozen: Swift.Bool, staysUnfrozen: Swift.Bool = false, stored: [Swift.String]) -> Census.Revision.Facts {
+            var facts = Census.Revision.Facts.invented(
+                organization: "rule-codes",
+                name: "point",
+                commit: .invented(Swift.UInt(commit)),
+                class: .atom,
+                products: ["Point"],
+                targets: ["Point"],
+                types: []
+            )
+            let package = facts.packages[0].id
+            facts.declarations = [
+                .init(
+                    package: package,
+                    target: "Point",
+                    path: "Point",
+                    stored: Cardinal(Swift.UInt(stored.count)),
+                    isFrozen: frozen,
+                    staysUnfrozen: staysUnfrozen,
+                    file: "Sources/Point/Point.swift"
+                )
+            ]
+            facts.members = stored.map {
+                .init(package: package, target: "Point", owner: "Point", kind: .var, name: $0, result: "Double", isStored: true, file: "Sources/Point/Point.swift")
+            }
+            return facts
+        }
+
         @Test func `a fork whose upstream has a newer version than it matches is a stale fork`() async throws {
             let database = try SQLite.Database()
             let store = Census.Store(database)

@@ -1,5 +1,5 @@
 extension Census.Rule {
-    public enum Action: String, CaseIterable, Hashable, Sendable {
+    @frozen public enum Action: String, CaseIterable, Hashable, Sendable {
         case uncycle = "break the cycle: a package cycle is allowed only for glue behind a trait"
         case nest = "nest the type under a path the package owns, or use the owner's"
         case fold = "fold the package into its parent"
@@ -13,6 +13,7 @@ extension Census.Rule {
         case boundary = "respect the layer boundary: depend only on upstream libraries or another product's core and Remote"
         case deduplicate = "reuse the upstream declaration, or move the shared type into a library"
         case match = "bring the fork to the upstream's newest version, and state the version it then matches"
+        case restore = "restore the layout it was frozen with, or remove @frozen and freeze it again once census has read it unfrozen"
     }
 }
 
@@ -32,6 +33,7 @@ extension Census.Rule.Action {
         case .productBoundary: self = .boundary
         case .duplicateDownstream: self = .deduplicate
         case .staleFork: self = .match
+        case .frozenLayoutChange: self = .restore
         }
     }
 }

@@ -21,6 +21,7 @@
             case .productBoundary: productBoundary(in: run)
             case .duplicateDownstream: duplicateDownstream(in: run)
             case .staleFork: staleFork(in: run)
+            case .frozenLayoutChange: frozenLayoutChange(in: run)
             }
         }
 
@@ -328,6 +329,24 @@
                     AND f."matches" IS NOT NULL
                     AND f."latest" IS NOT NULL
                     AND f."matches" <> f."latest"
+                """,
+                as: Census.Finding.Record.self
+            )
+        }
+
+        static func frozenLayoutChange(in run: Census.Run.ID) -> Census.Finding.Statement {
+            #sql(
+                """
+                SELECT DISTINCT \(bind: Census.Rule.frozenLayoutChange.description) AS "rule", y."package" AS "package",
+                    y."path" || CASE WHEN y."requirements" = '' THEN '' ELSE ' where ' || y."requirements" END
+                        || ': frozen as (' || l."layout" || '), now (' || y."layout" || ')' AS "detail"
+                FROM \(Census.Declaration.Record.self) y
+                JOIN \(Census.Run.Member.self) m ON m."revision" = y."revision" AND m."run" = \(bind: run.underlying)
+                JOIN \(Census.Revision.Record.self) r ON r."id" = y."revision"
+                JOIN \(Census.Declaration.Layout.self) l
+                    ON l."repository" = r."repository" AND l."package" = y."package" AND l."path" = y."path"
+                    AND l."requirements" = y."requirements"
+                WHERE y."isFrozen" AND l."isFrozen" AND l."layout" <> y."layout"
                 """,
                 as: Census.Finding.Record.self
             )

@@ -120,6 +120,11 @@
                     _ = try connection.execute(statement.query)
                 }
             }
+            migrator.register("Census 23") { (connection: borrowing Database.Connection) throws(ISO.`9075`.Error) in
+                for statement in Census_Schema.Version23.statements {
+                    _ = try connection.execute(statement.query)
+                }
+            }
             return migrator
         }
     }

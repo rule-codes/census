@@ -36,6 +36,7 @@ extension Census {
             func thinning(run: Census.Run.ID?, repository: Census.Repository.ID?) async throws(Census.Absence) -> Census.Thinning
             func shapes(run: Census.Run.ID?, repository: Census.Repository.ID?) async throws(Census.Absence) -> Census.Shape.Report
             func namesakes(run: Census.Run.ID?, atom: Census.Repository.ID?) async throws(Census.Absence) -> [Census.Namesake]
+            func settled(run: Census.Run.ID?, repository: Census.Repository.ID?) async throws(Census.Absence) -> [Census.Settled]
             func roles(run: Census.Run.ID?, role: Swift.String?) async throws(Census.Absence) -> [Census.Role]
             func symbols(repository: Census.Repository.ID) async throws(Census.Absence) -> Census.Interface
             func coverage(repository: Census.Repository.ID) async throws(Census.Absence) -> Census.Coverage

@@ -70,8 +70,8 @@
             .failures: #"[{"package":"invented/swift-alpha/Examples/Broken","reason":"invented"}]"#,
             .types: """
             [
-            {"id":1,"package":"invented/swift-alpha","target":"Alpha","path":"Alpha","name":"Alpha","kind":"enum","access":"public","generic_parameters":"","associated_types":"","cases":2,"stored_properties":0,"inherits":"Sendable","aliased":"","in_extension":false,"where_clause":"","module_selector":"","condition":"","file":"Sources/Alpha/Alpha.swift","line":3},
-            {"id":2,"package":"invented/swift-alpha-beta","target":"Alpha Beta","path":"Alpha.Beta","name":"Beta","kind":"struct","access":"public","generic_parameters":"","associated_types":"","cases":-1,"stored_properties":1,"inherits":"","aliased":"","in_extension":true,"where_clause":"Tag: Sendable","module_selector":"","condition":"","file":"Sources/Alpha Beta/Alpha.Beta.swift","line":4}
+            {"id":1,"package":"invented/swift-alpha","target":"Alpha","path":"Alpha","name":"Alpha","kind":"enum","access":"public","generic_parameters":"","associated_types":"","cases":2,"stored_properties":0,"inherits":"Sendable","aliased":"","in_extension":false,"frozen":false,"stays_unfrozen":false,"where_clause":"","module_selector":"","condition":"","file":"Sources/Alpha/Alpha.swift","line":3},
+            {"id":2,"package":"invented/swift-alpha-beta","target":"Alpha Beta","path":"Alpha.Beta","name":"Beta","kind":"struct","access":"public","generic_parameters":"","associated_types":"","cases":-1,"stored_properties":1,"inherits":"","aliased":"","in_extension":true,"frozen":true,"stays_unfrozen":false,"where_clause":"Tag: Sendable","module_selector":"","condition":"","file":"Sources/Alpha Beta/Alpha.Beta.swift","line":4}
             ]
             """,
         ]
@@ -170,7 +170,7 @@
         @Test func `a type's name keeps a dot its path cannot show`() throws {
             var text = Self.text
             text[.types] =
-                #"[{"id":1,"package":"invented/swift-alpha","target":"Alpha","path":"Alpha.Beta.Gamma","name":"Beta.Gamma","kind":"struct","access":"public","generic_parameters":"","associated_types":"","cases":-1,"stored_properties":0,"inherits":"","aliased":"","in_extension":false,"where_clause":"","module_selector":"","condition":"","file":"Sources/Alpha/Alpha.swift","line":3}]"#
+                #"[{"id":1,"package":"invented/swift-alpha","target":"Alpha","path":"Alpha.Beta.Gamma","name":"Beta.Gamma","kind":"struct","access":"public","generic_parameters":"","associated_types":"","cases":-1,"stored_properties":0,"inherits":"","aliased":"","in_extension":false,"frozen":false,"stays_unfrozen":false,"where_clause":"","module_selector":"","condition":"","file":"Sources/Alpha/Alpha.swift","line":3}]"#
             let reading = try Census.Run.Reading(Census.Inventory.Tables(text: text), name: "invented", at: .init(secondsSinceUnixEpoch: 0))
             #expect(reading.revisions[0].declarations.map(\.path) == [.init(["Alpha", "Beta.Gamma"])])
         }

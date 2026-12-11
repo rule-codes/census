@@ -3,7 +3,7 @@ import Package_Manager_Model
 public import Tagged
 
 extension Census.Revision {
-    public struct Facts: Hashable, Sendable {
+    @frozen public struct Facts: Hashable, Sendable {
         public let revision: Census.Revision
         public var `class`: Census.Repository.Class?
         public var description: String?
@@ -60,7 +60,7 @@ extension Census.Revision {
 }
 
 extension Census.Revision.Facts {
-    public static let version: Version = 9
+    public static let version: Version = 10
 
     public typealias Version = Tagged<Census.Revision.Facts, Int>
 }

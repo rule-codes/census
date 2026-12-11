@@ -216,6 +216,20 @@
             ])
         }
 
+        public init(settled: [Census.Settled]) {
+            self = .object([("settled", .array(settled.map(JSON.init)))])
+        }
+
+        public init(_ settled: Census.Settled) {
+            self.init([
+                ("repository", .text(settled.repository.underlying)),
+                ("path", .text(settled.path.description)),
+                ("kind", .init(word: settled.kind)),
+                ("layout", .text(settled.layout)),
+                ("heads", .number(settled.heads)),
+            ])
+        }
+
         public init(namesakes: [Census.Namesake]) {
             self = .object([("namesakes", .array(namesakes.map(JSON.init)))])
         }

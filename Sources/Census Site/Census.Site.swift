@@ -283,6 +283,17 @@
                         content: Census.HTML.Namesakes(namesakes)
                     )
                 },
+                settled: { application in
+                    let settled = try await application.run(on: pages)
+                    let input = application.input
+                    if json { return Self.copy(JSON(settled: settled)) }
+                    return Self.page(
+                        in: setting,
+                        title: input.repository.map { "Settled types of \($0.underlying)" } ?? "Settled types",
+                        copy: Census.Pages.address(settled: input.repository, run: input.run, form: .json),
+                        content: Census.HTML.Settled(settled)
+                    )
+                },
                 roles: { application in
                     let roles = try await application.run(on: pages)
                     let input = application.input

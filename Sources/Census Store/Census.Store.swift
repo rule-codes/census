@@ -14,7 +14,7 @@
     public import Time
 
     extension Census {
-        public struct Store<Database: ISO.`9075`.Database>: Sendable {
+        @frozen public struct Store<Database: ISO.`9075`.Database>: Sendable {
             public let database: Database
 
             public init(_ database: Database) {
@@ -100,6 +100,7 @@
             var requirements: [Census.Requirement.Record] = []
             var imports: [Census.Import.Record] = []
             var failures: [Census.Failure.Record] = []
+            var tracked: [Tracked] = []
             var seen: Set<Int> = []
             for facts in reading.revisions {
                 let key = Key(facts.revision)
@@ -115,7 +116,8 @@
                 seen.insert(id)
                 let revision = Census.Revision.ID(id)
                 joined.append(.init(run: run.id, revision: revision, repository: facts.revision.repository))
-                revisions.append(.init(facts, id: revision))
+                let stored = Census.Revision.Record(facts, id: revision)
+                revisions.append(stored)
                 packages += facts.packages.map { .init($0, of: facts.revision.repository.id, revision: revision) }
                 dependencies += facts.dependencies.map { .init($0, revision: revision) }
                 products += facts.products.map { .init($0, revision: revision) }
@@ -132,17 +134,29 @@
                 for member in facts.members {
                     owned[.init(package: member.package, target: member.target, path: member.owner), default: []].append(member)
                 }
-                declarations += facts.declarations
+                let declared: [Census.Declaration.Record] = facts.declarations
                     .filter { $0.access == .public }
                     .map {
                         let key = Census.Revision.Owner(package: $0.package, target: $0.target, path: $0.path)
+                        let members = owned[key] ?? []
                         return .init(
                             $0,
                             revision: revision,
                             repository: facts.revision.repository.id,
-                            shape: Census.Shape.text(of: $0, members: owned[key] ?? [])
+                            shape: Census.Shape.text(of: $0, members: members),
+                            layout: $0.hasLayout ? $0.layout(of: members) : ""
                         )
                     }
+                declarations += declared
+                if !facts.revision.dirty {
+                    tracked.append(
+                        .init(
+                            repository: facts.revision.repository.id.underlying,
+                            head: stored.head,
+                            declarations: declared.filter(\.hasLayout)
+                        )
+                    )
+                }
                 traits += facts.traits.map { .init($0, revision: revision) }
                 requirements += facts.requirements.map { .init($0, revision: revision) }
                 imports += facts.imports.map { .init($0, revision: revision) }
@@ -167,6 +181,7 @@
             try insert(requirements, on: connection)
             try insert(imports, on: connection)
             try insert(failures, on: connection)
+            try track(tracked, at: run.at, on: connection)
             return .init(run: run.id, stored: Cardinal(UInt(revisions.count)), known: Cardinal(UInt(joined.count - revisions.count)))
         }
 

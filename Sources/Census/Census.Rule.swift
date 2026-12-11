@@ -1,7 +1,7 @@
 import Tagged
 
 extension Census {
-    public enum Rule: String, CaseIterable, Hashable, Sendable {
+    @frozen public enum Rule: String, CaseIterable, Hashable, Sendable {
         case packageCycle = "package cycle"
         case duplicatePath = "duplicate path"
         case kindPackage = "kind package"
@@ -15,6 +15,7 @@ extension Census {
         case productBoundary = "product boundary"
         case duplicateDownstream = "duplicate downstream"
         case staleFork = "stale fork"
+        case frozenLayoutChange = "frozen layout change"
     }
 }
 

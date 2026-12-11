@@ -9,10 +9,6 @@
     import Version
 
     extension Census.Run.Reading {
-        /// The run an inventory's tables describe: each repository at its head, with the facts of its packages. A package
-        /// row must name a repository of the run, and every other row a package of the run. Text becomes a list or a path
-        /// here, once: a flat row holds a path dotted and a list joined. A repository's class is not the document's: the
-        /// store gives it the class census's inventory holds.
         public init(_ tables: Census.Inventory.Tables, name: Swift.String, at: Time.Instant) throws(Census.Inventory.Error) {
             var revisions: [Census.Revision.Facts] = []
             var repositories: [Swift.String: Int] = [:]
@@ -113,6 +109,8 @@
                         inherits: try row.types("inherits"),
                         aliased: try row.string("aliased"),
                         isInExtension: try row.bool("in_extension"),
+                        isFrozen: try row.bool("frozen"),
+                        staysUnfrozen: try row.bool("stays_unfrozen"),
                         requirements: try row.string("where_clause"),
                         module: try row.string("module_selector"),
                         condition: try row.string("condition"),
@@ -281,8 +279,6 @@
             self.init(name: name, at: at, revisions: revisions, resolved: resolved, unresolved: unresolved)
         }
 
-        /// The path a `types` row declares. Its `name` column is its last component as written, so a name that holds a
-        /// dot is kept whole; the names before it are the dotted rest.
         static func path(of row: Census.Inventory.Row) throws(Census.Inventory.Error) -> Census.Declaration.Path {
             let (path, name) = (try row.string("path"), try row.string("name"))
             if path == name { return .init([name]) }
@@ -290,8 +286,6 @@
             return .init(Census.Declaration.Path(dotted: path.dropLast(name.count + 1)).components + [name])
         }
 
-        /// The kind a `products` row states: a library with how it is linked, or an executable or a plugin with nothing
-        /// in `library_type`.
         static func kind(of row: Census.Inventory.Row) throws(Census.Inventory.Error) -> Package::Package.Manifest.Product.Kind {
             let (kind, library) = (try row.string("kind"), try row.string("library_type"))
             switch kind {
@@ -303,8 +297,6 @@
             }
         }
 
-        /// The repository a package path lies in: the one with the longest path that is the package's or a directory
-        /// above it. A package that failed has no row of its own to say.
         static func enclosing(_ package: Swift.String, in repositories: [Swift.String: Int]) -> Int? {
             var best: (length: Int, index: Int)?
             for (path, index) in repositories where package == path || package.hasPrefix(path + "/") {

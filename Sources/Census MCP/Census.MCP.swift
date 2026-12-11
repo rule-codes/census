@@ -46,7 +46,9 @@
                     census_thinning surfaces top-layer thinning opportunities: top-heavy downstream repositories (leaves, \
                     hosts, instances) and low-level modules imported repeatedly across downstream repositories. \
                     census_namesakes lists each public nested type whose last name has the concept of an atom that its \
-                    package does not take: a question whether the atom can be used, never a verdict. census_roles \
+                    package does not take: a question whether the atom can be used, never a verdict. census_settled \
+                    lists each public type of a library that is not frozen and kept its layout over several heads: a \
+                    question whether to freeze it. census_roles \
                     answers which package plays a role: each library with what it is for, and every other repository \
                     that declares its top-level name. census_interface gives the public interface of one repository at the \
                     head it was last read: every public declaration with its signature and its conformances, from the \
@@ -299,6 +301,13 @@
                     [run, ("atom", .object([("type", "string"), ("description", "owner/name of one atom, such as rule-codes/pair; every atom when not given.")]))]
                 ) { arguments throws(Refusal) in
                     .namesakes(.init(run: try Self.run(arguments), atom: Self.text(arguments["atom"]).map { Census.Repository.ID($0) }))
+                },
+                Self.tool(
+                    "census_settled",
+                    "Each public struct or enum with cases of a library that is not @frozen and kept its layout (stored properties, or cases) over \(Census.Settled.heads) heads of its repository or more, most heads first, with its layout. A question whether to freeze it, never a verdict. A type with a `// UNFROZEN:` comment before it is meant to change and is not listed.",
+                    [run, ("repository", .object([("type", "string"), ("description", "owner/name: only this repository's types; every library's when not given.")]))]
+                ) { arguments throws(Refusal) in
+                    .settled(.init(run: try Self.run(arguments), repository: Self.text(arguments["repository"]).map { Census.Repository.ID($0) }))
                 },
                 Self.tool(
                     "census_roles",
@@ -615,6 +624,9 @@
 
             case .namesakes(let application):
                 JSON(namesakes: try await pages.namesakes(run: application.input.run, atom: application.input.atom))
+
+            case .settled(let application):
+                JSON(settled: try await pages.settled(run: application.input.run, repository: application.input.repository))
 
             case .roles(let application):
                 JSON(roles: try await pages.roles(run: application.input.run, role: application.input.role))

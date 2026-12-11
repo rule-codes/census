@@ -245,6 +245,21 @@
                     }
                     return Census.Namesake.filtered(result, hiding: { Self.hides(hidden, $0) }, atom: input.atom)
                 },
+                settled: { input throws(Census.Absence) in
+                    if let repository = input.repository, Self.hides(hidden, repository) { throw .notFound }
+                    if let run = input.run, try await !Self.runs(on: database).contains(where: { $0.id == run }) { throw .notFound }
+                    let result: [Census.Settled]
+                    do throws(ISO.`9075`.Error) {
+                        result = try await Census.Rules(database).settled(in: input.run)
+                    } catch {
+                        throw .unreadable
+                    }
+                    return result.filter { entry in
+                        guard !Self.hides(hidden, entry.repository) else { return false }
+                        guard let repository = input.repository else { return true }
+                        return repository.underlying.lowercased() == entry.repository.underlying.lowercased()
+                    }
+                },
                 roles: { input throws(Census.Absence) in
                     if let run = input.run, try await !Self.runs(on: database).contains(where: { $0.id == run }) { throw .notFound }
                     let result: [Census.Role]

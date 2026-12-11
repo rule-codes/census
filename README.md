@@ -235,6 +235,7 @@ of at most 100 runs. A command on the Mac keeps every run.
 | `unread manifest` | a manifest of a library that did not evaluate, outside a test fixture | why |
 | `class placement` | a composition that needs nothing beyond the atoms: its root package ships a target, takes no library but atoms, gated or not, takes no package outside the fleet, and imports no platform framework where its own model is declared | the class it can have, `atom` |
 | `private dependency` | a package of a public repository, root or nested, not a test fixture, that declares a dependency on a repository that is not public, also when only its tests take it | the dependency's repository |
+| `frozen layout change` | a `@frozen` struct or enum whose layout differs from the layout census held when it was frozen | the path, then the layout it was frozen with and the layout it has now |
 
 - **An edge.** A package takes a library when a regular target of it, not `… Test Support`, takes a product of that
   library. It is gated when every such target dependency names a trait, ungated otherwise. What only tests take is no
@@ -266,6 +267,22 @@ of at most 100 runs. A command on the Mac keeps every run.
   secondary dependencies and a top-level type's owner are asked by the lint, so census asks only what needs the
   fleet.
 - **A rule states its cases itself.** There is no list of exceptions: a finding is fixed, or the rule is made exact.
+
+### Frozen types
+
+`@frozen` says a type is designed to stay as it is. census holds each public type's layout across runs, in the table
+`layouts`: a struct's stored instance properties as `name: Type`, an enum's cases with their associated values, in the
+order they are declared. An enum without cases is a namespace and has no layout. A clean head that keeps a layout
+counts one head more; one that changes it starts again from that head, unless the type was and is `@frozen`: then
+census keeps the layout it was frozen with, and `frozen layout change` holds until the layout is restored or
+`@frozen` is removed. To change a frozen type on purpose, remove `@frozen`, push, and freeze it again once census has
+read it unfrozen.
+
+`Census.Settled` asks the other way round: each public struct or enum with cases of a library's shipped targets that
+is not `@frozen` and kept its layout over `Census.Settled.heads` heads in a row (5). It is a question, never a finding:
+freeze the type, or write a line comment that starts with `UNFROZEN:` before it, with the reason it stays open
+(`// UNFROZEN: a registry that gains codes.`). census reads that comment and no longer lists the type. The page is
+`/repositories/settled?repository=<owner>/<name>`, the tool `census_settled`.
 
 A dependency is matched to a repository by the `owner/name` its URL ends in; a path or registry dependency, and a
 dependency on a repository the run did not read, is no finding. So a manifest that still names a repository where it
@@ -302,6 +319,10 @@ database the caller opened.
 
 ## What is stored
 
+Schema version 23 adds `isFrozen`, `staysUnfrozen` and `layout` to `declarations`, and the table `layouts`: one row
+per type of a repository, keyed by repository, package, path and requirements, with the layout census holds, whether
+it was frozen, the last head read, how many heads in a row held the layout, and since when. It names no revision or
+run, so pruning leaves it; a type a repository no longer declares loses its row at the next clean head.
 Schema version 12 drops the layer: a revision keeps the class it states, one that stated only a layer gets the
 class it maps to, `library` is no class, and `layer`, `destination` and the table `governed` are dropped.
 Schema version 11 adds `placements`: one row per repository, unique by owner (lowercased) and name, with its
@@ -323,7 +344,7 @@ whether its repository's name claims its path; `exposed` on a target, whether a 
 `isFixture` on a package and on a failure. A target, a product, a trait and a dependency are unique by revision,
 package and name (identity).
 
-`Census.Revision.Facts.version` is the reader version, 7 since a repository states a class and no layer. A clean revision is one repository at one head read by one
+`Census.Revision.Facts.version` is the reader version, 10 since a declaration states whether it is frozen. A clean revision is one repository at one head read by one
 version, so bump it in the commit that changes a fact, how one is read, or a column derived at ingest: the next run
 reads every repository again, and earlier runs keep the revisions they read.
 Resolved and unresolved references are a run's, not a revision's, and are not stored; a reading carries them so the

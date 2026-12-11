@@ -75,6 +75,9 @@ TABLE "declarations"
   "enclosing" TEXT NOT NULL
   "claimed" BOOL NOT NULL
   "shape" TEXT NOT NULL
+  "isFrozen" BOOL NOT NULL
+  "staysUnfrozen" BOOL NOT NULL
+  "layout" TEXT NOT NULL
 TABLE "failures"
   "revision" INT NOT NULL
   "package" TEXT NOT NULL
@@ -124,6 +127,16 @@ TABLE "interfaces"
   "platform" TEXT NOT NULL
   "run" TEXT NOT NULL
   "at" TIMESTAMP NOT NULL
+TABLE "layouts"
+  "repository" TEXT NOT NULL
+  "package" TEXT NOT NULL
+  "path" TEXT NOT NULL
+  "requirements" TEXT NOT NULL
+  "layout" TEXT NOT NULL
+  "isFrozen" BOOL NOT NULL
+  "head" TEXT NOT NULL
+  "heads" INT NOT NULL
+  "since" TIMESTAMP NOT NULL
 TABLE "lint"
   "repository" TEXT NOT NULL
   "head" TEXT NOT NULL

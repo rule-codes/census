@@ -10,7 +10,7 @@
 
     extension Census.Declaration {
         @Table("declarations")
-        public struct Record: SQL::SQL.Table, Equatable, Sendable {
+        @frozen public struct Record: SQL::SQL.Table, Equatable, Sendable {
             public let revision: Int
             public let package: String
             public let target: String
@@ -22,14 +22,21 @@
             public let enclosing: String
             public let claimed: Bool
             public let shape: String
+            public let isFrozen: Bool
+            public let staysUnfrozen: Bool
+            public let layout: String
 
             public init(
                 _ declaration: Census.Declaration,
                 revision: Census.Revision.ID,
                 repository: Census.Repository.ID,
-                shape: String = ""
+                shape: String = "",
+                layout: String = ""
             ) {
                 self.shape = shape
+                self.layout = layout
+                isFrozen = declaration.isFrozen
+                staysUnfrozen = declaration.staysUnfrozen
                 self.revision = revision.underlying
                 package = declaration.package.underlying
                 target = declaration.target.underlying
@@ -41,6 +48,12 @@
                 enclosing = Package::Package.Concept(type: declaration.path.components.dropLast()).text
                 claimed = declaration.path.isClaimed(by: repository)
             }
+        }
+    }
+
+    extension Census.Declaration.Record {
+        public var hasLayout: Bool {
+            kind == Census.Declaration.Kind.struct.rawValue || (kind == Census.Declaration.Kind.enum.rawValue && (cases ?? 0) > 0)
         }
     }
 #endif

@@ -186,6 +186,10 @@
                 let atom = query["atom"].flatMap { $0.isEmpty ? nil : Census.Repository.ID($0) }
                 self.init(call: .namesakes(.init(run: run, atom: atom)), form: form)
 
+            case 1 where segments[0] == "settled":
+                let repository = query["repository"].flatMap { $0.isEmpty ? nil : Census.Repository.ID($0) }
+                self.init(call: .settled(.init(run: run, repository: repository)), form: form)
+
             case 1 where segments[0] == "roles":
                 self.init(call: .roles(.init(run: run, role: query["role"].flatMap { $0.isEmpty ? nil : $0 })), form: form)
 
@@ -356,6 +360,17 @@
             if let run { parameters.append("run=\(run.underlying)") }
             if let atom { parameters.append("atom=\(atom.underlying)") }
             return root + "/namesakes" + (form == .json ? ".json" : "") + (parameters.isEmpty ? "" : "?" + parameters.joined(separator: "&"))
+        }
+
+        public static func address(
+            settled repository: Census.Repository.ID?,
+            run: Census.Run.ID? = nil,
+            form: Form = .page
+        ) -> Swift.String {
+            var parameters: [Swift.String] = []
+            if let run { parameters.append("run=\(run.underlying)") }
+            if let repository { parameters.append("repository=\(repository.underlying)") }
+            return root + "/settled" + (form == .json ? ".json" : "") + (parameters.isEmpty ? "" : "?" + parameters.joined(separator: "&"))
         }
 
         public static func address(

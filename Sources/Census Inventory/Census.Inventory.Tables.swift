@@ -1,7 +1,7 @@
 #if Inventory
     public import Census
     public import File_System
-    import JSON
+    public import JSON
     import Tagged
     import Cardinal
     import Git
@@ -13,14 +13,12 @@
     import Version
 
     extension Census.Inventory {
-        /// The rows of each table, parsed and not yet read as facts.
-        public struct Tables: Sendable {
-            var rows: [Table: [JSON]]
+        @frozen public struct Tables: Sendable {
+            @usableFromInline var rows: [Table: [JSON]]
         }
     }
 
     extension Census.Inventory.Tables {
-        /// The tables from their JSON text. A table left out has no rows.
         public init(text: [Census.Inventory.Table: Swift.String]) throws(Census.Inventory.Error) {
             rows = [:]
             for (table, text) in text {
@@ -34,7 +32,6 @@
             }
         }
 
-        /// The tables in `directory`, each read whole from `<table>.json`. This blocks on the file system.
         public init(directory: File.Path) throws(Census.Inventory.Error) {
             rows = [:]
             for table in Census.Inventory.Table.allCases {
@@ -60,8 +57,6 @@
             }
         }
 
-        /// A table's file: `[`, one object per line, `]`, so `sqlite3` reads it with `json_each(readfile(…))` and a diff
-        /// stays readable.
         public func bytes(of table: Census.Inventory.Table) -> [Swift.UInt8] {
             var bytes: [Swift.UInt8] = [0x5B]
             for (offset, row) in (rows[table] ?? []).enumerated() {
@@ -72,7 +67,6 @@
             return bytes
         }
 
-        /// Writes every table into `directory` as `<table>.json`. This blocks on the file system.
         public func write(into directory: File.Directory) throws(Census.Inventory.Error) {
             try write(at: "\(directory)")
         }
@@ -101,11 +95,6 @@
     }
 
     extension Census.Inventory.Tables {
-        /// The sixteen tables a reading is written as. Every list becomes text here, once: a path its dotted spelling, a
-        /// list its members joined. The rows of a package follow each other in the order of the packages' paths, a
-        /// target's in the order its manifest declares it, and a declaration's in the order of package, target and file.
-        /// Rows of a counted table that read alike are one row with their counts added: a flat row cannot tell
-        /// `["A.B"]` from `["A", "B"]`.
         public init(_ reading: Census.Run.Reading) {
             typealias Row = [(Swift.String, Census.Inventory.Field)]
             let revisions = reading.revisions
@@ -144,7 +133,6 @@
                     }
                     .map(\.element)
             }
-            /// Rows that read alike become one, at the place of the first, with their counts added.
             func counted(_ rows: [(row: Row, count: Cardinal)]) -> [JSON] {
                 var places: [[Census.Inventory.Field]: Int] = [:]
                 var merged: [(row: Row, count: Cardinal)] = []
@@ -282,6 +270,8 @@
                     ("inherits", joined(type.inherits)),
                     ("aliased", .text(type.aliased)),
                     ("in_extension", .flag(type.isInExtension)),
+                    ("frozen", .flag(type.isFrozen)),
+                    ("stays_unfrozen", .flag(type.staysUnfrozen)),
                     ("where_clause", .text(type.requirements)),
                     ("module_selector", .text(type.module)),
                     ("condition", .text(type.condition)),

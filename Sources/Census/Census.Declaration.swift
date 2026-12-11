@@ -5,33 +5,22 @@ public import Tagged
 public import Text
 
 extension Census {
-    /// A type a target declares, read by syntax alone.
-    public struct Declaration: Hashable, Sendable {
+    @frozen public struct Declaration: Hashable, Sendable {
         public let package: Census.Package.ID
         public let target: Package::Package.Target.Name
-        /// Where it is declared; its last component is its name.
         public let path: Path
         public let kind: Kind
         public let access: Census.Access
-        /// The names of its generic parameters.
         public let generics: [String]
-        /// A protocol's associated types; none for any other kind.
         public let associated: [String]
-        /// The number of cases of an enum; none for any other kind.
         public let cases: Cardinal?
-        /// How many stored instance properties it declares.
         public let stored: Cardinal
-        /// What it inherits or conforms to, each as written.
         public let inherits: [String]
-        /// What a typealias names.
         public let aliased: String
-        /// Whether an extension declares it.
         public let isInExtension: Bool
-        /// The requirements of the `where` clause of the extension that declares it, as written, or empty. Two types
-        /// of one path declared under different requirements are two types: `Tagged.Error where Tag == A` is not
-        /// `Tagged.Error where Tag == B`.
+        public let isFrozen: Bool
+        public let staysUnfrozen: Bool
         public let requirements: String
-        /// The module a `Module::` selector on the enclosing extension names, or empty.
         public let module: String
         public let condition: String
         public let file: Path::Path
@@ -50,6 +39,8 @@ extension Census {
             inherits: [String] = [],
             aliased: String = "",
             isInExtension: Bool = false,
+            isFrozen: Bool = false,
+            staysUnfrozen: Bool = false,
             requirements: String = "",
             module: String = "",
             condition: String = "",
@@ -68,11 +59,48 @@ extension Census {
             self.inherits = inherits
             self.aliased = aliased
             self.isInExtension = isInExtension
+            self.isFrozen = isFrozen
+            self.staysUnfrozen = staysUnfrozen
             self.requirements = requirements
             self.module = module
             self.condition = condition
             self.file = file
             self.line = line
+        }
+    }
+}
+
+extension Census.Declaration {
+    public var hasLayout: Bool {
+        switch kind {
+        case .struct: true
+        case .enum: (cases ?? 0) > 0
+        default: false
+        }
+    }
+
+    public func layout(of members: [Census.Member]) -> String {
+        let own = members.filter { $0.owner == path && !$0.isStatic && !$0.isInExtension }
+        switch kind {
+        case .struct:
+            return own.filter { $0.isStored && ($0.kind == .var || $0.kind == .let) }
+                .map { "\($0.name): \(Census.Shape.written($0.result, generics: generics))" }
+                .joined(separator: ", ")
+
+        case .enum:
+            return own.filter { $0.kind == .case }
+                .map { member in
+                    let values = member.parameters.enumerated().map { index, type in
+                        let written = Census.Shape.written(type, generics: generics)
+                        let label = index < member.names.count ? member.names[index] : "_"
+                        return label == "_" ? written : "\(label): \(written)"
+                    }
+                    return values.isEmpty ? member.name : "\(member.name)(\(values.joined(separator: ", ")))"
+                }
+                .joined(separator: ", ")
+
+        default:
+            return ""
         }
     }
 }
