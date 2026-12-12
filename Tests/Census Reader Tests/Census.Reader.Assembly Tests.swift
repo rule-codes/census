@@ -83,7 +83,7 @@
             let facts = try #require(reading.revisions.first)
             #expect(facts.packages == [.init(id: "invented/swift-alpha-beta", name: "swift-alpha-beta", tools: .init(major: 6, minor: 4, patch: 0))])
             #expect(facts.products == [.init(package: "invented/swift-alpha-beta", name: "Beta", targets: ["Beta"])])
-            #expect(facts.targets == [.init(package: "invented/swift-alpha-beta", name: "Beta", path: "Sources/Beta", files: 1, lines: 8)])
+            #expect(facts.targets == [.init(package: "invented/swift-alpha-beta", name: "Beta", path: Census.Reader.file("Sources/Beta"), files: 1, lines: 8)])
             #expect(facts.declarations.map(\.path) == [["Beta"], ["Beta", "Gamma"]])
             #expect(facts.declarations.map(\.generics) == [[], ["Element"]])
             #expect(facts.declarations.map(\.file.string) == ["Sources/Beta/Beta.swift", "Sources/Beta/Beta.swift"])
