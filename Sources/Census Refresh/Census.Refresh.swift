@@ -8,6 +8,8 @@
     import GitHub_HTTP_Client
     import HTTP
     import HTTP_Client
+    import Operation
+    import Operation_Walk
     public import ISO_9075_Call_Level_Interface
     import IETF_RFC_3986
     import IETF_RFC_9110
@@ -444,13 +446,19 @@
         }
 
         static func listing(_ source: Source) async throws(Census.Refresh.Failure) -> [GitHub.Repository.Slug] {
-            let client = GitHub.Organization.Repositories.Client(http: source.http, token: source.token)
-            guard let first = GitHub.Page.Number(rawValue: 1), let size = GitHub.Page.Size(rawValue: 100),
-                let limit = GitHub.Traversal.Limit(pages: 100, items: 10_000)
+            guard let size = GitHub.Page.Size(rawValue: 100), let limit = Operation.Walk.Limit(pages: 100, items: 10_000)
             else { throw .listing("the listing's limits are out of range") }
-            let request = GitHub.Organization.Repositories(organization: .init(source.control.underlying), type: .all, page: first, size: size)
+            let github = try source.api { reason in .listing(reason) }
+            let request = GitHub.Organization.Repositories(organization: .init(source.control.underlying), type: .all, page: .first, size: size)
             do {
-                let summaries = try await client.all(request, limit: limit, duplicate: .first, order: .server)
+                let summaries = try await GitHub.Traversal.walk(
+                    github.organizations,
+                    GitHub.Organizations.Repositories.self,
+                    from: request,
+                    limit: limit,
+                    duplicate: .first,
+                    order: .server
+                )
                 return
                     summaries
                     .filter { !$0.archived && !$0.disabled && $0.visibility == .public }
@@ -460,49 +468,35 @@
             }
         }
 
-        static let waiting: Swift.Set<Swift.String> = ["requested", "queued", "pending", "waiting"]
+        static let waiting: Swift.Set<GitHub.Workflow.Run.Status> = [.requested, .queued, .pending, .waiting]
 
         static func waits(_ source: Source) async throws(Census.Refresh.Failure) -> Swift.Bool {
-            let response = try await send(source, .get, "runs?per_page=20", content: [])
-            guard response.status.code == 200 else { throw .start("GitHub answered \(response.status.code) to the list of runs") }
-            let document: JSON
-            do throws(JSON.Error) {
-                document = try JSON.parse(Swift.String(decoding: response.content ?? [], as: Swift.UTF8.self))
+            guard let size = GitHub.Page.Size(rawValue: 20) else { throw .start("the page size is out of range") }
+            let github = try source.api { reason in .start(reason) }
+            do throws(GitHub.Failure) {
+                let runs = try await github.workflows.runs(.init(repository: source.workflows, workflow: .file(source.workflow), size: size))
+                return runs.items.contains { $0.status.map(waiting.contains) ?? false }
             } catch {
-                throw .start("the list of runs is no JSON: \(error)")
+                throw .start(Self.text(error, reading: "the list of runs"))
             }
-            guard let runs = document["workflow_runs"].array else { throw .start("the list of runs holds no workflow_runs") }
-            return runs.contains { Swift.String($0["status"]).map(waiting.contains) ?? false }
         }
 
         static func start(_ source: Source) async throws(Census.Refresh.Failure) {
-            let response = try await send(source, .post, "dispatches", content: [Byte](utf8: #"{"ref":"main"}"#))
-            guard response.status.code == 204 else { throw .start("GitHub answered \(response.status.code)") }
+            let github = try source.api { reason in .start(reason) }
+            do throws(GitHub.Failure) {
+                try await github.workflows.dispatch(source.workflows, workflow: .file(source.workflow), .init(ref: "main"))
+            } catch {
+                throw .start(Self.text(error, reading: "the dispatch"))
+            }
         }
 
-        static func send(
-            _ source: Source,
-            _ method: IETF.RFC.`9110`.Method,
-            _ path: Swift.String,
-            content: [Byte]
-        ) async throws(Census.Refresh.Failure) -> IETF.RFC.`9110`.Message.Response<[Byte]> {
-            let address = "https://api.github.com/repos/\(source.control.underlying)/.github/actions/workflows/\(source.workflow)/\(path)"
-            let message: IETF.RFC.`9110`.Message.Request<[Byte]>
-            do {
-                var headers = IETF.RFC.`9110`.Message.Headers()
-                headers.append(try .init(name: "Accept", value: "application/vnd.github+json"))
-                headers.append(try .init(name: "Authorization", value: "Bearer \(source.token)"))
-                headers.append(try .init(name: "User-Agent", value: "census"))
-                headers.append(try .init(name: "X-GitHub-Api-Version", value: "2022-11-28"))
-                if !content.isEmpty { headers.append(try .init(name: "Content-Type", value: "application/json")) }
-                message = .init(method: method, target: .resource(try IETF.RFC.`3986`.URI(address)), headers: headers, content: content)
-            } catch {
-                throw .start("the request could not be written")
-            }
-            do throws(HTTP.Client.Error) {
-                return try await source.http.send(message)
-            } catch {
-                throw .start("\(error)")
+        static func text(_ failure: GitHub.Failure, reading what: Swift.String) -> Swift.String {
+            switch failure {
+            case .refused(_, let status): "GitHub answered \(status.code)"
+            case .unreadable: "GitHub's answer to \(what) could not be read"
+            case .unprintable: "the request could not be written"
+            case .unreachable: "GitHub could not be reached"
+            default: "\(failure)"
             }
         }
     }

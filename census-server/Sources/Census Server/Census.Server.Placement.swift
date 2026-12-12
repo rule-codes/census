@@ -15,8 +15,6 @@ extension Census.Server {
 }
 
 extension Census.Server.Placement {
-    static let endpoint = "https://api.github.com/graphql"
-
     /// Every repository of `owners`, archived ones included, each with its visibility, listed at `at` over `http` with
     /// `token`; with `public`, the public ones alone, and the listing is not complete. An account's private
     /// repositories are listed only when `token` is that account's. A listing is whole or fails: an owner that answers
@@ -31,28 +29,18 @@ extension Census.Server.Placement {
         progress: @escaping @Sendable (Swift.String) -> Void = { _ in }
     ) async throws(Census.Server.Error) -> Census.Placement.Listing {
         guard !owners.isEmpty else { throw .configuration("no owner is named to list") }
+        let github = try token.api(over: http)
         var placements: [Census.Placement] = []
         var listed: [GitHub.Owner.Login] = []
         var gone: [GitHub.Owner.Login] = []
         for owner in owners {
-            let kind = try await Self.answer(
-                "query($owner: String!) { repositoryOwner(login: $owner) { __typename } }",
-                variables: [("owner", .string(owner.underlying))],
-                http: http,
-                token: token
-            )
-            guard !kind["repositoryOwner"].isNull else {
+            let read = try await Self.entries(of: owner, public: `public`, github: github)
+            guard read.kind != nil else {
                 progress("GitHub knows no owner \(owner): its repositories leave the inventory")
                 gone.append(owner)
                 continue
             }
-            let field: Swift.String
-            switch Swift.String(kind["repositoryOwner"]["__typename"]) {
-            case "Organization": field = "organization"
-            case "User": field = "user"
-            default: throw .configuration("GitHub answered an owner \(owner) that census cannot read")
-            }
-            let repositories = try await Self.repositories(of: owner, as: field, public: `public`, http: http, token: token)
+            let repositories = read.entries.map { Self.placement($0, of: owner) }
             progress("placed \(repositories.count) repositories of \(owner), \(repositories.count { $0.visibility != .public }) of them not public")
             placements += repositories
             listed.append(owner)
@@ -60,56 +48,45 @@ extension Census.Server.Placement {
         return Census.Placement.Listing(owners: listed, placements: placements, at: at, complete: !`public`, gone: gone)
     }
 
-    static func repositories(
+    /// Every repository of `owner`, page by page, with what kind of owner it is; no kind when GitHub knows no such
+    /// owner. It fails when the pages hold fewer repositories than GitHub counts.
+    static func entries(
         of owner: GitHub.Owner.Login,
-        as field: Swift.String,
         public: Swift.Bool,
-        http: HTTP.Client,
-        token: Census.Server.Token
-    ) async throws(Census.Server.Error) -> [Census.Placement] {
-        let affiliation = (field == "user" ? ", ownerAffiliations: OWNER" : "") + (`public` ? ", privacy: PUBLIC" : "")
-        let query = """
-            query($owner: String!, $after: String) { \(field)(login: $owner) { repositories(first: 100, after: $after\(affiliation)) { \
-            totalCount pageInfo { hasNextPage endCursor } nodes { name visibility isArchived description } } } }
-            """
-        var placements: [Census.Placement] = []
-        var after: JSON = .null
+        github: GitHub.API
+    ) async throws(Census.Server.Error) -> (kind: GitHub.Owner.Kind?, entries: [GitHub.Owner.Repositories.Entry]) {
+        var request: GitHub.Owner.Repositories? = .init(owner: owner, public: `public`)
+        var kind: GitHub.Owner.Kind?
+        var entries: [GitHub.Owner.Repositories.Entry] = []
         var total = 0
-        while true {
-            let answer = try await Self.answer(query, variables: [("owner", .string(owner.underlying)), ("after", after)], http: http, token: token)
-            let page = answer[field]["repositories"]
-            guard page.isObject, let count = Swift.Int(page["totalCount"]) else { throw .configuration("GitHub lists no repositories of \(owner)") }
-            total = count
-            for node in page["nodes"].array ?? [] {
-                guard let placement = Self.placement(node, of: owner) else {
-                    throw .configuration("GitHub answered a repository of \(owner) that census cannot read")
-                }
-                placements.append(placement)
+        var pages = 0
+        while let asked = request {
+            guard pages < 1_000 else { throw .configuration("GitHub lists more than 1000 pages of repositories of \(owner)") }
+            let page: GitHub.Owner.Repositories.Page
+            do throws(GitHub.Failure) {
+                page = try await github.owners.repositories(asked)
+            } catch {
+                throw .configuration("GitHub's GraphQL API answered: \(error)")
             }
-            guard Bool(page["pageInfo"]["hasNextPage"]) == true else { break }
-            after = page["pageInfo"]["endCursor"]
+            guard let found = page.kind else { return (nil, []) }
+            kind = found
+            total = page.total
+            entries += page.entries
+            pages += 1
+            request = asked.next(after: page)
         }
-        guard placements.count == total else {
-            throw .configuration("GitHub listed \(placements.count) of the \(total) repositories of \(owner): the listing is not whole")
+        guard entries.count == total else {
+            throw .configuration("GitHub listed \(entries.count) of the \(total) repositories of \(owner): the listing is not whole")
         }
-        return placements
+        return (kind, entries)
     }
 
-    public static func placement(_ node: JSON, of owner: GitHub.Owner.Login) -> Census.Placement? {
-        let name = Swift.String(node["name"])
-        guard
-            !name.isEmpty,
-            let visibility = GitHub.Repository.Visibility(rawValue: Swift.String(node["visibility"]).lowercased()),
-            let archived = Bool(node["isArchived"])
-        else { return nil }
-        let description =
-            node["description"].isString && !Swift.String(node["description"]).isEmpty
-            ? Swift.String(node["description"]) : nil
-        return Census.Placement(
-            repository: .init(owner: owner, name: .init(name)),
-            visibility: visibility,
-            archived: archived,
-            description: description
+    public static func placement(_ entry: GitHub.Owner.Repositories.Entry, of owner: GitHub.Owner.Login) -> Census.Placement {
+        Census.Placement(
+            repository: .init(owner: owner, name: entry.name),
+            visibility: entry.visibility,
+            archived: entry.archived,
+            description: entry.description
         )
     }
 
@@ -169,48 +146,5 @@ extension Census.Server.Placement {
         } catch {
             throw .configuration("\(address) answered what is no JSON")
         }
-    }
-
-    static func answer(
-        _ query: Swift.String,
-        variables: [(Swift.String, JSON)],
-        http: HTTP.Client,
-        token: Census.Server.Token
-    ) async throws(Census.Server.Error) -> JSON {
-        let body = [Byte](utf8: JSON.object([("query", .string(query)), ("variables", .object(variables))]).serialize())
-        let resource: IETF.RFC.`3986`.URI
-        do throws(IETF.RFC.`3986`.Error) {
-            resource = try IETF.RFC.`3986`.URI(endpoint)
-        } catch {
-            throw .configuration("\(endpoint) is no address: \(error)")
-        }
-        var headers = IETF.RFC.`9110`.Message.Headers()
-        do throws(IETF.RFC.`9110`.Field.Error) {
-            headers.append(try .init(name: "Content-Type", value: "application/json"))
-            headers.append(try .init(name: "Authorization", value: "Bearer \(token.value)"))
-            headers.append(try .init(name: "User-Agent", value: "census"))
-        } catch {
-            throw .configuration("a header of the request to GitHub could not be written")
-        }
-        let message = IETF.RFC.`9110`.Message.Request<[Byte]>(method: .post, target: .resource(resource), headers: headers, content: body)
-        let response: IETF.RFC.`9110`.Message.Response<[Byte]>
-        do throws(HTTP.Client.Error) {
-            response = try await http.send(message)
-        } catch {
-            throw .configuration("GitHub's GraphQL API could not be reached: \(error)")
-        }
-        let text = Swift.String(decoding: (response.content ?? []).map(\.underlying), as: Swift.UTF8.self)
-        guard response.status.isSuccessful else { throw .configuration("GitHub's GraphQL API answered \(response.status.code)") }
-        let json: JSON
-        do throws(JSON.Error) {
-            json = try JSON.parse(text)
-        } catch {
-            throw .configuration("GitHub's GraphQL API answered what is no JSON")
-        }
-        if let errors = json["errors"].array, !errors.isEmpty {
-            throw .configuration("GitHub's GraphQL API answered: \(errors.map { Swift.String($0["message"]) }.joined(separator: "; "))")
-        }
-        guard json["data"].isObject else { throw .configuration("GitHub's GraphQL API answered no data") }
-        return json["data"]
     }
 }

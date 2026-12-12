@@ -1,5 +1,11 @@
 public import Census
 import Environment
+public import GitHub
+import GitHub_HTTP_Client
+public import HTTP
+public import HTTP_Client
+import HTTP_Router_Interface
+import IETF_RFC_9110
 import Process
 
 extension Census.Server {
@@ -34,5 +40,16 @@ extension Census.Server.Token {
         let token = Swift.String(decoding: bytes, as: Swift.UTF8.self).filter { !$0.isWhitespace }
         guard !token.isEmpty else { throw missing }
         return .init(token)
+    }
+}
+
+extension Census.Server.Token {
+    /// GitHub's API over `http`, asked with this token.
+    public func api(over http: HTTP.Client) throws(Census.Server.Error) -> GitHub.API {
+        do throws(IETF.RFC.`9110`.Field.Error) {
+            return GitHub.API(over: try GitHub.client(token: value, agent: "census", version: "2022-11-28", over: http))
+        } catch {
+            throw .configuration("the GitHub token cannot be sent in a header")
+        }
     }
 }

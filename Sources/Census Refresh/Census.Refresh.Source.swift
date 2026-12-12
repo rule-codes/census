@@ -8,21 +8,17 @@
     import GitHub_HTTP_Client
     public import HTTP
     public import HTTP_Client
+    import HTTP_Router_Interface
     import IETF_RFC_3986
     import IETF_RFC_9110
     import Tagged
 
     extension Census.Refresh {
-        /// Whose fleet it is, and how its reader is started.
         public struct Source: Swift.Sendable {
-            /// The organization whose public repositories are the fleet.
             public let control: GitHub.Owner.Login
-            /// The transport GitHub's API is asked over, and the token it is asked with.
             public let http: HTTP.Client
             public let token: Swift.String
-            /// The repositories never taken.
             public let hidden: Swift.Set<Census.Repository.ID>
-            /// The workflow that reads the fleet, as a file of the control organization's `.github` repository.
             public let workflow: Swift.String
 
             public init(
@@ -37,6 +33,18 @@
                 self.token = token
                 self.hidden = hidden
                 self.workflow = workflow
+            }
+        }
+    }
+
+    extension Census.Refresh.Source {
+        var workflows: GitHub.Repository.Slug { .init(owner: control, name: ".github") }
+
+        func api(_ failure: (Swift.String) -> Census.Refresh.Failure) throws(Census.Refresh.Failure) -> GitHub.API {
+            do throws(IETF.RFC.`9110`.Field.Error) {
+                return GitHub.API(over: try GitHub.client(token: token, agent: "census", version: "2022-11-28", over: http))
+            } catch {
+                throw failure("the request could not be written")
             }
         }
     }

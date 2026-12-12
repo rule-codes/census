@@ -6,7 +6,8 @@ public import Command
 import Environment
 import File_System
 import GitHub
-import GitHub_HTTP_Client
+import Operation
+import Operation_Walk
 import HTTP_Client
 import HTTP_Client_Network
 import IETF_RFC_3339
@@ -207,10 +208,10 @@ extension Census.Server.CLI.Record {
             Census.Server.CLI.say("::warning::GH_TOKEN is not set: the record holds no jobs")
             return []
         }
-        let client = GitHub.Workflow.Run.Jobs.Client(http: .network(limit: 33_554_432, timeout: .seconds(60)), token: token)
-        guard let limit = GitHub.Traversal.Limit(pages: 10, items: 1_000) else { return [] }
+        guard let limit = Operation.Walk.Limit(pages: 10, items: 1_000) else { return [] }
         do {
-            return try await client.all(.init(repository: repository, run: .init(id)), limit: limit)
+            let github = try Census.Server.Token(token).api(over: .network(limit: 33_554_432, timeout: .seconds(60)))
+            return try await GitHub.Workflows.Jobs.walk(on: github.workflows, from: .init(repository: repository, run: .init(id)), limit: limit)
         } catch {
             Census.Server.CLI.say("::warning::the run's jobs could not be read: \(error)")
             return []

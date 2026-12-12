@@ -1,14 +1,19 @@
 import Async_Fanout
+import Byte
 import Cardinal
 import Census
 import Census_Inventory
-import Census_Server
+@testable import Census_Server
 import Census_Test_Support
 import Command
 import Environment
 import File_System
 import File_System_Test_Support
 import GitHub
+import HTTP
+import HTTP_Router
+import HTTP_Router_Interface
+import IETF_RFC_9110
 import JSON
 import Path
 import PostgreSQL
@@ -144,17 +149,79 @@ import Time
         }
     }
 
-    @Test func `a repository is placed where GitHub holds it, and the listing states nothing of it`() {
-        func node(_ name: Swift.String, _ visibility: Swift.String, archived: Bool = false, description: Swift.String? = nil) -> JSON {
-            var fields: [(Swift.String, JSON)] = [("name", .string(name)), ("visibility", .string(visibility)), ("isArchived", .bool(archived))]
-            if let description { fields.append(("description", .string(description))) }
-            return .object(fields)
-        }
-        let alpha = Census.Server.Placement.placement(node("alpha", "PUBLIC", description: "An alpha library."), of: "invented")
-        #expect(alpha == Census.Placement(repository: .init("invented/alpha")!, visibility: .public, archived: false, description: "An alpha library."))
-        let beta = Census.Server.Placement.placement(node("beta", "PRIVATE", archived: true), of: "invented")
-        #expect(beta == Census.Placement(repository: .init("invented/beta")!, visibility: .private, archived: true))
-        #expect(Census.Server.Placement.placement(node("", "PUBLIC"), of: "invented") == nil)
+    static func answer(_ status: IETF.RFC.`9110`.Status, _ json: JSON, link: Swift.String? = nil) -> HTTP.Router.Response {
+        var response = HTTP.Router.Response(status: status)
+        if let link { response.headers.append(IETF.RFC.`9110`.Field(name: .init(unchecked: "Link"), value: .init(unchecked: link))) }
+        response.content = json.serialize(as: [Swift.UInt8].self).map(Byte.init(bitPattern:))
+        return response
+    }
+
+    static func summary(_ id: Swift.Int, _ name: Swift.String, archived: Bool = false, disabled: Bool = false, visibility: Swift.String = "public") -> JSON {
+        .object([
+            ("id", .number(id)), ("name", .string(name)), ("archived", .bool(archived)), ("disabled", .bool(disabled)),
+            ("fork", .bool(false)), ("visibility", .string(visibility)),
+        ])
+    }
+
+    @Test func `the fleet read lists each repository of the organization once, without the archived and the disabled`() async throws {
+        let github = GitHub.API(sending: { request in
+            switch request.target.reference {
+            case "/orgs/invented/repos?type=all&per_page=100&page=1":
+                return Self.answer(
+                    .ok,
+                    .array([Self.summary(1, "alpha"), Self.summary(2, "beta", archived: true), Self.summary(3, "gamma", visibility: "private")]),
+                    link: #"<https://api.github.com/organizations/9/repos?type=all&per_page=100&page=2>; rel="next""#
+                )
+            case "/orgs/invented/repos?type=all&per_page=100&page=2":
+                return Self.answer(.ok, .array([Self.summary(3, "gamma", visibility: "private"), Self.summary(4, "delta", disabled: true), Self.summary(5, "epsilon")]))
+            default:
+                return Self.answer(.notFound, .object([("message", .string("Not Found"))]))
+            }
+        })
+        let listed = try await Census.Server.Fleet.listing("invented", github: github)
+        #expect(listed.map(\.description) == ["invented/alpha", "invented/gamma", "invented/epsilon"])
+    }
+
+    static func owner(_ request: HTTP.Router.Request, pages: [Swift.String?: GitHub.Owner.Repositories.Page]) -> HTTP.Router.Response {
+        guard
+            let content = request.content,
+            let json = try? JSON.parse(content),
+            let asked = try? GitHub.Owner.Repositories.deserialize(json)
+        else { return Self.answer(.badRequest, .object([("message", .string("Bad"))])) }
+        let none = GitHub.Owner.Repositories.Page(kind: nil, total: 0, entries: [], next: nil)
+        guard asked.owner == "invented" else { return Self.answer(.ok, GitHub.Owner.Repositories.Page.serialize(none)) }
+        let empty = GitHub.Owner.Repositories.Page(kind: .user, total: 3, entries: [], next: nil)
+        return Self.answer(.ok, GitHub.Owner.Repositories.Page.serialize(pages[asked.after] ?? empty))
+    }
+
+    @Test func `a repository is placed where GitHub holds it, page by page, and an owner GitHub does not know is gone`() async throws {
+        let first = GitHub.Owner.Repositories.Page(
+            kind: .user,
+            total: 3,
+            entries: [
+                .init(name: "alpha", visibility: .public, archived: false, description: "An alpha library."),
+                .init(name: "beta", visibility: .private, archived: true, empty: true, description: nil),
+            ],
+            next: "c1"
+        )
+        let second = GitHub.Owner.Repositories.Page(
+            kind: .user,
+            total: 3,
+            entries: [.init(name: "gamma", visibility: .public, archived: false, description: nil)],
+            next: nil
+        )
+        let github = GitHub.API(sending: { request in Self.owner(request, pages: [nil: first, "c1": second]) })
+        let read = try await Census.Server.Placement.entries(of: "invented", public: false, github: github)
+        #expect(read.kind == .user)
+        #expect(read.entries.map { Census.Server.Placement.placement($0, of: "invented") } == [
+            Census.Placement(repository: .init("invented/alpha")!, visibility: .public, archived: false, description: "An alpha library."),
+            Census.Placement(repository: .init("invented/beta")!, visibility: .private, archived: true),
+            Census.Placement(repository: .init("invented/gamma")!, visibility: .public, archived: false),
+        ])
+        #expect(try await Census.Server.Fleet.account("invented", github: github).map(\.description) == ["invented/alpha", "invented/gamma"])
+        #expect(try await Census.Server.Placement.entries(of: "nobody", public: false, github: github).kind == nil)
+        let short = GitHub.API(sending: { request in Self.owner(request, pages: [nil: first]) })
+        await #expect(throws: Census.Server.Error.self) { try await Census.Server.Placement.entries(of: "invented", public: false, github: short) }
     }
 
     @Test func `the commands parse what the guide spells`() throws {

@@ -377,6 +377,33 @@
             #expect(try await Census.Sweep.Plan.running(since: .init(secondsSinceUnixEpoch: 0), in: database).count == 1)
         }
 
+        static func summary(_ id: Swift.Int, _ name: Swift.String, archived: Bool = false, disabled: Bool = false, visibility: Swift.String = "public") -> Swift.String {
+            #"{"id":\#(id),"name":"\#(name)","archived":\#(archived),"disabled":\#(disabled),"fork":false,"visibility":"\#(visibility)"}"#
+        }
+
+        @Test func `the fleet is each public repository of the organization once, without the archived and the disabled`() async throws {
+            let source = Census.Refresh.Source(
+                control: "rule-codes",
+                http: .answered { request in
+                    let target = request.target.reference ?? ""
+                    if target.hasSuffix("/orgs/rule-codes/repos?type=all&per_page=100&page=1") {
+                        let body = "[\(Self.summary(1, "alpha")),\(Self.summary(2, "beta", archived: true)),\(Self.summary(3, "gamma", visibility: "private"))]"
+                        let link = #"<https://api.github.com/organizations/9/repos?type=all&per_page=100&page=2>; rel="next""#
+                        let field = IETF.RFC.`9110`.Field(name: .init(unchecked: "Link"), value: .init(unchecked: link))
+                        return .init(status: .init(200), headers: [field], content: [Byte](utf8: body))
+                    }
+                    if target.hasSuffix("/orgs/rule-codes/repos?type=all&per_page=100&page=2") {
+                        let body = "[\(Self.summary(1, "alpha")),\(Self.summary(4, "delta", disabled: true)),\(Self.summary(5, "epsilon"))]"
+                        return .init(status: .init(200), headers: [], content: [Byte](utf8: body))
+                    }
+                    return .init(status: .init(404), headers: [], content: [Byte](utf8: #"{"message":"Not Found"}"#))
+                },
+                token: "invented",
+                hidden: []
+            )
+            #expect(try await Census.Refresh.listing(source).map(\.description) == ["rule-codes/alpha", "rule-codes/epsilon"])
+        }
+
         @Test func `the reader is started by one request GitHub answers with 204`() async throws {
             try await Census.Refresh.start(Self.source())
             await #expect(throws: Census.Refresh.Failure.start("GitHub answered 404")) { try await Census.Refresh.start(Self.source(answering: 404)) }
@@ -402,10 +429,10 @@
 
         @Test func `the reader is not started again while a run of it waits, and is started while one only goes`() async throws {
             let waiting = Sent()
-            await (try Self.refresh(listing: #"{"workflow_runs": [{"status": "in_progress"}, {"status": "queued"}]}"#, sent: waiting)).start()
+            await (try Self.refresh(listing: #"{"workflow_runs": [{"id": 1, "status": "in_progress"}, {"id": 2, "status": "queued"}]}"#, sent: waiting)).start()
             #expect(waiting.dispatches.withLock { $0 } == 0)
             let going = Sent()
-            await (try Self.refresh(listing: #"{"workflow_runs": [{"status": "in_progress"}, {"status": "completed"}]}"#, sent: going)).start()
+            await (try Self.refresh(listing: #"{"workflow_runs": [{"id": 1, "status": "in_progress"}, {"id": 2, "status": "completed"}]}"#, sent: going)).start()
             #expect(going.dispatches.withLock { $0 } == 1)
             let unknown = Sent()
             await (try Self.refresh(listing: "no list", sent: unknown)).start()
