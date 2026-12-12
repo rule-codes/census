@@ -474,4 +474,25 @@
             guard response.status.code == 204 else { throw .start("GitHub answered \(response.status.code)") }
         }
     }
+
+    extension Census.Refresh {
+        public func planned(_ bytes: [Swift.UInt8]) async throws(Census.Refresh.Failure) -> Census.Sweep.Plan {
+            let plan: Census.Sweep.Plan
+            do throws(Census.Inventory.Error) {
+                plan = try Census.Sweep.Plan(parsing: bytes, organization: source.control)
+            } catch {
+                throw .document("\(error)")
+            }
+            if let hidden = plan.parts.flatMap(\.repositories).first(where: { hides($0.underlying) }) {
+                throw .refused("\(hidden.underlying) is no repository of this census")
+            }
+            do throws(ISO.`9075`.Error) {
+                try await Census.Sweep.Plan.record(plan, in: database)
+            } catch {
+                throw .database("\(error)")
+            }
+            say("census: the \(plan.kind) sweep \(plan.run) plans \(plan.parts.count) parts of \(plan.parts.flatMap(\.repositories).count) repositories")
+            return plan
+        }
+    }
 #endif

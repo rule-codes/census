@@ -464,8 +464,8 @@
                     started: .init(secondsSinceUnixEpoch: 100_000 - 9 * 3_600),
                     parts: [.init(id: "linux-1", repositories: [Self.held])]
                 )
-                try await store.record(running)
-                try await store.record(stale)
+                try await Census.Sweep.Plan.record(running, in: database)
+                try await Census.Sweep.Plan.record(stale, in: database)
                 let pages = Census.Pages(database, hiding: [Self.other], now: { now })
                 let plans = try await pages.plans()
                 #expect(plans.map(\.run) == [running.run])

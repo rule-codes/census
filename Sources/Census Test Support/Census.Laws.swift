@@ -9,13 +9,10 @@
     import Time
 
     extension Census {
-        /// What a census store and its rules must do on any engine, checked over the invented fleets.
         public enum Laws {}
     }
 
     extension Census.Laws {
-        /// Every law `database` breaks; none when it keeps them all. The database must be empty: the laws install the
-        /// schema and ingest into it.
         public static func violations<Database: ISO.`9075`.Database>(
             of database: Database
         ) async throws(ISO.`9075`.Error) -> [Violation] {
@@ -118,10 +115,6 @@
             return violations
         }
 
-        /// Every law of a reading sent in parts that `store` breaks: the parts are one run, which holds what the whole
-        /// reading holds and carries the rest of the run before it; parts sent again store nothing and add no run; a
-        /// run made from one repository carries every other, but one the fleet no longer holds; and pruning after it
-        /// keeps what the kept run holds.
         static func parts<Database: ISO.`9075`.Database>(
             of store: Census.Store<Database>
         ) async throws(ISO.`9075`.Error) -> [Violation] {
@@ -169,10 +162,6 @@
             return violations
         }
 
-        /// Every law of recording sweeps that `store` breaks: a sweep recorded twice is recorded once, a later sweep
-        /// replaces what an earlier one wrote of the same repository, head and kind, an earlier one does not, a check
-        /// that is no verdict never replaces one that is, a state keeps the time it began, and the latest check is the
-        /// one filtered by state.
         static func sweeps<Database: ISO.`9075`.Database>(
             of store: Census.Store<Database>
         ) async throws(ISO.`9075`.Error) -> [Violation] {
@@ -257,11 +246,6 @@
     }
 
     extension Census.Laws {
-        /// Every law of a sweep's history that `store` breaks: each result is kept 14 days and each day 90, counted from
-        /// the latest sweep; a day sums every result kept of it; a sweep is kept once; its kind's signals are derived
-        /// again from the results kept; the counts by rule of a repository and tool are the latest lint's, as a whole;
-        /// and a sweep that linted keeps the fleet's totals. The sweeps fall on days 1,000 and later, after every sweep
-        /// the other laws record.
         static func history<Database: ISO.`9075`.Database>(
             of store: Census.Store<Database>
         ) async throws(ISO.`9075`.Error) -> [Violation] {
@@ -437,9 +421,6 @@
     }
 
     extension Census.Laws {
-        /// Every law of the allocation counts that `store` breaks: the gates are checks of their own kind; a sweep's
-        /// counts of a repository replace those held as a whole; an earlier sweep's leave them, even after a later
-        /// check that left none; and a count with no public call leaves the repository none.
         static func allocations<Database: ISO.`9075`.Database>(
             of store: Census.Store<Database>
         ) async throws(ISO.`9075`.Error) -> [Violation] {
@@ -510,8 +491,6 @@
         }
     }
     extension Census.Laws {
-        /// Every law of the hop counts that `store` breaks: the hop count is a check of its own kind and no gate of
-        /// readiness; a sweep's count of a repository replaces the one held; an earlier sweep's leaves it.
         static func hops<Database: ISO.`9075`.Database>(
             of store: Census.Store<Database>
         ) async throws(ISO.`9075`.Error) -> [Violation] {
@@ -562,6 +541,67 @@
                 try await store.readiness(of: [mu]).first?.missing.contains { $0.hasPrefix("hops") },
                 false
             )
+            return violations
+        }
+    }
+
+    extension Census.Laws {
+        public static func plans<Database: ISO.`9075`.Database>(
+            on database: Database
+        ) async throws(ISO.`9075`.Error) -> [Violation] {
+            var violations: [Violation] = []
+            func expect<Value: Equatable>(_ law: Swift.String, _ actual: Value, _ expected: Value) {
+                if actual != expected { violations.append(.init(law: law, expected: "\(expected)", actual: "\(actual)")) }
+            }
+            func at(_ seconds: Swift.Int64) -> Time.Instant { .init(secondsSinceUnixEpoch: seconds) }
+            let store = Census.Store(database)
+            func failure<Failure: Swift.Error>(installing install: () async throws(Failure) -> Void) async -> Failure? {
+                do throws(Failure) {
+                    try await install()
+                    return nil
+                } catch {
+                    return error
+                }
+            }
+            if let error = await failure(installing: store.install) {
+                return [.init(law: "the schema installs", expected: "no error", actual: "\(error)")]
+            }
+            let alpha: Census.Repository.ID = "rule-codes/alpha"
+            let beta: Census.Repository.ID = "rule-codes/beta"
+            let gamma: Census.Repository.ID = "rule-codes/gamma"
+            let first = Census.Sweep.Plan(
+                kind: .linux,
+                run: "https://invented.example/runs/10000",
+                started: at(10_000),
+                parts: [.init(id: "linux-1", repositories: [beta, alpha]), .init(id: "linux-2", repositories: [gamma])]
+            )
+            expect("an empty store plans no sweep", try await Census.Sweep.Plan.running(since: at(0), in: database), [])
+            try await Census.Sweep.Plan.record(first, in: database)
+            expect("a plan is read back as it was recorded", try await Census.Sweep.Plan.running(since: at(0), in: database), [first])
+            expect("a plan that started before the time asked is not read", try await Census.Sweep.Plan.running(since: at(10_000), in: database), [])
+
+            let again = Census.Sweep.Plan(
+                kind: .linux,
+                run: first.run,
+                started: first.started,
+                parts: [.init(id: "linux-1", repositories: [alpha])]
+            )
+            try await Census.Sweep.Plan.record(again, in: database)
+            expect("a plan of the same run replaces the one before", try await Census.Sweep.Plan.running(since: at(0), in: database), [again])
+
+            let later = Census.Sweep.Plan(
+                kind: .macos,
+                run: "https://invented.example/runs/11000",
+                started: at(11_000),
+                parts: [.init(id: "macos-1", repositories: [gamma])]
+            )
+            try await Census.Sweep.Plan.record(later, in: database)
+            expect("the plans are read newest first", try await Census.Sweep.Plan.running(since: at(0), in: database), [later, again])
+
+            _ = try await store.record(
+                Census.Sweep(kind: .linux, run: first.run, started: first.started, at: at(12_000), results: [], lint: [])
+            )
+            expect("a plan whose run has a sweep's record is not read", try await Census.Sweep.Plan.running(since: at(0), in: database), [later])
             return violations
         }
     }

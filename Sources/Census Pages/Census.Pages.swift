@@ -89,9 +89,8 @@
                     guard let now else { throw .notFound }
                     let shown = try await Self.shown(on: database, hiding: hidden)
                     do throws(ISO.`9075`.Error) {
-                        return try await Census.Store(database)
-                            .plans(since: Time.Instant(secondsSinceUnixEpoch: now().seconds - 8 * 3_600))
-                            .map { $0.showing { shown.contains($0.underlying.lowercased()) } }
+                        return try await Census.Sweep.Plan.running(since: Time.Instant(secondsSinceUnixEpoch: now().seconds - 8 * 3_600), in: database)
+                            .map { Census.Sweep.Plan($0, showing: { shown.contains($0.underlying.lowercased()) }) }
                     } catch {
                         throw .unreadable
                     }

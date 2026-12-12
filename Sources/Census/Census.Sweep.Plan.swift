@@ -17,14 +17,12 @@ extension Census.Sweep {
 }
 
 extension Census.Sweep.Plan {
-    public var repositories: [Census.Repository.ID] { parts.flatMap(\.repositories) }
-
-    public func showing(_ shows: (Census.Repository.ID) -> Bool) -> Self {
-        .init(
-            kind: kind,
-            run: run,
-            started: started,
-            parts: parts.map { .init(id: $0.id, repositories: $0.repositories.filter(shows)) }
+    public init(_ plan: Self, showing shows: (Census.Repository.ID) -> Bool) {
+        self.init(
+            kind: plan.kind,
+            run: plan.run,
+            started: plan.started,
+            parts: plan.parts.map { .init(id: $0.id, repositories: $0.repositories.filter(shows)) }
         )
     }
 }

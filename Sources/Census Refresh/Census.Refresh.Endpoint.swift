@@ -107,7 +107,7 @@
                         .created,
                         .object([
                             ("parts", .number(plan.parts.count)),
-                            ("repositories", .number(plan.repositories.count)),
+                            ("repositories", .number(plan.parts.flatMap(\.repositories).count)),
                         ])
                     )
 

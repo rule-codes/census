@@ -339,7 +339,7 @@
             let plan = try await refresh.planned(Self.plan(["absorption", "byte"]))
             #expect(plan.kind == .linux)
             #expect(plan.parts == [.init(id: "linux-1", repositories: ["rule-codes/absorption", "rule-codes/byte"])])
-            #expect(try await Census.Store(database).plans(since: .init(secondsSinceUnixEpoch: 0)) == [plan])
+            #expect(try await Census.Sweep.Plan.running(since: .init(secondsSinceUnixEpoch: 0), in: database) == [plan])
         }
 
         @Test func `a plan that names a hidden repository, or no plan, is not kept`() async throws {
@@ -353,7 +353,7 @@
             await #expect(throws: Census.Refresh.Failure.self) {
                 try await refresh.planned(Array(#"{"kind": "linux", "run": "r", "started": "yesterday"}"#.utf8))
             }
-            #expect(try await Census.Store(database).plans(since: .init(secondsSinceUnixEpoch: 0)).isEmpty)
+            #expect(try await Census.Sweep.Plan.running(since: .init(secondsSinceUnixEpoch: 0), in: database).isEmpty)
         }
 
         @Test func `the plans hook keeps a signed plan, and refuses a wrong signature`() async throws {
@@ -364,7 +364,7 @@
             let body = Self.plan(["absorption", "byte"])
             let forged = try Self.posting(body, to: Census.Refresh.Hook.plans, signedWith: "other")
             #expect(await refresh.answer(forged, readers: "secret", onIngested: { wake.yield() })?.status == .unauthorized)
-            #expect(try await Census.Store(database).plans(since: .init(secondsSinceUnixEpoch: 0)).isEmpty)
+            #expect(try await Census.Sweep.Plan.running(since: .init(secondsSinceUnixEpoch: 0), in: database).isEmpty)
             let signed = try Self.posting(body, to: Census.Refresh.Hook.plans, signedWith: "secret")
             let answer = await refresh.answer(signed, readers: "secret", onIngested: { wake.yield() })
             #expect(answer?.status == .created)
@@ -373,7 +373,7 @@
             var wakes = 0
             for await _ in woken { wakes += 1 }
             #expect(wakes == 1)
-            #expect(try await Census.Store(database).plans(since: .init(secondsSinceUnixEpoch: 0)).count == 1)
+            #expect(try await Census.Sweep.Plan.running(since: .init(secondsSinceUnixEpoch: 0), in: database).count == 1)
         }
 
         @Test func `the reader is started by one request GitHub answers with 204`() async throws {
