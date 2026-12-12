@@ -15,6 +15,7 @@ extension Census.Declaration.Path {
     public init(dotted text: some StringProtocol) {
         var components: [String] = []
         if !text.isEmpty {
+            components.reserveCapacity(text.utf8.count(where: { $0 == UInt8(ascii: ".") }) + 1)
             var start = text.startIndex
             while let dot = text[start...].firstIndex(of: ".") {
                 components.append(String(text[start..<dot]))

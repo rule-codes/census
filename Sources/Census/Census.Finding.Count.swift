@@ -2,8 +2,6 @@ public import Cardinal
 import Tagged
 
 extension Census.Finding {
-    /// How much one rule found: its findings, and how many packages and how many details they name. One package may
-    /// break a rule several times, and one detail, such as a duplicated path, belongs to several packages.
     public struct Count: Hashable, Sendable {
         public let rule: Census.Rule
         public let findings: Cardinal
@@ -20,7 +18,6 @@ extension Census.Finding {
 }
 
 extension Census.Finding.Count {
-    /// What `rule` found among `findings`.
     public init(of rule: Census.Rule, in findings: [Census.Finding]) {
         let own = findings.filter { $0.rule == rule }
         self.init(
@@ -34,6 +31,15 @@ extension Census.Finding.Count {
 
 extension Census.Finding.Count: CustomStringConvertible {
     public var description: String {
-        "\(rule.rawValue): \(findings) findings, \(packages) packages, \(details) details"
+        var text = rule.rawValue
+        text.reserveCapacity(text.utf8.count + 96)
+        text += ": "
+        text += findings.description
+        text += " findings, "
+        text += packages.description
+        text += " packages, "
+        text += details.description
+        text += " details"
+        return text
     }
 }
