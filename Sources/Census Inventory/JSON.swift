@@ -726,6 +726,8 @@
                 ("started", .string(work.started)),
                 ("finished", .string(work.finished)),
                 ("partial", .bool(work.partial)),
+                ("scope", .string(work.scope)),
+                ("tested", .array(work.tested.map(JSON.string))),
                 ("rule", .string(work.rule)),
                 ("swift", .string(first("swift"))),
                 ("image", .string(first("image"))),

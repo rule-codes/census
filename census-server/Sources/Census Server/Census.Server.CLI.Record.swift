@@ -26,6 +26,7 @@ extension Census.Server.CLI {
         public var started: Swift.String
         public var rule: Swift.String
         public var probe: Swift.Bool
+        public var narrow: Swift.Bool
         public var partial: Swift.Bool
 
         public init(
@@ -36,6 +37,7 @@ extension Census.Server.CLI {
             started: Swift.String = "",
             rule: Swift.String = "",
             probe: Swift.Bool = false,
+            narrow: Swift.Bool = false,
             partial: Swift.Bool = false
         ) {
             self.platform = platform
@@ -45,6 +47,7 @@ extension Census.Server.CLI {
             self.started = started
             self.rule = rule
             self.probe = probe
+            self.narrow = narrow
             self.partial = partial
         }
     }
@@ -64,7 +67,9 @@ extension Census.Server.CLI.Record {
                 state/<platform>.json takes the sweep's heads, its green repositories and what it linted; a probe changes \
                 no state, and a --partial sweep keeps the heads of the last whole one. --run is the address of the \
                 workflow run, whose jobs and their times are read from GitHub with GH_TOKEN; without a token the record \
-                holds no jobs. One line goes to standard output: the record's path and its counts by state. When \
+                holds no jobs. The record says its scope (probe; narrow for --narrow, a sweep after a push of the \
+                moved repositories and their dependents; or whole) and the repositories it tested. One line goes to \
+                standard output: the record's path and its counts by state. When \
                 GITHUB_STEP_SUMMARY names a file, a table of the counts and the red repositories is added to it.
                 """
         )
@@ -79,6 +84,7 @@ extension Census.Server.CLI.Record {
             Command::Command.Option(\.started, name: .long(.literal("started")), placeholder: "time", help: .init(abstract: "When the sweep started, in RFC 3339."))
             Command::Command.Option(\.rule, name: .long(.literal("rule")), placeholder: "commit", help: .init(abstract: "The commit of rule the sweep ran."))
             Command::Command.Flag(\.probe, name: .long(.literal("probe")), help: .init(abstract: "The sweep tested some repositories only."))
+            Command::Command.Flag(\.narrow, name: .long(.literal("narrow")), help: .init(abstract: "The sweep tested the moved repositories and their dependents only."))
             Command::Command.Flag(\.partial, name: .long(.literal("partial")), help: .init(abstract: "A part was cancelled or got no runner."))
         }
     }
@@ -112,6 +118,7 @@ extension Census.Server.CLI.Record {
             let sweep = Census.Sweep.Work(
                 platform: platform,
                 probe: probe,
+                narrow: narrow,
                 partial: partial,
                 run: run,
                 started: started,

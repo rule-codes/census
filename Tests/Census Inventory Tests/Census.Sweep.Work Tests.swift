@@ -158,5 +158,19 @@
             #expect(probe.serialize() == held.serialize())
             #expect(try Self.work(probe: true).kind == "linux-probe")
         }
+
+        @Test func `the record says its scope and the repositories it tested, and a narrow sweep keeps every head it read`() throws {
+            #expect(String(JSON(record: try Self.work())["scope"]) == "whole")
+            #expect(String(JSON(record: try Self.work(probe: true))["scope"]) == "probe")
+            var work = try Self.work()
+            work.narrow = true
+            let record = JSON(record: work)
+            #expect(String(record["scope"]) == "narrow")
+            #expect(record["tested"].array?.map { String($0) } == ["alpha", "beta", "gamma"])
+            let held = try JSON.parse(#"{"heads": {"old": "1"}, "green": {}}"#)
+            let state = JSON(state: held, after: work, record: "f")
+            #expect(state["heads"].object?.map(\.key) == ["alpha", "beta", "gamma"])
+            #expect(String(state["started"]) == "2026-01-02T03:00:00Z")
+        }
     }
 #endif

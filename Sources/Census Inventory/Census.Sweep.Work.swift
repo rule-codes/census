@@ -8,6 +8,7 @@
         public struct Work: Swift.Sendable {
             public var platform: Swift.String
             public var probe: Swift.Bool
+            public var narrow: Swift.Bool
             public var partial: Swift.Bool
             public var run: Swift.String
             public var started: Swift.String
@@ -32,6 +33,7 @@
             public init(
                 platform: Swift.String,
                 probe: Swift.Bool = false,
+                narrow: Swift.Bool = false,
                 partial: Swift.Bool = false,
                 run: Swift.String,
                 started: Swift.String,
@@ -55,6 +57,7 @@
             ) {
                 self.platform = platform
                 self.probe = probe
+                self.narrow = narrow
                 self.partial = partial
                 self.run = run
                 self.started = started
@@ -83,6 +86,22 @@
         public var kind: Swift.String { probe ? "\(platform)-probe" : platform }
 
         public var outcomes: [JSON] { .init(outcomes: self) }
+
+        public var scope: Swift.String { .init(scope: self) }
+
+        public var tested: [Swift.String] { .init(tested: self) }
+    }
+
+    extension Swift.String {
+        public init(scope work: Census.Sweep.Work) {
+            self = work.probe ? "probe" : work.narrow ? "narrow" : "whole"
+        }
+    }
+
+    extension [Swift.String] {
+        public init(tested work: Census.Sweep.Work) {
+            self = Swift.Set((work.plan["parts"].array ?? []).flatMap { ($0["tested"].array ?? []).map { Swift.String($0) } }).sorted()
+        }
     }
 
     extension [JSON] {
