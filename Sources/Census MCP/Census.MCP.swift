@@ -205,6 +205,13 @@
                     return .sweeps(.init(kind: try Self.word(arguments, "kind", as: Census.Check.Kind.self), sweep: number))
                 },
                 Self.tool(
+                    "census_plans",
+                    "The plans of the sweeps that run now, started in the last 8 hours, newest first: each with its kind, its run, when it started, and each part with its repositories.",
+                    []
+                ) { _ throws(Refusal) in
+                    .plans(.init())
+                },
+                Self.tool(
                     "census_results",
                     "Every result of one repository in the sweeps of the last 14 days, newest first: state, reason, tests and test seconds.",
                     [needed, kind]

@@ -471,6 +471,8 @@
                 #expect(plans.map(\.run) == [running.run])
                 #expect(plans.first?.parts == [.init(id: "linux-1", repositories: [Self.held])])
                 await #expect(throws: Census.Absence.notFound) { try await Census.Pages(database, hiding: []).plans() }
+                #expect(try await Census.MCP.answer(.plans(.init()), from: pages) == JSON(plans: plans))
+                #expect(Census.MCP.server(pages, version: "invented").tools.map(\.definition.name).contains("census_plans"))
             }
 
             static func get(_ address: String, from site: Census.Site) async -> Census.Site.Answer? {
