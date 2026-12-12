@@ -92,6 +92,7 @@
             #expect(reading.revisions.map(\.packages.count) == [2, 1, 0, 0, 0])
             #expect(reading.revisions[0].packages.map(\.isNested) == [false, true])
             #expect(reading.revisions.map(\.targets.count) == [2, 1, 0, 0, 0])
+            let file = try Path::Path(validating: "Sources/Alpha/Alpha.swift")
             #expect(
                 reading.revisions[0].declarations == [
                     .init(
@@ -101,7 +102,7 @@
                         kind: .enum,
                         cases: 2,
                         inherits: ["Sendable"],
-                        file: "Sources/Alpha/Alpha.swift",
+                        file: file,
                         line: 3
                     )
                 ]

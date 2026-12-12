@@ -12,8 +12,6 @@
 
     @testable import Census_Reader
 
-    /// The cache of clones, on remotes made in a temporary directory and named by `file://`: it runs `git` and reaches
-    /// no network.
     @Suite(.timeLimit(.minutes(1))) struct `Census.Reader.Cache Tests` {
         typealias Fleet = `Census.Reader Tests`
 
@@ -27,6 +25,8 @@
         @Test func `a local mirror stands for the repository its last two segments name, and no other host does`() {
             #expect(GitHub.Repository.Slug(mirror: "file:///invented/remotes/invented/swift-alpha.git") == .init(owner: "invented", name: "swift-alpha"))
             #expect(GitHub.Repository.Slug(mirror: "/invented/remotes/invented/swift-alpha/") == .init(owner: "invented", name: "swift-alpha"))
+            #expect(GitHub.Repository.Slug(mirror: #"file://D:\invented\remotes/invented/swift-alpha.git"#) == .init(owner: "invented", name: "swift-alpha"))
+            #expect(GitHub.Repository.Slug(mirror: #"D:\invented\remotes\invented\swift-alpha\"#) == .init(owner: "invented", name: "swift-alpha"))
             #expect(GitHub.Repository.Slug(mirror: "https://invented.example/invented/swift-alpha.git") == nil)
             #expect(GitHub.Repository.Slug(mirror: "/swift-alpha.git") == nil)
             #expect(GitHub.Repository.Slug(origin: "https://invented.example/invented/swift-alpha.git") == nil)

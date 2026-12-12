@@ -20,16 +20,11 @@
     import Time
     import Version
 
-    /// The reader from end to end, on a fleet made in a temporary directory: two organizations and a package in each,
-    /// every repository made by `git init` and one commit. It runs `git` and `swift package dump-package` and reaches no
-    /// network: a manifest is evaluated, never resolved.
     @Suite(.timeLimit(.minutes(2))) struct `Census.Reader Tests` {
         static func path(_ text: Swift.String) throws -> File.Path {
             try File.Path(text)
         }
 
-        /// Makes the repository `slug` under `root` holding `files`, and commits them. Its own configuration names the
-        /// committer and its origin and signs nothing, so that the machine's configuration decides nothing.
         @discardableResult
         static func repository(
             _ slug: GitHub.Repository.Slug,
@@ -65,17 +60,12 @@
             return try git.commit(message: "invented", at: directory)
         }
 
-        /// An invented fleet under names with `swift-`: the organization's own `.github` repository, an atom that takes
-        /// a composition and names a target for a stratum, and a composition that owns
-        /// a top-level type and depends on nothing. A file named `Package.swift` in the atom's `Sources` is a source
-        /// file, not a manifest.
         static func fleet(under root: File.Directory) throws -> [Git.Object.ID] {
             [
                 try repository(.init(owner: "invented", name: ".github"), holding: [("profile/README.md", "# invented\n")], under: root),
                 try repository(
                     .init(owner: "invented", name: "swift-alpha"),
                     holding: [
-                        // A file the reader once took the class from; census's inventory holds it now.
                         (".github/metadata.yaml", "{class: atom}\n"),
                         (
                             "Package.swift",
@@ -152,7 +142,7 @@
                 #expect(alpha.dependencies.map(\.kind) == [.url])
                 #expect(alpha.products.map(\.name) == ["Alpha"])
                 #expect(alpha.targets.map(\.name) == ["Alpha", "Alpha Core"])
-                #expect(alpha.targets.map(\.path) == ["Sources/Alpha", "Sources/Alpha Core"])
+                #expect(alpha.targets.map { $0.path?.string } == ["Sources/Alpha", "Sources/Alpha Core"])
                 #expect(alpha.targets.map(\.files) == [2, 1])
                 #expect(alpha.requirements.map(\.provider) == [nil, "swift-beta"])
                 #expect(alpha.imports.map(\.module) == ["Beta"])
@@ -191,8 +181,6 @@
             }
         }
 
-        /// The fleet of ``fleet(under:)`` in rule-codes: the same atom and the same composition, each stating its own
-        /// class, under names without `swift-`, and no `.github` repository.
         static func moved(under root: File.Directory) throws -> [Git.Object.ID] {
             [
                 try repository(
