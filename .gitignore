@@ -6,6 +6,7 @@
 !/LICENSE.md
 !/LICENSE-COMMERCIAL.md
 !/.gitignore
+!/.gitattributes
 !/census-server
 
 /Sources/**
