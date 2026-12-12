@@ -4,6 +4,7 @@
     import Census_SQL
     import Census_Store
     import Census_Test_Support
+    import Git
     import GitHub
     import Package
     import Package_Manager_Model
@@ -25,6 +26,32 @@
 
         @Test func `the store keeps the laws of a sweep's plan on SQLite`() async throws {
             #expect(try await Census.Laws.plans(on: try SQLite.Database()) == [])
+        }
+
+        @Test func `a head is a candidate from the verdicts of an older head, and a check is asked of a head once`() async throws {
+            let store = Census.Store(try SQLite.Database())
+            try await store.install()
+            _ = try await store.ingest(Census.Run.Reading.sound)
+            let (repository, read) = try #require(try await store.heads().min { $0.key.underlying < $1.key.underlying })
+            let head = try #require(Git.Object.ID(rawValue: read))
+            let older = Git.Object.ID.invented(77)
+            let gates = Census.Check.Kind.allCases.filter(\.isGate)
+            for (index, kind) in gates.enumerated() {
+                let state: Census.Check.State = kind == .macos ? .notrun : .green
+                var checks = [(repository, older, Census.Check.State.green)]
+                if kind == .linux || kind == .macos { checks.append((repository, head, state)) }
+                _ = try await store.record(
+                    .invented(kind, at: 100 + Int64(index), checks: checks, lint: Census.Lint.Tool.allCases.map { (repository, head, $0, 0) })
+                )
+            }
+            let candidacy = try #require(try await store.candidacy(of: [repository, "invented/nowhere"]).first)
+            #expect(candidacy.refused == [])
+            #expect(candidacy.stale == gates.filter { $0 != .linux })
+            #expect(try await store.candidacy(of: ["invented/nowhere"]).first?.refused == ["no head read"])
+            let asked = Census.Check.Request(repository: repository, head: head, kind: .macos, at: .init(secondsSinceUnixEpoch: 200))
+            #expect(try await store.request([asked, asked]) == 1)
+            #expect(try await store.request([asked]) == 0)
+            #expect(try await store.requests() == [asked])
         }
 
         @Test func `a listing keeps what the inventory states, and only a complete one removes a repository`() async throws {

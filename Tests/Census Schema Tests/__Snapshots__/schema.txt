@@ -16,6 +16,11 @@ TABLE "allocationUncounted"
   "reason" TEXT NOT NULL
   "run" TEXT NOT NULL
   "at" TIMESTAMP NOT NULL
+TABLE "checkRequests"
+  "repository" TEXT NOT NULL
+  "head" TEXT NOT NULL
+  "kind" TEXT NOT NULL
+  "at" TIMESTAMP NOT NULL
 TABLE "checks"
   "repository" TEXT NOT NULL
   "head" TEXT NOT NULL

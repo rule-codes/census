@@ -1,0 +1,72 @@
+import Cardinal
+public import Git
+public import Tagged
+import Time
+
+extension Census {
+    public struct Candidacy: Hashable, Sendable {
+        public let repository: Census.Repository.ID
+        public let head: Git.Object.ID?
+        public let stale: [Census.Check.Kind]
+        public let refused: [String]
+
+        public init(repository: Census.Repository.ID, head: Git.Object.ID?, stale: [Census.Check.Kind], refused: [String]) {
+            self.repository = repository
+            self.head = head
+            self.stale = stale
+            self.refused = refused
+        }
+    }
+}
+
+extension Census.Candidacy {
+    public var isCandidate: Bool { head != nil && refused.isEmpty && !stale.isEmpty }
+}
+
+extension Census.Candidacy {
+    public init(
+        repository: Census.Repository.ID,
+        head: Git.Object.ID?,
+        checks: [Census.Check],
+        lint: [Census.Lint]
+    ) {
+        guard let head else {
+            self.init(repository: repository, head: nil, stale: [], refused: ["no head read"])
+            return
+        }
+        var refused: [String] = []
+        let measured = lint.filter { $0.head == head && $0.measured }
+        for tool in Census.Lint.Tool.allCases where !measured.contains(where: { $0.tool == tool }) {
+            refused.append("lint: \(tool) not measured")
+        }
+        let findings = measured.filter { $0.findings > 0 }
+        if !findings.isEmpty {
+            let total = findings.reduce(0) { $0 + Int(clamping: $1.findings) }
+            refused.append("lint: \(total) findings")
+        }
+        let sorted = checks.sorted { $0.at.seconds < $1.at.seconds }
+        var current: [Census.Check.Kind: Census.Check.State] = [:]
+        var older: [Census.Check.Kind: Census.Check] = [:]
+        for check in sorted where check.state.isVerdict {
+            if check.head == head { current[check.kind] = check.state } else { older[check.kind] = check }
+        }
+        var stale: [Census.Check.Kind] = []
+        for kind in Census.Check.Kind.allCases where kind.isGate {
+            let allowed: Set<Census.Check.State> = kind == .validate ? [.green] : [.green, .excepted]
+            if let state = current[kind] {
+                if !allowed.contains(state) { refused.append("\(kind): \(state)") }
+                continue
+            }
+            guard let latest = older[kind] else {
+                refused.append("\(kind): no check")
+                continue
+            }
+            if allowed.contains(latest.state) {
+                stale.append(kind)
+            } else {
+                refused.append("\(kind): \(latest.state) at an older head")
+            }
+        }
+        self.init(repository: repository, head: head, stale: stale, refused: refused)
+    }
+}
