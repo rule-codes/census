@@ -11,6 +11,7 @@
     public import ISO_9075_Call_Level_Interface
     import IETF_RFC_3986
     import IETF_RFC_9110
+    import JSON
     import Tagged
     public import Time
 
@@ -344,6 +345,14 @@
 
         func start() async {
             do throws(Census.Refresh.Failure) {
+                if try await Self.waits(source) {
+                    say("census: a run of the reader waits already and reads this push")
+                    return
+                }
+            } catch {
+                say("census: whether a run of the reader waits is not known (\(error)); it is started")
+            }
+            do throws(Census.Refresh.Failure) {
                 try await Self.start(source)
                 say("census: the reader was started")
             } catch {
@@ -451,8 +460,33 @@
             }
         }
 
+        static let waiting: Swift.Set<Swift.String> = ["requested", "queued", "pending", "waiting"]
+
+        static func waits(_ source: Source) async throws(Census.Refresh.Failure) -> Swift.Bool {
+            let response = try await send(source, .get, "runs?per_page=20", content: [])
+            guard response.status.code == 200 else { throw .start("GitHub answered \(response.status.code) to the list of runs") }
+            let document: JSON
+            do throws(JSON.Error) {
+                document = try JSON.parse(Swift.String(decoding: response.content ?? [], as: Swift.UTF8.self))
+            } catch {
+                throw .start("the list of runs is no JSON: \(error)")
+            }
+            guard let runs = document["workflow_runs"].array else { throw .start("the list of runs holds no workflow_runs") }
+            return runs.contains { Swift.String($0["status"]).map(waiting.contains) ?? false }
+        }
+
         static func start(_ source: Source) async throws(Census.Refresh.Failure) {
-            let address = "https://api.github.com/repos/\(source.control.underlying)/.github/actions/workflows/\(source.workflow)/dispatches"
+            let response = try await send(source, .post, "dispatches", content: [Byte](utf8: #"{"ref":"main"}"#))
+            guard response.status.code == 204 else { throw .start("GitHub answered \(response.status.code)") }
+        }
+
+        static func send(
+            _ source: Source,
+            _ method: IETF.RFC.`9110`.Method,
+            _ path: Swift.String,
+            content: [Byte]
+        ) async throws(Census.Refresh.Failure) -> IETF.RFC.`9110`.Message.Response<[Byte]> {
+            let address = "https://api.github.com/repos/\(source.control.underlying)/.github/actions/workflows/\(source.workflow)/\(path)"
             let message: IETF.RFC.`9110`.Message.Request<[Byte]>
             do {
                 var headers = IETF.RFC.`9110`.Message.Headers()
@@ -460,18 +494,16 @@
                 headers.append(try .init(name: "Authorization", value: "Bearer \(source.token)"))
                 headers.append(try .init(name: "User-Agent", value: "census"))
                 headers.append(try .init(name: "X-GitHub-Api-Version", value: "2022-11-28"))
-                headers.append(try .init(name: "Content-Type", value: "application/json"))
-                message = .init(method: .post, target: .resource(try IETF.RFC.`3986`.URI(address)), headers: headers, content: [Byte](utf8: #"{"ref":"main"}"#))
+                if !content.isEmpty { headers.append(try .init(name: "Content-Type", value: "application/json")) }
+                message = .init(method: method, target: .resource(try IETF.RFC.`3986`.URI(address)), headers: headers, content: content)
             } catch {
                 throw .start("the request could not be written")
             }
-            let response: IETF.RFC.`9110`.Message.Response<[Byte]>
             do throws(HTTP.Client.Error) {
-                response = try await source.http.send(message)
+                return try await source.http.send(message)
             } catch {
                 throw .start("\(error)")
             }
-            guard response.status.code == 204 else { throw .start("GitHub answered \(response.status.code)") }
         }
     }
 

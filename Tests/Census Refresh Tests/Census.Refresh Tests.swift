@@ -12,6 +12,7 @@
     import JSON
     import IETF_RFC_9110
     import SQLite
+    import Synchronization
     import Tagged
     import Testing
     import Time
@@ -379,6 +380,36 @@
         @Test func `the reader is started by one request GitHub answers with 204`() async throws {
             try await Census.Refresh.start(Self.source())
             await #expect(throws: Census.Refresh.Failure.start("GitHub answered 404")) { try await Census.Refresh.start(Self.source(answering: 404)) }
+        }
+
+        final class Sent: Sendable {
+            let dispatches = Mutex<Int>(0)
+        }
+
+        static func refresh(listing runs: String, sent: Sent) throws -> Census.Refresh {
+            let source = Census.Refresh.Source(
+                control: "rule-codes",
+                http: .answered { request in
+                    guard request.method == .post else { return .init(status: .init(200), headers: [], content: [Byte](utf8: runs)) }
+                    sent.dispatches.withLock { $0 += 1 }
+                    return .init(status: .init(204), headers: [], content: [])
+                },
+                token: "invented",
+                hidden: []
+            )
+            return Census.Refresh(database: try SQLite.Database(), source: source, clock: ContinuousClock(), now: { .init(secondsSinceUnixEpoch: 1_800_000_000) }, say: { _ in })
+        }
+
+        @Test func `the reader is not started again while a run of it waits, and is started while one only goes`() async throws {
+            let waiting = Sent()
+            await (try Self.refresh(listing: #"{"workflow_runs": [{"status": "in_progress"}, {"status": "queued"}]}"#, sent: waiting)).start()
+            #expect(waiting.dispatches.withLock { $0 } == 0)
+            let going = Sent()
+            await (try Self.refresh(listing: #"{"workflow_runs": [{"status": "in_progress"}, {"status": "completed"}]}"#, sent: going)).start()
+            #expect(going.dispatches.withLock { $0 } == 1)
+            let unknown = Sent()
+            await (try Self.refresh(listing: "no list", sent: unknown)).start()
+            #expect(unknown.dispatches.withLock { $0 } == 1)
         }
     }
 #endif
