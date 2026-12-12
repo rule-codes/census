@@ -65,7 +65,7 @@
         }
 
         static var root: Swift.String {
-            Swift.String(#filePath).split(separator: "/", omittingEmptySubsequences: false).dropLast(3).joined(separator: "/")
+            Swift.String(#filePath).split(omittingEmptySubsequences: false) { $0 == "/" || $0 == "\\" }.dropLast(3).joined(separator: "/")
         }
 
         static func text(at path: File.Path) -> Swift.String? {
