@@ -21,8 +21,6 @@
     @testable import Census_Reader
 
     @Suite(.timeLimit(.minutes(1))) struct `Census.Reader.Assembly Tests` {
-        /// What the reader holds after reading one invented repository, before it assembles it: an atom named for
-        /// nothing it vends, with one target of one file.
         static func assembly() throws -> Census.Reader.Assembly {
             let commit = try #require(Git.Object.ID(rawValue: "000000000000000000000000000000000000000b"))
             let target = Package.Manifest.Target(name: "Beta", kind: .regular)
@@ -48,9 +46,10 @@
                     public func delta(_ other: Beta.Gamma<Element>, limit: Int) -> Beta { .init() }
                 }
                 """
+            let file = try #require(Census.Reader.file("Sources/Beta/Beta.swift"))
             let facts = Census.Reader.Walker.facts(
                 source: source,
-                at: .init(package: "invented/swift-alpha-beta", target: "Beta", file: "Sources/Beta/Beta.swift")
+                at: .init(package: "invented/swift-alpha-beta", target: "Beta", file: file)
             )
             return .init(
                 root: "/invented",
@@ -87,7 +86,7 @@
             #expect(facts.targets == [.init(package: "invented/swift-alpha-beta", name: "Beta", path: "Sources/Beta", files: 1, lines: 8)])
             #expect(facts.declarations.map(\.path) == [["Beta"], ["Beta", "Gamma"]])
             #expect(facts.declarations.map(\.generics) == [[], ["Element"]])
-            #expect(facts.declarations.map(\.file) == ["Sources/Beta/Beta.swift", "Sources/Beta/Beta.swift"])
+            #expect(facts.declarations.map(\.file.string) == ["Sources/Beta/Beta.swift", "Sources/Beta/Beta.swift"])
             #expect(facts.extensions.map(\.extended) == [["Beta", "Gamma"]])
             #expect(facts.extensions.map(\.conformances) == [["Sendable"]])
             #expect(facts.members.map(\.name) == ["elements", "delta(_:limit:)"])
