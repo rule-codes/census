@@ -16,58 +16,66 @@
     }
 
     extension Census.Namesake {
-        public static func statement(of run: Census.Run.ID) -> SQL.Expression<Record> {
+        public static func statement(of run: Census.Run.ID) -> some SQL::SQL.Statement<Record> {
+            let atom = Census.Repository.Class.atom.rawValue
+            let declaring = ([.atom, .composition] + Census.Repository.Class.downstream).map { Swift.String?.some($0.rawValue) }
+            let kinds = [Census.Declaration.Kind.struct, .class, .actor].map(\.rawValue)
+            let enumeration = Census.Declaration.Kind.enum.rawValue
+            let product = Census.Requirement.Kind.product.rawValue
             let support = Self.support
-                .map { name -> ISO.`9075`.Fragment in "\(bind: name)" }
-                .joined(separator: ", ")
-            return #sql(
-                """
-                WITH \(Census.Rule.placed(in: run)), \(Census.Rule.downstream(in: run)),
-                "atoms" AS MATERIALIZED (
-                    SELECT p."id" AS "id", p."origin" AS "origin", p."repository" AS "repository", p."concept" AS "concept"
-                    FROM "placed" p
-                    WHERE p."class" = \(bind: Census.Repository.Class.atom.rawValue) AND p."concept" NOT IN (\(support))
-                ),
-                "declarers" AS MATERIALIZED (
-                    SELECT p."id" AS "id", p."repository" AS "repository"
-                    FROM "placed" p
-                    WHERE p."class" IN (\(bind: Census.Repository.Class.atom.rawValue), \(bind: Census.Repository.Class.composition.rawValue))
-                    UNION ALL
-                    SELECT d."id" AS "id", d."repository" AS "repository" FROM "downstream" d
-                )
-                SELECT DISTINCT a."repository" AS "atom", r."repository" AS "repository", y."path" AS "path", y."kind" AS "kind",
-                    (y."shape" <> '' AND EXISTS (
-                        SELECT 1 FROM \(Census.Declaration.Record.self) z
-                        WHERE z."revision" = a."id" AND z."kind" = y."kind" AND z."shape" = y."shape"
-                    )) AS "sharesShape"
-                FROM \(Census.Declaration.Record.self) y
-                JOIN "declarers" r ON r."id" = y."revision"
-                JOIN \(Census.Package.Record.self) o
-                    ON o."revision" = y."revision" AND o."package" = y."package" AND NOT o."isFixture"
-                JOIN \(Census.Target.Record.self) g
-                    ON g."revision" = y."revision" AND g."package" = y."package" AND g."name" = y."target"
-                JOIN "atoms" a ON a."concept" = SUBSTR(y."concept", LENGTH(y."enclosing") + 1) AND a."id" <> y."revision"
-                WHERE y."enclosing" <> '' AND g."kind" = 'regular' AND NOT \(Census.Rule.suffix(#"g."name""#, " Test Support"))
-                    AND (
-                        y."kind" IN (
-                            \(bind: Census.Declaration.Kind.struct.rawValue), \(bind: Census.Declaration.Kind.class.rawValue),
-                            \(bind: Census.Declaration.Kind.actor.rawValue)
-                        )
-                        OR (y."kind" = \(bind: Census.Declaration.Kind.enum.rawValue) AND y."cases" > 0)
-                    )
-                    AND NOT EXISTS (
-                        SELECT 1
-                        FROM \(Census.Dependency.Record.self) d
-                        JOIN \(Census.Requirement.Record.self) e
-                            ON e."revision" = d."revision" AND e."package" = d."package" AND d."identity" = LOWER(e."provider")
-                        JOIN \(Census.Target.Record.self) t
-                            ON t."revision" = e."revision" AND t."package" = e."package" AND t."name" = e."target"
-                        WHERE d."revision" = y."revision" AND d."repository" = a."origin"
-                            AND e."kind" = \(bind: Census.Requirement.Kind.product.rawValue) AND t."kind" = 'regular'
-                    )
-                """,
-                as: Record.self
-            )
+            let revised = Census.Declaration.Record
+                .join(Census.Revision.Record.all) { y, r in r.id.eq(y.revision) && r.class.in(declaring) }
+            let members = revised.where { _, r in r.id.in(Census.Run.Member.revisions(in: run)) }
+            let packaged = members.join(Census.Package.Record.all) { y, _, o in
+                let same: some SQL::SQL.Query.Expression<Bool> = o.revision.eq(y.revision) && o.package.eq(y.package)
+                return same && !o.isFixture
+            }
+            let targeted = packaged.join(Census.Target.Record.all) { y, _, _, g in
+                let same: some SQL::SQL.Query.Expression<Bool> = g.revision.eq(y.revision) && g.package.eq(y.package)
+                return same && g.name.eq(y.target)
+            }
+            let atoms = targeted.join(Census.Revision.Record.all.as(Atom.self)) { y, _, _, _, a in
+                let named: some SQL::SQL.Query.Expression<Swift.String> = y.concept.substr(y.enclosing.length() + 1)
+                let kept: some SQL::SQL.Query.Expression<Bool> = a.class.eq(atom) && a.concept.not(in: support)
+                return kept && a.concept.eq(named) && a.id.neq(y.revision)
+            }
+            let held = atoms.join(Census.Run.Member.all.as(Membership.self)) { _, _, _, _, a, n in
+                n.revision.eq(a.id) && n.run.eq(run.underlying)
+            }
+            let nested = held.where { y, _, _, g, _, _ in y.enclosing.neq("") && Census.Target.Record.regular(g) }
+            let kinded = nested.where { y, _, _, _, _, _ in
+                let cases: some SQL::SQL.Query.Expression<Int> = y.cases ?? 0
+                let enumerated: some SQL::SQL.Query.Expression<Bool> = y.kind.eq(enumeration) && cases.gt(0)
+                return y.kind.in(kinds) || enumerated
+            }
+            let untaken = kinded.where { y, _, _, _, _, n in
+                let taking = Census.Dependency.Record
+                    .join(Census.Requirement.Record.all) { d, e in
+                        let same: some SQL::SQL.Query.Expression<Bool> = e.revision.eq(d.revision) && e.package.eq(d.package)
+                        return same && e.provider.lower().eq(d.identity)
+                    }
+                    .join(Census.Target.Record.all) { _, e, t in
+                        let same: some SQL::SQL.Query.Expression<Bool> = t.revision.eq(e.revision) && t.package.eq(e.package)
+                        return same && t.name.eq(e.target)
+                    }
+                    .where { d, e, t in
+                        let taken: some SQL::SQL.Query.Expression<Bool> = d.revision.eq(y.revision) && d.repository.eq(n.origin)
+                        let kind: some SQL::SQL.Query.Expression<Bool> = e.kind.eq(product) && t.kind.eq("regular")
+                        return taken && kind
+                    }
+                return !taking.exists()
+            }
+            let alikes = Census.Declaration.Record.all.as(Alike.self)
+            return untaken.distinct().select { y, r, _, _, a, _ in
+                let alike =
+                    alikes
+                    .where { z in
+                        let same: some SQL::SQL.Query.Expression<Bool> = z.revision.eq(a.id) && z.kind.eq(y.kind)
+                        return same && z.shape.eq(y.shape)
+                    }
+                let shares: some SQL::SQL.Query.Expression<Bool> = y.shape.neq("") && alike.exists()
+                return Record.Columns(atom: a.repository, repository: r.repository, path: y.path, kind: y.kind, sharesShape: shares)
+            }
         }
     }
 
