@@ -420,7 +420,7 @@
                     guard !statements.isEmpty else { return failure("repositories names none") }
                     switch await state(statements, placing) {
                     case .success(let count)?:
-                        return LinuxFoundation.ModelContextProtocol.Tool.Call.Result(value: .object([("stated", .number(count))]), layout: .pretty)
+                        return LinuxFoundation.ModelContextProtocol.Tool.Call.Result(value: .object([("stated", .number(count))]), layout: .indented)
 
                     case .failure(let refusal)?:
                         return failure("\(refusal)")
@@ -508,7 +508,7 @@
                     guard let count = await judge(verdicts) else {
                         return failure("census's verdicts could not be written just now; try again")
                     }
-                    return LinuxFoundation.ModelContextProtocol.Tool.Call.Result(value: .object([("stated", .number(count))]), layout: .pretty)
+                    return LinuxFoundation.ModelContextProtocol.Tool.Call.Result(value: .object([("stated", .number(count))]), layout: .indented)
                 }
             )
         }
@@ -539,7 +539,7 @@
                         do {
                             return LinuxFoundation.ModelContextProtocol.Tool.Call.Result(
                                 value: try await Self.answer(call, from: pages),
-                                layout: .pretty
+                                layout: .indented
                             )
                         } catch Census.Absence.notFound {
                             return failure("not held by the census")
@@ -655,7 +655,7 @@
         }
 
         static func failure(_ text: Swift.String) -> LinuxFoundation.ModelContextProtocol.Tool.Call.Result {
-            LinuxFoundation.ModelContextProtocol.Tool.Call.Result(value: .object([("error", .string(text))]), outcome: .failed, layout: .pretty)
+            LinuxFoundation.ModelContextProtocol.Tool.Call.Result(value: .object([("error", .string(text))]), outcome: .failed, layout: .indented)
         }
 
         static func run(_ arguments: JSON) throws(Refusal) -> Census.Run.ID? {
