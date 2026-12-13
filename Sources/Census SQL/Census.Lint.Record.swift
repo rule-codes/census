@@ -72,4 +72,29 @@
             )
         }
     }
+
+    extension Census.Lint.Record {
+        public static func upsertion(_ rows: [Self]) -> SQL::SQL.Insert<Self, String> {
+            Self.insert(
+                values: { rows },
+                onConflict: { ($0.repository, $0.head, $0.tool) },
+                where: { _ in return [] },
+                doUpdate: { row, excluded in
+                    row.measured = excluded.measured
+                    row.findings = excluded.findings
+                    row.notes = excluded.notes
+                    row.run = excluded.run
+                    row.at = excluded.at
+                },
+                where: { row, excluded in row.at.lte(excluded.at) }
+            )
+            .returning { $0.tool }
+        }
+    }
+
+    extension Census.Lint.Record {
+        public static func of(heads: [String]) -> SQL::SQL.Where<Self> {
+            Self.where { $0.head.in(heads) }
+        }
+    }
 #endif

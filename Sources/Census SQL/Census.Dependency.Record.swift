@@ -32,4 +32,10 @@
             }
         }
     }
+
+    extension Census.Dependency.Record {
+        public static func removal(of revisions: [Int]) -> SQL::SQL.DeleteOf<Self> {
+            Self.where { $0.revision.in(revisions) }.delete()
+        }
+    }
 #endif

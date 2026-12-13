@@ -24,4 +24,18 @@
             }
         }
     }
+
+    extension Census.Interface.Record {
+        public static func of(_ repository: String) -> SQL::SQL.Where<Self> {
+            Self.where { $0.repository.eq(repository) }
+        }
+
+        public static func later(than held: Self) -> SQL::SQL.Where<Self> {
+            Self.where { $0.repository.eq(held.repository) && $0.at.gt(held.at) }
+        }
+
+        public static func removal(of repository: String) -> SQL::SQL.DeleteOf<Self> {
+            Self.where { $0.repository.eq(repository) }.delete()
+        }
+    }
 #endif

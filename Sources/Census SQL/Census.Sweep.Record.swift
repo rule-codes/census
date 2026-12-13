@@ -62,4 +62,34 @@
             )
         }
     }
+
+    extension Census.Sweep.Record {
+        public static func of(_ id: Census.Sweep.ID) -> SQL::SQL.Where<Self> {
+            Self.where { $0.id.eq(id.underlying) }
+        }
+
+        public static func of(run: String) -> SQL::SQL.Where<Self> {
+            Self.where { $0.run.eq(run) }
+        }
+
+        public static func of(kind: String) -> SQL::SQL.Where<Self> {
+            Self.where { $0.kind.eq(kind) }
+        }
+
+        public static func of(kind: String, from: Time.Instant, to: Time.Instant) -> SQL::SQL.Where<Self> {
+            Self.where { $0.kind.eq(kind) && $0.at.gte(from) && $0.at.lt(to) }
+        }
+
+        public static var last: some SQL::SQL.Statement<Int?> {
+            Self.select { $0.id.max() }
+        }
+
+        public static var newest: some SQL::SQL.Statement<Time.Instant?> {
+            Self.select { $0.at.max() }
+        }
+
+        public static func before(_ at: Time.Instant) -> some SQL::SQL.Statement<Int> {
+            Self.where { $0.at.lt(at) }.select { $0.id }
+        }
+    }
 #endif

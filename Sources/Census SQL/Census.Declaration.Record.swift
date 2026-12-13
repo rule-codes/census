@@ -57,4 +57,10 @@
             kind == Census.Declaration.Kind.struct.rawValue || (kind == Census.Declaration.Kind.enum.rawValue && (cases ?? 0) > 0)
         }
     }
+
+    extension Census.Declaration.Record {
+        public static func removal(of revisions: [Int]) -> SQL::SQL.DeleteOf<Self> {
+            Self.where { $0.revision.in(revisions) }.delete()
+        }
+    }
 #endif

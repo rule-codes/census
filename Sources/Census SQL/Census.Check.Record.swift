@@ -75,4 +75,44 @@
             )
         }
     }
+
+    extension Census.Check.Record {
+        public static func upsertion(_ rows: [Self]) -> SQL::SQL.Insert<Self, String> {
+            let verdicts = Census.Check.State.allCases.filter(\.isVerdict).map(\.description)
+            return Self.insert(
+                values: { rows },
+                onConflict: { ($0.repository, $0.head, $0.kind) },
+                where: { _ in return [] },
+                doUpdate: { row, excluded in
+                    row.since = SQL::SQL.Case<Bool, Time.Instant>()
+                        .when(Self.columns.state.eq(excluded.state), then: Self.columns.since)
+                        .else(excluded.at)
+                    row.state = excluded.state
+                    row.detail = excluded.detail
+                    row.run = excluded.run
+                    row.at = excluded.at
+                },
+                where: { row, excluded in
+                    (excluded.state.in(verdicts) && (!row.state.in(verdicts) || row.at.lte(excluded.at)))
+                        || (!row.state.in(verdicts) && row.at.lte(excluded.at))
+                }
+            )
+            .returning { $0.kind }
+        }
+    }
+
+    extension Census.Check.Record {
+        public static func latest(of repository: String, kind: Census.Check.Kind) -> some SQL::SQL.Statement<Time.Instant?> {
+            Self.where { $0.repository.eq(repository) && $0.kind.eq(kind.rawValue) }.select { $0.at.max() }
+        }
+
+        public static func of(heads: [String]) -> SQL::SQL.Where<Self> {
+            Self.where { $0.head.in(heads) }
+        }
+
+        public static func verdicts(of repositories: [String]) -> SQL::SQL.Where<Self> {
+            let verdicts = Census.Check.State.allCases.filter(\.isVerdict).map(\.description)
+            return Self.where { $0.repository.in(repositories) && $0.state.in(verdicts) }
+        }
+    }
 #endif

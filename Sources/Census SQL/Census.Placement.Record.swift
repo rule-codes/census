@@ -89,4 +89,14 @@
             )
         }
     }
+
+    extension Census.Placement.Record {
+        public static var latest: some SQL::SQL.Statement<Time.Instant?> {
+            Self.select { $0.at.max() }
+        }
+
+        public static var removal: SQL::SQL.DeleteOf<Self> {
+            Self.delete()
+        }
+    }
 #endif

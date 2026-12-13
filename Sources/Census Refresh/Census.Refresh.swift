@@ -3,6 +3,7 @@
     public import Cardinal
     public import Census
     import Census_Inventory
+    import Census_Rules
     import Census_Store
     public import GitHub
     import GitHub_HTTP_Client
@@ -439,8 +440,8 @@
             on database: Database
         ) async throws(ISO.`9075`.Error) -> Census.Run.Ingestion {
             try await database.write { connection throws(ISO.`9075`.Error) -> Census.Run.Ingestion in
-                let ingestion = try Census.Store<Database>.ingest(reading, joining: joining, within: fleet, on: connection)
-                try Census.Store<Database>.prune(keeping: kept, holding: revisions, on: connection)
+                let ingestion = try Census.Query.Joining(reading, joining: joining, within: fleet).run(connection)
+                try Census.Query.Trimming(keeping: kept, holding: revisions).run(connection)
                 return ingestion
             }
         }

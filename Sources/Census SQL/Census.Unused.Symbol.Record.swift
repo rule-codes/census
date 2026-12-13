@@ -40,4 +40,20 @@
             )
         }
     }
+
+    extension Census.Unused.Symbol.Record {
+        public static func of(_ repository: String) -> SQL::SQL.Where<Self> {
+            Self.where { $0.repository.eq(repository) }
+        }
+
+        public static func removal(of repository: String) -> SQL::SQL.DeleteOf<Self> {
+            Self.where { $0.repository.eq(repository) }.delete()
+        }
+    }
+
+    extension Census.Unused.Symbol.Record {
+        public static func ordered(of repository: String) -> SQL::SQL.SelectOf<Self> {
+            Self.where { $0.repository.eq(repository) }.order(by: \.ordinal)
+        }
+    }
 #endif

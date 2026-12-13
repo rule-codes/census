@@ -30,4 +30,14 @@
             self.init(signal: signal, repository: .init(record.repository), kind: kind, detail: record.detail)
         }
     }
+
+    extension Census.Signal.Record {
+        public static func of(repository: String) -> SQL::SQL.Where<Self> {
+            Self.where { $0.repository.eq(repository) }
+        }
+
+        public static func removal(kind: String) -> SQL::SQL.DeleteOf<Self> {
+            Self.where { $0.kind.eq(kind) }.delete()
+        }
+    }
 #endif

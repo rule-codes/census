@@ -65,4 +65,14 @@
             )
         }
     }
+
+    extension Census.Sweep.Job.Record {
+        public static func of(sweep: Census.Sweep.ID) -> SQL::SQL.Where<Self> {
+            Self.where { $0.sweep.eq(sweep.underlying) }
+        }
+
+        public static func removal(before at: Time.Instant) -> SQL::SQL.DeleteOf<Self> {
+            Self.where { $0.sweep.in(Census.Sweep.Record.before(at)) }.delete()
+        }
+    }
 #endif

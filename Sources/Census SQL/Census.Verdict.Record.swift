@@ -31,4 +31,10 @@
             self.init(report: report, key: record.key, judgement: judgement, job: record.job.map { Census.Verdict.Job($0) }, reason: record.reason)
         }
     }
+
+    extension Census.Verdict.Record {
+        public static func removal(of verdict: Census.Verdict) -> SQL::SQL.DeleteOf<Self> {
+            Self.where { $0.report.eq(verdict.report.rawValue) && $0.key.eq(verdict.key) }.delete()
+        }
+    }
 #endif

@@ -1,6 +1,7 @@
 #if Store
     import Cardinal
     public import Census
+    import Census_Rules
     import Census_SQL
     public import ISO_9075_Call_Level_Interface
     import SQL
@@ -30,9 +31,9 @@
                 try plans.execute(connection)
                 try parts.execute(connection)
                 try repositories.execute(connection)
-                try Census.Store<Database>.insert(planned, on: connection)
-                try Census.Store<Database>.insert(parted, on: connection)
-                try Census.Store<Database>.insert(tested, on: connection)
+                try Census.Query.Storing(planned).run(connection)
+                try Census.Query.Storing(parted).run(connection)
+                try Census.Query.Storing(tested).run(connection)
             }
         }
 

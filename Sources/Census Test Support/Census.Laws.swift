@@ -53,7 +53,7 @@
 
             do {
                 try await database.write { connection throws(ISO.`9075`.Error) in
-                    _ = try Census.Store<Database>.ingest(.unsound, on: connection)
+                    _ = try Census.Query.Ingesting(.unsound).run(connection)
                     throw .transaction("refused after an ingest")
                 }
                 violations.append(.init(law: "a write that throws after an ingest fails", expected: "the error", actual: "a commit"))
@@ -667,11 +667,11 @@
             let later = read(0xb, at: 1_795_000_100, [map, box])
             let earlier = read(0xc, at: 1_794_000_000, [box])
             let found = try await database.withRollback { connection throws(ISO.`9075`.Error) -> [Census.Interface?] in
-                _ = try Census.Store<Database>.record(first, on: connection)
-                let held = try Census.Store<Database>.interface(repository: "rule-codes/box", on: connection)
-                _ = try Census.Store<Database>.record(later, on: connection)
-                _ = try Census.Store<Database>.record(earlier, on: connection)
-                return [held, try Census.Store<Database>.interface(repository: repository, on: connection)]
+                _ = try Census.Query.Interfacing(first).run(connection)
+                let held = try Census.Query.Interface(repository: "rule-codes/box").run(connection)
+                _ = try Census.Query.Interfacing(later).run(connection)
+                _ = try Census.Query.Interfacing(earlier).run(connection)
+                return [held, try Census.Query.Interface(repository: repository).run(connection)]
             }
             let asked = Census.Interface(
                 repository: "rule-codes/box",
@@ -733,11 +733,11 @@
                 Census.Placement(repository: repository, visibility: .public, archived: false, statement: .init(class: stated))
             }
             let found = try await database.withRollback { connection throws(ISO.`9075`.Error) -> [Census.Namesake] in
-                let ingestion = try Census.Store<Database>.ingest(reading, on: connection)
-                _ = try Census.Store<Database>.place(
-                    .init(owners: [organization, books.owner], placements: placements, at: reading.at),
-                    on: connection
+                let ingestion = try Census.Query.Ingesting(reading).run(connection)
+                _ = try Census.Query.Placing(
+                    .init(owners: [organization, books.owner], placements: placements, at: reading.at)
                 )
+                .run(connection)
                 return try Census.Query.Namesakes(of: ingestion.run).run(connection)
             }
             let expected: [Census.Namesake] = [
@@ -811,12 +811,12 @@
                 connection throws(ISO.`9075`.Error) -> ([Census.Coverage?], [Census.Conformances?], [Census.Unused?]) in
                 var seen: ([Census.Coverage?], [Census.Conformances?], [Census.Unused?]) = ([], [], [])
                 for (coverage, conformances, unused) in [first, later, earlier] {
-                    _ = try Census.Store<Database>.record(coverage, on: connection)
-                    _ = try Census.Store<Database>.record(conformances, on: connection)
-                    _ = try Census.Store<Database>.record(unused, on: connection)
-                    seen.0.append(try Census.Store<Database>.coverage(repository: "rule-codes/box", on: connection))
-                    seen.1.append(try Census.Store<Database>.conformances(repository: "rule-codes/box", on: connection))
-                    seen.2.append(try Census.Store<Database>.unused(repository: "rule-codes/box", on: connection))
+                    _ = try Census.Query.Covering(coverage).run(connection)
+                    _ = try Census.Query.Conforming(conformances).run(connection)
+                    _ = try Census.Query.Unusing(unused).run(connection)
+                    seen.0.append(try Census.Query.Coverage(repository: "rule-codes/box").run(connection))
+                    seen.1.append(try Census.Query.Conformances(repository: "rule-codes/box").run(connection))
+                    seen.2.append(try Census.Query.Unused(repository: "rule-codes/box").run(connection))
                 }
                 return seen
             }
@@ -888,11 +888,11 @@
                 Census.Placement(repository: repository, visibility: .public, archived: false, statement: .init(class: stated))
             }
             let found = try await database.withRollback { connection throws(ISO.`9075`.Error) -> [Census.Role] in
-                let ingestion = try Census.Store<Database>.ingest(reading, on: connection)
-                _ = try Census.Store<Database>.place(
-                    .init(owners: [organization, books.owner, tool.owner], placements: placements, at: reading.at),
-                    on: connection
+                let ingestion = try Census.Query.Ingesting(reading).run(connection)
+                _ = try Census.Query.Placing(
+                    .init(owners: [organization, books.owner, tool.owner], placements: placements, at: reading.at)
                 )
+                .run(connection)
                 return try Census.Query.Roles(of: ingestion.run).run(connection)
             }
             let expected: [Census.Role] = [
@@ -951,7 +951,7 @@
                 ]
             )
             let found = try await database.withRollback { connection throws(ISO.`9075`.Error) -> Census.Shape.Rows in
-                let ingestion = try Census.Store<Database>.ingest(reading, on: connection)
+                let ingestion = try Census.Query.Ingesting(reading).run(connection)
                 return try Census.Query.Shapes(of: ingestion.run).run(connection)
             }
             let report = found.report(hiding: { _ in false })

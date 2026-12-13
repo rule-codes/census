@@ -37,4 +37,20 @@
             self.init(target: record.target, name: record.name, file: record.file, line: .init(record.line), count: Cardinal(UInt(max(0, record.count))), state: state)
         }
     }
+
+    extension Census.Coverage.Function.Record {
+        public static func of(_ repository: String) -> SQL::SQL.Where<Self> {
+            Self.where { $0.repository.eq(repository) }
+        }
+
+        public static func removal(of repository: String) -> SQL::SQL.DeleteOf<Self> {
+            Self.where { $0.repository.eq(repository) }.delete()
+        }
+    }
+
+    extension Census.Coverage.Function.Record {
+        public static func ordered(of repository: String) -> SQL::SQL.SelectOf<Self> {
+            Self.where { $0.repository.eq(repository) }.order(by: \.ordinal)
+        }
+    }
 #endif

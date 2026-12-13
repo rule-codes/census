@@ -30,4 +30,20 @@
             }
         }
     }
+
+    extension Census.Conformances.Record {
+        public static func of(_ repository: String) -> SQL::SQL.Where<Self> {
+            Self.where { $0.repository.eq(repository) }
+        }
+
+        public static func removal(of repository: String) -> SQL::SQL.DeleteOf<Self> {
+            Self.where { $0.repository.eq(repository) }.delete()
+        }
+    }
+
+    extension Census.Conformances.Record {
+        public static func later(than at: Time.Instant, of repository: String) -> SQL::SQL.Where<Self> {
+            Self.where { $0.repository.eq(repository) && $0.at.gt(at) }
+        }
+    }
 #endif

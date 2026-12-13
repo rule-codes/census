@@ -54,4 +54,25 @@
             )
         }
     }
+
+    extension Census.Harness.Result.Record {
+        public static func upsertion(_ rows: [Self]) -> SQL::SQL.Insert<Self, String> {
+            Self.insert(
+                values: { rows },
+                onConflict: { ($0.repository, $0.tool) },
+                where: { _ in return [] },
+                doUpdate: { row, excluded in
+                    row.head = excluded.head
+                    row.verdict = excluded.verdict
+                    row.reason = excluded.reason
+                    row.before = excluded.before
+                    row.after = excluded.after
+                    row.run = excluded.run
+                    row.at = excluded.at
+                },
+                where: { row, excluded in row.at.lte(excluded.at) }
+            )
+            .returning { $0.tool }
+        }
+    }
 #endif

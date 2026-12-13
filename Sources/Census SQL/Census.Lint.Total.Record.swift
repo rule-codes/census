@@ -37,4 +37,10 @@
             self.init(tool: tool, rule: record.rule, severity: severity, findings: Cardinal(findings), repositories: Cardinal(repositories))
         }
     }
+
+    extension Census.Lint.Total.Record {
+        public static func of(sweep: Census.Sweep.ID) -> SQL::SQL.Where<Self> {
+            Self.where { $0.sweep.eq(sweep.underlying) }
+        }
+    }
 #endif

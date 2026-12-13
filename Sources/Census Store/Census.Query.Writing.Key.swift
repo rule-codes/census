@@ -1,17 +1,18 @@
 #if Store
     import Census
+    import Census_Rules
     import Git
     import Tagged
 
-    extension Census.Store {
+    extension Census.Query.Writing {
         struct Key: Hashable {
-            let repository: String
-            let head: String
-            let reader: Int
+            let repository: Swift.String
+            let head: Swift.String
+            let reader: Swift.Int
         }
     }
 
-    extension Census.Store.Key {
+    extension Census.Query.Writing.Key {
         init(_ revision: Census.Revision) {
             self.init(repository: revision.repository.id.underlying, head: revision.commit.rawValue, reader: Census.Revision.Facts.version.underlying)
         }

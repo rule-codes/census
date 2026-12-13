@@ -3,7 +3,7 @@
     public import Census
     public import SQL
     import SQL_Macros
-    import Tagged
+    public import Tagged
 
     extension Census.Result.Day {
         @Table("resultDays")
@@ -51,6 +51,20 @@
                 median: cardinal(record.median),
                 longest: cardinal(record.longest)
             )
+        }
+    }
+
+    extension Census.Result.Day.Record {
+        public static func of(repository: String) -> SQL::SQL.Where<Self> {
+            Self.where { $0.repository.eq(repository) }
+        }
+
+        public static func removal(kind: String, day: Census.Result.Day.Number) -> SQL::SQL.DeleteOf<Self> {
+            Self.where { $0.kind.eq(kind) && $0.day.eq(day.underlying) }.delete()
+        }
+
+        public static func removal(before day: Census.Result.Day.Number) -> SQL::SQL.DeleteOf<Self> {
+            Self.where { $0.day.lt(day.underlying) }.delete()
         }
     }
 #endif

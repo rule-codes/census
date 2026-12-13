@@ -57,4 +57,20 @@
             )
         }
     }
+
+    extension Census.Hop.Count.Record {
+        public static func of(_ repository: String) -> SQL::SQL.Where<Self> {
+            Self.where { $0.repository.eq(repository) }
+        }
+
+        public static func removal(of repository: String) -> SQL::SQL.DeleteOf<Self> {
+            Self.where { $0.repository.eq(repository) }.delete()
+        }
+    }
+
+    extension Census.Hop.Count.Record {
+        public static func latest(of repository: String) -> some SQL::SQL.Statement<Time.Instant?> {
+            Self.where { $0.repository.eq(repository) }.select { $0.at.max() }
+        }
+    }
 #endif
