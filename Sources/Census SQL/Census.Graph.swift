@@ -16,33 +16,44 @@
         }
 
         public static func edges(of run: Census.Run.ID) -> Census.Edge.Statement {
-            #sql(
-                """
-                WITH \(Census.Rule.placed(in: run)), \(Census.Rule.takes)
-                SELECT e."source" AS "source", e."target" AS "target", MAX(e."ungated") AS "ungated"
-                FROM "takes" e
-                WHERE NOT e."nested"
-                GROUP BY e."source", e."target"
-                """,
-                as: Census.Edge.Record.self
+            let edges = Census.Rule.Takes
+                .where { e in !e.nested }
+                .group { e in (e.source, e.target) }
+                .select { e in
+                    let ungated: some SQL::SQL.Query.Expression<Int> = e.ungated.max() ?? 0
+                    return Census.Edge.Record.Columns(source: e.source, target: e.target, ungated: ungated)
+                }
+            return SQL.Expression(
+                SQL::SQL.With {
+                    Census.Rule.Takes.statement(in: run)
+                } query: {
+                    edges
+                }
             )
         }
 
         public static func candidates(of run: Census.Run.ID) -> Census.Candidate.Statement {
-            #sql(
-                """
-                WITH \(Census.Rule.placed(in: run)), \(Census.Rule.takes), \(Census.Rule.own), \(Census.Rule.glue)
-                SELECT DISTINCT e."source" AS "kind", p."id" AS "parent"
-                FROM "takes" e
-                JOIN "placed" k ON k."id" = e."source"
-                JOIN "placed" p ON p."id" = e."target"
-                JOIN "own" y
-                    ON y."revision" = e."source" AND y."package" = e."package" AND y."concept" = k."concept"
-                    AND y."enclosing" = p."concept"
-                WHERE NOT e."nested" AND k."class" <> \(bind: Census.Repository.Class.standard.rawValue) AND p."concept" <> ''
-                    AND NOT EXISTS (SELECT 1 FROM "glue" u WHERE u."revision" = e."source" AND u."package" = e."package")
-                """,
-                as: Census.Candidate.Record.self
+            let standard = Census.Repository.Class.standard.rawValue
+            let kinds = Census.Rule.Takes
+                .join(Census.Revision.Record.all.as(Census.Rule.Holder.self)) { e, k in k.id.eq(e.source) }
+            let parents = kinds.join(Census.Revision.Record.all.as(Census.Rule.Held.self)) { e, _, p in p.id.eq(e.target) }
+            let owned = parents.join(Census.Rule.Own.all) { e, k, p, y in
+                let same: some SQL::SQL.Query.Expression<Bool> = y.revision.eq(e.source) && y.package.eq(e.package)
+                return same && y.concept.eq(k.concept) && y.enclosing.eq(p.concept)
+            }
+            let kept = owned.where { e, k, p, _ in
+                let classed: some SQL::SQL.Query.Expression<Bool> = k.class.neq(standard) && p.concept.neq("")
+                return !e.nested && classed
+            }
+            let unglued = kept.where { e, _, _, _ in !Census.Rule.glued(e) }
+            let rows = unglued.distinct().select { e, _, p, _ in Census.Candidate.Record.Columns(kind: e.source, parent: p.id) }
+            return SQL.Expression(
+                SQL::SQL.With {
+                    Census.Rule.Takes.statement(in: run)
+                    Census.Rule.Own.statement(in: run).materialized()
+                } query: {
+                    rows
+                }
             )
         }
     }

@@ -187,6 +187,16 @@
                 .exists()
         }
 
+        static func glued(_ taking: Census.Rule.Takes.TableColumns) -> some SQL::SQL.Query.Expression<Bool> {
+            let extensions = Census.Repository.Class.extensions.rawValue
+            return Census.Package.Record
+                .join(Census.Revision.Record.all) { o, r in r.id.eq(o.revision) && r.class.neq(extensions) }
+                .where { o, _ in o.revision.eq(taking.source) && o.package.eq(taking.package) }
+                .where { o, _ in !o.isNested && shipping(o) }
+                .where { o, _ in !owning(o) }
+                .exists()
+        }
+
         static func gluePackage(in run: Census.Run.ID) -> Census.Finding.Statement {
             let rule = Census.Rule.gluePackage.rawValue
             let libraries = Census.Repository.Class.libraries.map { Swift.String?.some($0.description) }
