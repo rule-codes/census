@@ -43,10 +43,13 @@
                     let claimants: some SQL::SQL.Query.Expression<Int> = d.claimed.sum() ?? 0
                     return Counted.Columns(path: d.path, requirements: d.requirements, packages: d.package.count(), claimants: claimants)
                 }
-            let joined = Declared.join(Counted.all) { d, c in d.path.eq(c.path) && d.requirements.eq(c.requirements) }
-            let shared = joined.where { _, c in c.packages.gt(1) }
-            let disputed = shared.where { d, c in d.claimed.eq(0) || c.claimants.gt(1) }
-            let found = disputed.select { d, _ in
+            let shared = Counted.where { c in c.packages.gt(1) }.select { c in group(c.path, c.requirements) }
+            let claimed = Counted.where { c in c.packages.gt(1) && c.claimants.gt(1) }.select { c in group(c.path, c.requirements) }
+            let disputed = Declared.where { d in
+                let unclaimed: some SQL::SQL.Query.Expression<Bool> = d.claimed.eq(0) && group(d.path, d.requirements).in(shared)
+                return group(d.path, d.requirements).in(claimed) || unclaimed
+            }
+            let found = disputed.select { d in
                 let condition: some SQL::SQL.Query.Expression<Swift.String> = SQL::SQL.Case<Bool, Swift.String>()
                     .when(d.requirements.eq(""), then: d.path)
                     .else(d.path + " where " + d.requirements)
@@ -63,6 +66,13 @@
             )
         }
 
+        static func group(
+            _ path: some SQL::SQL.Query.Expression<Swift.String>,
+            _ requirements: some SQL::SQL.Query.Expression<Swift.String>
+        ) -> some SQL::SQL.Query.Expression<Swift.String> {
+            path + "\n" + requirements
+        }
+
         static func shipping(_ package: Census.Package.Record.TableColumns) -> some SQL::SQL.Query.Expression<Bool> {
             Census.Target.Record
                 .where { g in
@@ -75,14 +85,31 @@
 
         static func owning(_ package: Census.Package.Record.TableColumns) -> some SQL::SQL.Query.Expression<Bool> {
             let enumeration = Census.Declaration.Kind.enum.rawValue
-            return
-                Own
-                .where { y in
-                    let same: some SQL::SQL.Query.Expression<Bool> = y.revision.eq(package.revision) && y.package.eq(package.package)
-                    let empty: some SQL::SQL.Query.Expression<Bool> = y.kind.eq(enumeration) && y.cases.eq(0)
-                    return same && !empty
+            let targeted = Census.Declaration.Record
+                .join(Census.Target.Record.all) { y, g in
+                    let same: some SQL::SQL.Query.Expression<Bool> = g.revision.eq(y.revision) && g.package.eq(y.package)
+                    return same && g.name.eq(y.target)
                 }
-                .exists()
+            let owned = targeted.where { y, _ in y.revision.eq(package.revision) && y.package.eq(package.package) }
+            let shipped = owned.where { _, g in Census.Target.Record.shipped(g) }
+            let substantial = shipped.where { y, _ in !(y.kind.eq(enumeration) && y.cases.eq(0)) }
+            return substantial.exists()
+        }
+
+        static func declares(
+            _ taking: Census.Rule.Takes.TableColumns,
+            concept: some SQL::SQL.Query.Expression<Swift.String>,
+            enclosing: some SQL::SQL.Query.Expression<Swift.String>
+        ) -> some SQL::SQL.Query.Expression<Bool> {
+            let targeted = Census.Declaration.Record
+                .join(Census.Target.Record.all) { y, g in
+                    let same: some SQL::SQL.Query.Expression<Bool> = g.revision.eq(y.revision) && g.package.eq(y.package)
+                    return same && g.name.eq(y.target)
+                }
+            let owned = targeted.where { y, _ in y.revision.eq(taking.source) && y.package.eq(taking.package) }
+            let shipped = owned.where { _, g in Census.Target.Record.shipped(g) }
+            let placed = shipped.where { y, _ in y.concept.eq(concept) && y.enclosing.eq(enclosing) }
+            return placed.exists()
         }
 
         static func glued(_ taking: Census.Rule.Takes.TableColumns) -> some SQL::SQL.Query.Expression<Bool> {
@@ -106,13 +133,7 @@
             let membered = unextended.where { o, _ in shipping(o) }
             let glue = membered.where { o, _ in !owning(o) }
             let found = glue.select { o, r in Census.Finding.Record.Columns(rule: rule, package: o.package, detail: r.concept) }
-            return SQL.Expression(
-                SQL::SQL.With {
-                    Own.statement(in: run).materialized()
-                } query: {
-                    found
-                }
-            )
+            return SQL.Expression(found)
         }
 
         static func unreadManifest(in run: Census.Run.ID) -> Census.Finding.Statement {

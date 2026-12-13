@@ -37,20 +37,16 @@
             let kinds = Census.Rule.Takes
                 .join(Census.Revision.Record.all.as(Census.Rule.Holder.self)) { e, k in k.id.eq(e.source) }
             let parents = kinds.join(Census.Revision.Record.all.as(Census.Rule.Held.self)) { e, _, p in p.id.eq(e.target) }
-            let owned = parents.join(Census.Rule.Own.all) { e, k, p, y in
-                let same: some SQL::SQL.Query.Expression<Bool> = y.revision.eq(e.source) && y.package.eq(e.package)
-                return same && y.concept.eq(k.concept) && y.enclosing.eq(p.concept)
-            }
-            let kept = owned.where { e, k, p, _ in
+            let kept = parents.where { e, k, p in
                 let classed: some SQL::SQL.Query.Expression<Bool> = k.class.neq(standard) && p.concept.neq("")
                 return !e.nested && classed
             }
-            let unglued = kept.where { e, _, _, _ in !Census.Rule.glued(e) }
-            let rows = unglued.distinct().select { e, _, p, _ in Census.Candidate.Record.Columns(kind: e.source, parent: p.id) }
+            let owned = kept.where { e, k, p in Census.Rule.declares(e, concept: k.concept, enclosing: p.concept) }
+            let unglued = owned.where { e, _, _ in !Census.Rule.glued(e) }
+            let rows = unglued.distinct().select { e, _, p in Census.Candidate.Record.Columns(kind: e.source, parent: p.id) }
             return SQL.Expression(
                 SQL::SQL.With {
                     Census.Rule.Takes.statement(in: run)
-                    Census.Rule.Own.statement(in: run).materialized()
                 } query: {
                     rows
                 }
