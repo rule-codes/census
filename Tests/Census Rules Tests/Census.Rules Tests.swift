@@ -71,6 +71,12 @@
             #expect(Census.Namesake.filtered(namesakes, hiding: { _ in false }, atom: "rule-codes/error") == [])
         }
 
+        @Test func `every stored lock is listed with where it stands, and none is judged`() async throws {
+            let database = try SQLite.Database()
+            try await Census.Store(database).install()
+            #expect(try await Census.Laws.locks(on: database) == [])
+        }
+
         @Test func `a verdict is kept per namesake and per shape, and a later one replaces it`() async throws {
             let database = try SQLite.Database()
             let store = Census.Store(database)

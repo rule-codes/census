@@ -62,6 +62,8 @@
                 #"[{"package":"invented/swift-alpha","target":"Alpha","extended":"Alpha","module_selector":"","conformances":"Sendable","where_clause":"","public_members":1,"nested_types":0,"condition":"","file":"Sources/Alpha/Alpha.swift","line":9}]"#,
             .members:
                 #"[{"package":"invented/swift-alpha","target":"Alpha","owner":"Alpha","in_extension":true,"kind":"func","name":"beta(_:)","access":"public","static":true,"mutating":false,"async":false,"throws":"Error","generic_parameters":"","parameters":1,"parameter_types":"Int","parameter_names":"count","parameter_defaults":"1","result":"Alpha","stored":false,"condition":"","file":"Sources/Alpha/Alpha.swift","line":10}]"#,
+            .locks:
+                #"[{"package":"invented/swift-alpha","target":"Alpha Tests","owner":"Alpha.Holder","name":"state","type":"Mutex","reason":"read from a synchronous callback","file":"Tests/Alpha Tests/Holder.swift","line":4}]"#,
             .memberUses: #"[{"package":"invented/swift-alpha","target":"Alpha","name":"beta(_:)","count":2}]"#,
             .references: #"[{"package":"invented/swift-alpha","target":"Alpha","from":"Alpha","member":"beta(_:)","written":"Alpha.Beta","position":"return","generic_parameter":false,"count":1}]"#,
             .resolvedReferences:
@@ -114,6 +116,20 @@
             #expect(reading.revisions[0].references.map(\.member) == ["beta(_:)"])
             #expect(reading.revisions[0].members.map(\.name) == ["beta(_:)"])
             #expect(reading.revisions[0].members.map(\.thrown) == ["Error"])
+            #expect(
+                reading.revisions[0].locks == [
+                    .init(
+                        package: "invented/swift-alpha",
+                        target: "Alpha Tests",
+                        owner: "Alpha.Holder",
+                        name: "state",
+                        type: "Mutex",
+                        reason: "read from a synchronous callback",
+                        file: try Path::Path(validating: "Tests/Alpha Tests/Holder.swift"),
+                        line: 4
+                    )
+                ]
+            )
             #expect(reading.revisions[0].failures == [.init(package: "invented/swift-alpha/Examples/Broken", reason: "invented")])
             #expect(reading.resolved.map(\.declaring.package) == ["invented/swift-alpha-beta"])
             #expect(reading.unresolved.map(\.written) == ["Int"])

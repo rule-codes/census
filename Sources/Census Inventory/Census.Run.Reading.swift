@@ -241,6 +241,21 @@
                     )
                 )
             }
+            for row in tables.rows(.locks) {
+                let (package, index) = try home(row)
+                revisions[index].locks.append(
+                    .init(
+                        package: package,
+                        target: .init(try row.string("target")),
+                        owner: try row.declared("owner"),
+                        name: try row.string("name"),
+                        type: try row.string("type"),
+                        reason: try row.string("reason"),
+                        file: try row.path("file"),
+                        line: try row.line("line")
+                    )
+                )
+            }
             for row in tables.rows(.failures) {
                 let package = try row.string("package")
                 guard let index = Self.enclosing(package, in: repositories) else {

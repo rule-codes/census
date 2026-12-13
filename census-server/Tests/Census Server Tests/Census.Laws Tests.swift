@@ -35,6 +35,7 @@ import Testing
             #expect(try await Census.Laws.interface(on: database) == [])
             #expect(try await Census.Laws.reports(on: database) == [])
             #expect(try await Census.Laws.shapes(on: database) == [])
+            #expect(try await Census.Laws.locks(on: database) == [])
             #expect(try await Census.Store(database).tally() == Census.Tally())
             database.close()
         }
@@ -81,6 +82,7 @@ struct `Census.Laws on PostgreSQL: the rules` {
         #expect(try await Census.Laws.interface(on: database) == [])
         #expect(try await Census.Laws.reports(on: database) == [])
         #expect(try await Census.Laws.shapes(on: database) == [])
+        #expect(try await Census.Laws.locks(on: database) == [])
         #expect(try await Census.Store(database).tally() == Census.Tally())
     }
 }

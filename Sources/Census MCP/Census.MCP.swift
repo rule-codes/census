@@ -48,7 +48,8 @@
                     census_namesakes lists each public nested type whose last name has the concept of an atom that its \
                     package does not take: a question whether the atom can be used, never a verdict. census_settled \
                     lists each public type of a library that is not frozen and kept its layout over several heads: a \
-                    question whether to freeze it. census_roles \
+                    question whether to freeze it. census_locks lists every stored lock of the fleet, in sources and \
+                    in tests, with its type and the reason written at its declaration: a list, never a verdict. census_roles \
                     answers which package plays a role: each library with what it is for, and every other repository \
                     that declares its top-level name. census_interface gives the public interface of one repository at the \
                     head it was last read: every public declaration with its signature and its conformances, from the \
@@ -301,6 +302,13 @@
                     [run, ("repository", .object([("type", "string"), ("description", "owner/name: only the groups this repository has a type in; every group when not given.")]))]
                 ) { arguments throws(Refusal) in
                     .shapes(.init(run: try Self.run(arguments), repository: Self.text(arguments["repository"]).map { Census.Repository.ID($0) }))
+                },
+                Self.tool(
+                    "census_locks",
+                    "Every stored lock of the fleet as the latest read found it, in sources and in tests: repository, enclosing type, property name, lock type, file and line, and the reason written at its declaration (`// REASON:`) where there is one. A lock is a stored property, also a static or global one, of type Lock, Lock.Spin, Mutex, Async.Mutex, Kernel.Thread.Mutex, Kernel.Thread.Condition, Synchronizer.Blocking and its forms, Thread.Executor.Wait.Condvar, Async.Semaphore made with capacity 1, or a Foundation, Dispatch or OS lock. A list, never a verdict and never a finding. `unread` lists the repositories not yet read for their locks.",
+                    [run, ("repository", .object([("type", "string"), ("description", "owner/name: only the locks of this repository; every lock when not given.")]))]
+                ) { arguments throws(Refusal) in
+                    .locks(.init(run: try Self.run(arguments), repository: Self.text(arguments["repository"]).map { Census.Repository.ID($0) }))
                 },
                 Self.tool(
                     "census_namesakes",
@@ -630,6 +638,9 @@
 
             case .shapes(let application):
                 JSON(shapes: try await pages.shapes(run: application.input.run, repository: application.input.repository))
+
+            case .locks(let application):
+                JSON(locks: try await pages.locks(run: application.input.run, repository: application.input.repository))
 
             case .namesakes(let application):
                 JSON(namesakes: try await pages.namesakes(run: application.input.run, atom: application.input.atom))

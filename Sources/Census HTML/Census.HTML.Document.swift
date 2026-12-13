@@ -46,6 +46,7 @@
             .init("Roles", to: Census.Pages.address(roles: nil)),
             .init("Namesakes", to: Census.Pages.address(namesakes: nil)),
             .init("Shapes", to: Census.Pages.address(shapes: nil)),
+            .init("Locks", to: Census.Pages.address(locks: nil)),
             .init("Runs", to: Census.Pages.address(runs: .page)),
             .init("Checks", to: Census.Pages.address(checks: nil)),
             .init("Lint", to: Census.Pages.address(lint: nil)),

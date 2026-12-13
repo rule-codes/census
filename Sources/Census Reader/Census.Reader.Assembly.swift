@@ -125,6 +125,7 @@
                 declarations += read.declarations.map { ($0.path, target) }
                 facts[home(target)].declarations += read.declarations
                 facts[home(target)].members += read.members
+                facts[home(target)].locks += read.locks
                 summary.types += read.declarations.count
                 summary.members += read.members.count
             }

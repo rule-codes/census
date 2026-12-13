@@ -5,7 +5,9 @@
     public import JSON
     import Cardinal
     import Git
+    import Path
     import Tagged
+    import Text
     import Time
 
     extension JSON {
@@ -188,6 +190,28 @@
                         }
                     )
                 ),
+            ])
+        }
+
+        public init(locks report: Census.Lock.Report) {
+            self = .object([
+                ("sources", .number(report.locks.count { !$0.isInTests })),
+                ("tests", .number(report.locks.count(where: \.isInTests))),
+                ("unread", .array(report.unread.map { JSON.string($0.underlying) })),
+                ("locks", .array(report.locks.map(JSON.init))),
+            ])
+        }
+
+        public init(_ lock: Census.Lock.Entry) {
+            self = .object([
+                ("repository", .string(lock.repository.underlying)),
+                ("type", .string(lock.owner.description)),
+                ("name", .string(lock.name)),
+                ("lock", .string(lock.type)),
+                ("in", .string(lock.isInTests ? "tests" : "sources")),
+                ("reason", .string(lock.reason)),
+                ("file", .string(lock.file.string)),
+                ("line", .number(Int(clamping: lock.line.underlying))),
             ])
         }
 

@@ -18,6 +18,7 @@ extension Census.Revision {
         public var imports: [Census.Import]
         public var extensions: [Census.Extension]
         public var members: [Census.Member]
+        public var locks: [Census.Lock]
         public var uses: [Census.Member.Use]
         public var references: [Census.Reference]
         public var failures: [Census.Failure]
@@ -36,6 +37,7 @@ extension Census.Revision {
             imports: [Census.Import] = [],
             extensions: [Census.Extension] = [],
             members: [Census.Member] = [],
+            locks: [Census.Lock] = [],
             uses: [Census.Member.Use] = [],
             references: [Census.Reference] = [],
             failures: [Census.Failure] = []
@@ -53,6 +55,7 @@ extension Census.Revision {
             self.imports = imports
             self.extensions = extensions
             self.members = members
+            self.locks = locks
             self.uses = uses
             self.references = references
             self.failures = failures
@@ -61,7 +64,7 @@ extension Census.Revision {
 }
 
 extension Census.Revision.Facts {
-    public static let version: Version = 10
+    public static let version: Version = 11
 
     public typealias Version = Tagged<Census.Revision.Facts, Int>
 }

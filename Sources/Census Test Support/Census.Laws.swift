@@ -9,6 +9,7 @@
     public import Package
     import Path
     public import Tagged
+    import Text
     import Time
 
     extension Census {
@@ -983,6 +984,53 @@
             let hidden = found.report(hiding: { $0 == "rule-codes/pair" || $0 == "rule-codes/pair-copy" || $0 == "rule-codes/side" || $0 == "rule-codes/long" })
             if !hidden.shapes.isEmpty {
                 violations.append(.init(law: "a group that hiding leaves with one repository is not shown", expected: "[]", actual: "\(hidden.shapes)"))
+            }
+            return violations
+        }
+    }
+
+    extension Census.Laws {
+        public static func locks<Database: ISO.`9075`.Database>(
+            on database: Database
+        ) async throws(ISO.`9075`.Error) -> [Violation] {
+            var held = library(.atom, "holder", products: ["Holder"], targets: ["Holder"], types: ["Holder"])
+            held.locks = [
+                .init(
+                    package: package("holder"),
+                    target: "Holder",
+                    owner: "Holder",
+                    name: "state",
+                    type: "Mutex",
+                    reason: "a synchronous callback reads it",
+                    file: "Sources/Holder/Holder.swift",
+                    line: 4
+                ),
+                .init(package: package("holder"), target: "Holder Tests", owner: "Holder.Probe", name: "seen", type: "NSLock", file: "Tests/Holder Tests/Probe.swift", line: 7),
+            ]
+            var hidden = library(.atom, "keeper", products: ["Keeper"], targets: ["Keeper"], types: ["Keeper"])
+            hidden.locks = [.init(package: package("keeper"), target: "Keeper", owner: "", name: "shared", type: "Lock", file: "Sources/Keeper/Keeper.swift")]
+            let reading = Census.Run.Reading(name: "locks", at: .init(secondsSinceUnixEpoch: 1_795_000_000), revisions: [hidden, held])
+            let found = try await database.withRollback { connection throws(ISO.`9075`.Error) -> Census.Lock.Report in
+                let ingestion = try Census.Query.Ingesting(reading).run(connection)
+                return try Census.Query.Locks(of: ingestion.run).run(connection)
+            }
+            let expected: [Census.Lock.Entry] = [
+                .init(repository: "rule-codes/holder", owner: "Holder", name: "state", type: "Mutex", reason: "a synchronous callback reads it", file: "Sources/Holder/Holder.swift", line: 4),
+                .init(repository: "rule-codes/holder", owner: "Holder.Probe", name: "seen", type: "NSLock", isInTests: true, file: "Tests/Holder Tests/Probe.swift", line: 7),
+                .init(repository: "rule-codes/keeper", owner: "", name: "shared", type: "Lock", file: "Sources/Keeper/Keeper.swift"),
+            ]
+            var violations: [Violation] = []
+            let law =
+                "every stored lock of a run is listed with its repository, enclosing type, name, lock type and reason, by repository with sources before tests; a lock of a test target is in tests"
+            if found.locks != expected { violations.append(.init(law: law, expected: "\(expected)", actual: "\(found.locks)")) }
+            if !found.unread.isEmpty { violations.append(.init(law: "a run read by this reader has no unread repository", expected: "[]", actual: "\(found.unread)")) }
+            let one = found.filtered(hiding: { $0 == "rule-codes/keeper" }, repository: "rule-codes/Holder")
+            if one.locks != Swift.Array(expected.prefix(2)) {
+                violations.append(.init(law: "the locks of one repository are its own, whatever the case of its name", expected: "\(expected.prefix(2))", actual: "\(one.locks)"))
+            }
+            let rest = found.filtered(hiding: { $0 == "rule-codes/keeper" })
+            if rest.locks.contains(where: { $0.repository == "rule-codes/keeper" }) {
+                violations.append(.init(law: "a lock of a hidden repository is not shown", expected: "\(expected.prefix(2))", actual: "\(rest.locks)"))
             }
             return violations
         }

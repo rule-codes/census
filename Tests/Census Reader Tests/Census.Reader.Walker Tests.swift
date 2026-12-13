@@ -56,6 +56,41 @@
         }
 
         @Test
+        func `a stored property of a lock type is a lock, with the reason written at it`() {
+            let facts = Self.facts(
+                """
+                import Synchronization
+                let shared = NSLock()
+                final class Holder {
+                    // REASON: a synchronous callback reads the state.
+                    private let state: Mutex<[Int]>
+                    static let table = Lock<Int>(0)
+                    var gate: Synchronization.Mutex<Int>?, count: Int
+                    let turn = Async.Semaphore(capacity: 1)
+                    let many = Async.Semaphore(capacity: 4)
+                    let raw: UnsafeMutablePointer<os_unfair_lock_s>
+                    let wait = Thread.Executor.Wait.Condvar()
+                    let blocking: Synchronizer.Blocking.Gate
+                    var computed: Mutex<Int> { state }
+                    func run() { let local = Mutex(0) }
+                }
+                protocol Locked { var lock: Mutex<Int> { get } }
+                """
+            )
+            #expect(
+                facts.locks.map { "\($0.owner) \($0.name) \($0.type) \($0.line.underlying)" } == [
+                    " shared NSLock 2", "Holder state Mutex 5", "Holder table Lock 6", "Holder gate Mutex 7",
+                    "Holder turn Async.Semaphore 8", "Holder raw os_unfair_lock_s 10",
+                    "Holder wait Thread.Executor.Wait.Condvar 11", "Holder blocking Synchronizer.Blocking.Gate 12",
+                ]
+            )
+            #expect(facts.locks.map(\.reason).filter { !$0.isEmpty } == ["a synchronous callback reads the state."])
+            #expect(Census.Lock.type(written: ["Thread", "Mutex"]) == "Kernel.Thread.Mutex")
+            #expect(Census.Lock.type(written: ["Semaphore"], permits: "2") == nil)
+            #expect(Census.Lock.type(written: ["Spin"]) == nil)
+        }
+
+        @Test
         func `a type records whether it is frozen, whether it stays unfrozen, and its layout`() {
             let facts = Self.facts(
                 """

@@ -167,6 +167,16 @@ TABLE "lintTotals"
   "severity" TEXT NOT NULL
   "findings" INT NOT NULL
   "repositories" INT NOT NULL
+TABLE "locks"
+  "revision" INT NOT NULL
+  "package" TEXT NOT NULL
+  "target" TEXT NOT NULL
+  "owner" TEXT NOT NULL
+  "name" TEXT NOT NULL
+  "type" TEXT NOT NULL
+  "reason" TEXT NOT NULL
+  "file" TEXT NOT NULL
+  "line" INT NOT NULL
 TABLE "packageDependencies"
   "revision" INT NOT NULL
   "package" TEXT NOT NULL

@@ -74,6 +74,10 @@
         public func shapes(in run: Census.Run.ID? = nil) async throws(ISO.`9075`.Error) -> Census.Shape.Rows {
             try await Self.shapes(self, in: run)
         }
+
+        public func locks(in run: Census.Run.ID? = nil) async throws(ISO.`9075`.Error) -> Census.Lock.Report {
+            try await Self.locks(self, in: run)
+        }
     }
 
     extension Census.Rules {
@@ -203,6 +207,13 @@
             try await rules.database.read { connection throws(ISO.`9075`.Error) -> Census.Shape.Rows in
                 guard let run = try Census.Query.Latest(or: run).run(connection) else { return Census.Shape.Rows(rows: [], unread: []) }
                 return try Census.Query.Shapes(of: run).run(connection)
+            }
+        }
+
+        static func locks(_ rules: Self, in run: Census.Run.ID?) async throws(ISO.`9075`.Error) -> Census.Lock.Report {
+            try await rules.database.read { connection throws(ISO.`9075`.Error) -> Census.Lock.Report in
+                guard let run = try Census.Query.Latest(or: run).run(connection) else { return Census.Lock.Report(locks: [], unread: []) }
+                return try Census.Query.Locks(of: run).run(connection)
             }
         }
     }

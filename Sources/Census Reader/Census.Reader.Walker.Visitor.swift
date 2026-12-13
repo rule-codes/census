@@ -224,7 +224,22 @@
 
             override func visit(_ node: VariableDeclSyntax) -> SyntaxVisitorContinueKind {
                 for binding in node.bindings {
-                    member(.init(binding, in: node), at: binding, modifiers: node.modifiers)
+                    let signature = Census.Reader.Walker.Signature(binding, in: node)
+                    member(signature, at: binding, modifiers: node.modifiers)
+                    if signature.stored, !Self.local(Syntax(binding)), let lock = Census.Reader.Walker.Lock(binding, in: node) {
+                        facts.locks.append(
+                            .init(
+                                package: location.package,
+                                target: location.target,
+                                owner: .init(from),
+                                name: signature.name,
+                                type: lock.type,
+                                reason: lock.reason,
+                                file: location.file,
+                                line: line(binding)
+                            )
+                        )
+                    }
                 }
                 return .visitChildren
             }

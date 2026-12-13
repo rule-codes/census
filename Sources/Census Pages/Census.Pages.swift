@@ -245,6 +245,17 @@
                     let report = result.report(hiding: { Self.hides(hidden, $0) }, repository: input.repository)
                     return .init(shapes: Census.Shape.judged(report.shapes, by: verdicts), unread: report.unread)
                 },
+                locks: { input throws(Census.Absence) in
+                    if let repository = input.repository, Self.hides(hidden, repository) { throw .notFound }
+                    if let run = input.run, try await !Self.runs(on: database).contains(where: { $0.id == run }) { throw .notFound }
+                    let result: Census.Lock.Report
+                    do throws(ISO.`9075`.Error) {
+                        result = try await Census.Rules(database).locks(in: input.run)
+                    } catch {
+                        throw .unreadable
+                    }
+                    return result.filtered(hiding: { Self.hides(hidden, $0) }, repository: input.repository)
+                },
                 namesakes: { input throws(Census.Absence) in
                     if let atom = input.atom, Self.hides(hidden, atom) { throw .notFound }
                     if let run = input.run, try await !Self.runs(on: database).contains(where: { $0.id == run }) { throw .notFound }

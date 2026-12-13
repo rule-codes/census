@@ -52,6 +52,7 @@
             var requirements: [Census.Requirement.Record] = []
             var imports: [Census.Import.Record] = []
             var failures: [Census.Failure.Record] = []
+            var locks: [Census.Lock.Record] = []
             var tracked: [Census.Query.Tracking.Revision] = []
             var seen: Set<Int> = []
             for facts in reading.revisions {
@@ -112,6 +113,7 @@
                 traits += facts.traits.map { .init($0, revision: revision) }
                 requirements += facts.requirements.map { .init($0, revision: revision) }
                 imports += facts.imports.map { .init($0, revision: revision) }
+                locks += facts.locks.map { .init($0, revision: revision) }
                 failures += facts.failures.map { .init($0, revision: revision, repository: facts.revision.repository.id) }
             }
 
@@ -133,6 +135,7 @@
             try Census.Query.Storing(requirements).run(connection)
             try Census.Query.Storing(imports).run(connection)
             try Census.Query.Storing(failures).run(connection)
+            try Census.Query.Storing(locks).run(connection)
             try Census.Query.Tracking(tracked, at: run.at).run(connection)
             return .init(run: run.id, stored: Cardinal(UInt(revisions.count)), known: Cardinal(UInt(joined.count - revisions.count)))
         }

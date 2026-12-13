@@ -323,6 +323,18 @@
                     ("line", .number(Int(clamping: member.line.underlying))),
                 ])
             }
+            rows[.locks] = byFile(revisions.flatMap(\.locks)) { ($0.package, $0.target, $0.file) }.map { lock in
+                JSON([
+                    ("package", .text(lock.package.underlying)),
+                    ("target", .text(lock.target.underlying)),
+                    ("owner", .text(lock.owner.description)),
+                    ("name", .text(lock.name)),
+                    ("type", .text(lock.type)),
+                    ("reason", .text(lock.reason)),
+                    ("file", .text(lock.file.string)),
+                    ("line", .number(Int(clamping: lock.line.underlying))),
+                ])
+            }
             rows[.memberUses] = counted(
                 byTarget(revisions.flatMap(\.uses)) { ($0.package, $0.target) }.map { use in
                     ([("package", .text(use.package.underlying)), ("target", .text(use.target.underlying)), ("name", .text(use.name))], use.count)

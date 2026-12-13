@@ -15,6 +15,7 @@
             case imports
             case extensions
             case members
+            case locks
             case memberUses = "member_uses"
             case references
             case resolvedReferences = "resolved_references"

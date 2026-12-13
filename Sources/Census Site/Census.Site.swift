@@ -284,6 +284,17 @@
                         content: Census.HTML.Shapes(shapes)
                     )
                 },
+                locks: { application in
+                    let locks = try await application.run(on: pages)
+                    let input = application.input
+                    if json { return Self.copy(JSON(locks: locks)) }
+                    return Self.page(
+                        in: setting,
+                        title: input.repository.map { "Locks of \($0.underlying)" } ?? "Locks",
+                        copy: Census.Pages.address(locks: input.repository, run: input.run, form: .json),
+                        content: Census.HTML.Locks(locks)
+                    )
+                },
                 namesakes: { application in
                     let namesakes = try await application.run(on: pages)
                     let input = application.input
