@@ -60,7 +60,7 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/version", branch: "main", traits: ["Parser", "Bytes"]),
         .package(url: "https://github.com/rule-codes/sqlite", branch: "main"),
         .package(url: "https://github.com/rule-codes/interface", branch: "main"),
-        .package(url: "https://github.com/rule-codes/operation", branch: "main"),
+        .package(url: "https://github.com/rule-codes/operation", branch: "main", traits: [.defaults, "Walk"]),
         .package(url: "https://github.com/rule-codes/html", branch: "main", traits: ["CSS", "SVG", "Site"]),
         .package(url: "https://github.com/rule-codes/ietf-rfc-5646", branch: "main"),
         .package(url: "https://github.com/rule-codes/iso-639", branch: "main"),
