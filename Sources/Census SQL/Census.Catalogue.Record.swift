@@ -1,4 +1,5 @@
 #if SQL
+    import Cardinal
     public import Census
     import JSON
     public import SQL
@@ -23,7 +24,7 @@
                 self.run = run.underlying
                 self.repository = entry.repository.underlying
                 self.class = entry.class.rawValue
-                self.depth = entry.depth
+                self.depth = Int(clamping: entry.depth)
                 self.description = entry.description
                 self.platforms = JSON.array(entry.platforms.map(JSON.string)).serialize()
                 self.embeddedTarget = entry.embeddedTarget
@@ -48,7 +49,7 @@
             self.init(
                 repository: .init(record.repository),
                 class: stated,
-                depth: record.depth,
+                depth: Cardinal(UInt(max(0, record.depth))),
                 description: record.description,
                 platforms: list(record.platforms),
                 embeddedTarget: record.embeddedTarget,

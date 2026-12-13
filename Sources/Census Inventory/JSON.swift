@@ -64,7 +64,7 @@
                     ("repository", .string(entry.repository.underlying)),
                     ("name", .string(entry.name)),
                     ("class", .string(entry.class.description)),
-                    ("depth", .number(entry.depth)),
+                    ("depth", .number(Int(clamping: entry.depth))),
                     ("description", entry.description.map(JSON.string) ?? .null),
                     ("products", .array(entry.products.map(JSON.string))),
                     ("takes", .array(entry.takes.map { .string($0.underlying) })),

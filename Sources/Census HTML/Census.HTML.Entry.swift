@@ -59,7 +59,7 @@
 
     extension Swift.String {
         init(summary page: Census.HTML.Entry) {
-            self = "A Swift package of class \(page.entry.class), at depth \(page.entry.depth)."
+            self = "A Swift package of class \(page.entry.class), at depth \(Swift.Int(clamping: page.entry.depth))."
         }
 
         init(source page: Census.HTML.Entry) {

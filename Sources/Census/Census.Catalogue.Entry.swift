@@ -1,10 +1,11 @@
+public import Cardinal
 public import Tagged
 
 extension Census.Catalogue {
     public struct Entry: Hashable, Sendable {
         public let repository: Census.Repository.ID
         public let `class`: Census.Repository.Class
-        public let depth: Int
+        public let depth: Cardinal
         public let description: String?
         public let platforms: [String]
         public let embeddedTarget: String?
@@ -15,7 +16,7 @@ extension Census.Catalogue {
         public init(
             repository: Census.Repository.ID,
             class: Census.Repository.Class,
-            depth: Int = 0,
+            depth: Cardinal = 0,
             description: String? = nil,
             platforms: [String] = [],
             embeddedTarget: String? = nil,

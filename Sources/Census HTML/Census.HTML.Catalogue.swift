@@ -83,7 +83,7 @@
                 rows: catalogue.shown.entries(of: stated, orderedBy: catalogue.order).map { entry in
                     Census.HTML.Row(
                         cells: [
-                            entry.name, entry.description ?? "", Swift.String(entry.depth), Swift.String(entry.products.count),
+                            entry.name, entry.description ?? "", Swift.String(Swift.Int(clamping: entry.depth)), Swift.String(entry.products.count),
                             Swift.String(entry.takes.count), Swift.String(entry.taken.count),
                         ],
                         link: (0, Census.Pages.address(entry: entry.repository))

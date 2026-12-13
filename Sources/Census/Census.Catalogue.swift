@@ -1,3 +1,4 @@
+import Cardinal
 public import Tagged
 
 extension Census {
@@ -44,7 +45,7 @@ extension Census.Catalogue {
                 Entry(
                     repository: Census.Repository.ID(node.package.underlying),
                     class: node.class,
-                    depth: depths[node.package] ?? 0,
+                    depth: Cardinal(UInt(max(0, depths[node.package] ?? 0))),
                     description: descriptions[node.package],
                     platforms: platforms[node.package] ?? [],
                     embeddedTarget: embeddedTargets[node.package],

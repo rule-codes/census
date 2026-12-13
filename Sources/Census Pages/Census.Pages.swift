@@ -217,7 +217,7 @@
                     if input.repository != nil, placed.isEmpty { throw .notFound }
                     let catalogue = try await Self.catalogue(on: database, hiding: hidden)
                     return placed.map { placement in
-                        placement.at(depth: (catalogue.entry(of: .init(placement.repository.description))?.depth).map { Cardinal(UInt(max(0, $0))) })
+                        placement.at(depth: catalogue.entry(of: .init(placement.repository.description))?.depth)
                     }
                 },
                 thinning: { input throws(Census.Absence) in
