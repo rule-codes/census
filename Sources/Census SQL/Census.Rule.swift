@@ -228,70 +228,103 @@
             return SQL.Expression(rows)
         }
 
-        static func classPlacement(in run: Census.Run.ID) -> Census.Finding.Statement {
+        static func high(_ package: Census.Package.Record.TableColumns) -> some SQL::SQL.Query.Expression<Bool> {
+            let atom = Census.Repository.Class.atom.rawValue
+            return
+                Takes
+                .join(Census.Revision.Record.all.as(Held.self)) { e, t in t.id.eq(e.target) }
+                .where { e, _ in e.source.eq(package.revision) && e.package.eq(package.package) }
+                .where { _, t in t.class.neq(atom) }
+                .exists()
+        }
+
+        static func placed(_ dependency: Census.Dependency.Record.TableColumns, in run: Census.Run.ID) -> some SQL::SQL.Query.Expression<Bool> {
+            let libraries = Census.Repository.Class.libraries.map { Swift.String?.some($0.description) }
+            return Census.Run.Member.all.as(Origin.self)
+                .join(Census.Revision.Record.all.as(Held.self)) { n, t in t.id.eq(n.revision) && t.class.in(libraries) }
+                .where { n, _ in n.run.eq(run.underlying) && n.origin.eq(dependency.repository) }
+                .exists()
+        }
+
+        static func external(_ package: Census.Package.Record.TableColumns, in run: Census.Run.ID) -> some SQL::SQL.Query.Expression<Bool> {
+            let product = Census.Requirement.Kind.product.rawValue
+            let targeted = Census.Requirement.Record
+                .join(Census.Target.Record.all) { e, g in
+                    let same: some SQL::SQL.Query.Expression<Bool> = g.revision.eq(e.revision) && g.package.eq(e.package)
+                    return same && g.name.eq(e.target)
+                }
+            let depended = targeted.join(Census.Dependency.Record.all) { e, _, d in
+                let same: some SQL::SQL.Query.Expression<Bool> = d.revision.eq(e.revision) && d.package.eq(e.package)
+                return same && e.provider.lower().eq(d.identity)
+            }
+            let owned = depended.where { e, _, _ in e.revision.eq(package.revision) && e.package.eq(package.package) }
+            let products = owned.where { e, g, _ in e.kind.eq(product) && Census.Target.Record.regular(g) }
+            let outside = products.where { _, _, d in d.repository.isNot(nil) && !placed(d, in: run) }
+            return outside.exists()
+        }
+
+        static func primary(
+            _ package: Census.Package.Record.TableColumns,
+            of revision: Census.Revision.Record.TableColumns
+        ) -> some SQL::SQL.Query.Expression<Bool> {
+            Census.Target.Record
+                .where { c in c.revision.eq(package.revision) && c.package.eq(package.package) }
+                .where { c in Census.Target.Record.shipped(c) && c.concept.eq(revision.concept) }
+                .exists()
+        }
+
+        static func declared(_ module: Census.Import.Record.TableColumns) -> some SQL::SQL.Query.Expression<Bool> {
+            Census.Requirement.Record
+                .where { e in
+                    let same: some SQL::SQL.Query.Expression<Bool> = e.revision.eq(module.revision) && e.package.eq(module.package)
+                    return same && e.target.eq(module.target)
+                }
+                .where { e in e.name.replace(" ", "_").eq(module.module) }
+                .exists()
+        }
+
+        static func framework(
+            _ package: Census.Package.Record.TableColumns,
+            of revision: Census.Revision.Record.TableColumns
+        ) -> some SQL::SQL.Query.Expression<Bool> {
             let frameworks = Census.Import.frameworks.sorted()
-                .map { name -> ISO.`9075`.Fragment in "\(bind: name)" }
-                .joined(separator: ", ")
-            return #sql(
-                """
-                WITH \(placed(in: run)), \(takes),
-                "high" AS MATERIALIZED (
-                    SELECT DISTINCT e."source" AS "revision", e."package" AS "package"
-                    FROM "takes" e
-                    JOIN "placed" t ON t."id" = e."target"
-                    WHERE t."class" <> \(bind: Census.Repository.Class.atom.rawValue)
-                ),
-                "external" AS MATERIALIZED (
-                    SELECT DISTINCT e."revision" AS "revision", e."package" AS "package"
-                    FROM \(Census.Requirement.Record.self) e
-                    JOIN "placed" r ON r."id" = e."revision" AND r."class" = \(bind: Census.Repository.Class.composition.rawValue)
-                    JOIN \(Census.Target.Record.self) g
-                        ON g."revision" = e."revision" AND g."package" = e."package" AND g."name" = e."target"
-                    JOIN \(Census.Dependency.Record.self) d
-                        ON d."revision" = e."revision" AND d."package" = e."package" AND d."identity" = LOWER(e."provider")
-                    LEFT JOIN "placed" t ON t."origin" = d."repository"
-                    WHERE e."kind" = \(bind: Census.Requirement.Kind.product.rawValue)
-                        AND g."kind" = 'regular' AND NOT \(suffix(#"g."name""#, " Test Support"))
-                        AND d."repository" IS NOT NULL
-                        AND t."id" IS NULL
-                ),
-                "primaryTarget" AS MATERIALIZED (
-                    SELECT DISTINCT c."revision" AS "revision", c."package" AS "package"
-                    FROM \(Census.Target.Record.self) c
-                    JOIN "placed" r ON r."id" = c."revision" AND r."class" = \(bind: Census.Repository.Class.composition.rawValue)
-                    WHERE \(shipped("c")) AND c."concept" = r."concept"
-                ),
-                "framework" AS MATERIALIZED (
-                    SELECT DISTINCT i."revision" AS "revision", i."package" AS "package"
-                    FROM \(Census.Import.Record.self) i
-                    JOIN "placed" r ON r."id" = i."revision" AND r."class" = \(bind: Census.Repository.Class.composition.rawValue)
-                    JOIN \(Census.Target.Record.self) g
-                        ON g."revision" = i."revision" AND g."package" = i."package" AND g."name" = i."target"
-                    LEFT JOIN "primaryTarget" pt ON pt."revision" = i."revision" AND pt."package" = i."package"
-                    WHERE \(shipped("g"))
-                        AND i."module" IN (\(frameworks))
-                        AND (g."concept" = r."concept" OR pt."package" IS NULL)
-                        AND NOT EXISTS (
-                            SELECT 1 FROM \(Census.Requirement.Record.self) e
-                            WHERE e."revision" = i."revision" AND e."package" = i."package" AND e."target" = i."target"
-                                AND REPLACE(e."name", ' ', '_') = i."module"
-                        )
-                )
-                SELECT \(bind: Census.Rule.classPlacement.rawValue) AS "rule", o."package" AS "package",
-                    \(bind: Census.Repository.Class.atom.rawValue) AS "detail"
-                FROM \(Census.Package.Record.self) o
-                JOIN "placed" r ON r."id" = o."revision"
-                LEFT JOIN "high" h ON h."revision" = o."revision" AND h."package" = o."package"
-                LEFT JOIN "external" x ON x."revision" = o."revision" AND x."package" = o."package"
-                LEFT JOIN "framework" fw ON fw."revision" = o."revision" AND fw."package" = o."package"
-                WHERE NOT o."isNested" AND r."class" = \(bind: Census.Repository.Class.composition.rawValue)
-                    AND h."package" IS NULL AND x."package" IS NULL AND fw."package" IS NULL
-                    AND EXISTS (
-                        SELECT 1 FROM \(Census.Target.Record.self) g
-                        WHERE g."revision" = o."revision" AND g."package" = o."package" AND \(shipped("g"))
-                    )
-                """,
-                as: Census.Finding.Record.self
+            let imported = Census.Import.Record
+                .join(Census.Target.Record.all) { i, g in
+                    let same: some SQL::SQL.Query.Expression<Bool> = g.revision.eq(i.revision) && g.package.eq(i.package)
+                    return same && g.name.eq(i.target)
+                }
+            let owned = imported.where { i, _ in i.revision.eq(package.revision) && i.package.eq(package.package) }
+            let shipped = owned.where { i, g in Census.Target.Record.shipped(g) && i.module.in(frameworks) }
+            let conceived = shipped.where { _, g in g.concept.eq(revision.concept) || !primary(package, of: revision) }
+            let undeclared = conceived.where { i, _ in !declared(i) }
+            return undeclared.exists()
+        }
+
+        static func exposing(_ package: Census.Package.Record.TableColumns) -> some SQL::SQL.Query.Expression<Bool> {
+            Census.Target.Record
+                .where { g in g.revision.eq(package.revision) && g.package.eq(package.package) }
+                .where { g in Census.Target.Record.shipped(g) }
+                .exists()
+        }
+
+        static func classPlacement(in run: Census.Run.ID) -> Census.Finding.Statement {
+            let rule = Census.Rule.classPlacement.rawValue
+            let atom = Census.Repository.Class.atom.rawValue
+            let composition = Census.Repository.Class.composition.rawValue
+            let revised = Census.Package.Record
+                .join(Census.Revision.Record.all) { o, r in r.id.eq(o.revision) && r.class.eq(composition) }
+            let members = revised.where { o, r in r.id.in(Census.Run.Member.revisions(in: run)) && !o.isNested }
+            let low = members.where { o, _ in !high(o) }
+            let inside = low.where { o, _ in !external(o, in: run) }
+            let native = inside.where { o, r in !framework(o, of: r) }
+            let exposed = native.where { o, _ in exposing(o) }
+            let rows = exposed.select { o, _ in Census.Finding.Record.Columns(rule: rule, package: o.package, detail: atom) }
+            return SQL.Expression(
+                SQL::SQL.With {
+                    Takes.statement(in: run)
+                } query: {
+                    rows
+                }
             )
         }
 
