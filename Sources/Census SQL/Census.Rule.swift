@@ -403,10 +403,7 @@
             ]
             var condition = SQL::SQL.Expression<Bool>(false)
             for suffix in suffixes {
-                // swift-linter:disable:next string utf8 scanning
-                // REASON: SQL SUBSTR counts characters, not bytes, so the suffix is counted the same way.
-                let length = suffix.unicodeScalars.count
-                let matches: some SQL::SQL.Query.Expression<Bool> = edge.product.substr(-length).eq(suffix)
+                let matches: some SQL::SQL.Query.Expression<Bool> = edge.product.hasSuffix(suffix)
                 condition = SQL::SQL.Expression<Bool>(condition || matches)
             }
             return condition

@@ -607,6 +607,84 @@
     }
 
     extension Census.Laws {
+        public static func renames<Database: ISO.`9075`.Database>(
+            on database: Database
+        ) async throws(ISO.`9075`.Error) -> [Violation] {
+            var violations: [Violation] = []
+            func expect<Value: Equatable>(_ law: Swift.String, _ actual: Value, _ expected: Value) {
+                if actual != expected { violations.append(.init(law: law, expected: "\(expected)", actual: "\(actual)")) }
+            }
+            func at(_ seconds: Swift.Int64) -> Time.Instant { .init(secondsSinceUnixEpoch: seconds) }
+            let store = Census.Store(database)
+            func failure<Failure: Swift.Error>(installing install: () async throws(Failure) -> Void) async -> Failure? {
+                do throws(Failure) {
+                    try await install()
+                    return nil
+                } catch {
+                    return error
+                }
+            }
+            if let error = await failure(installing: store.install) {
+                return [.init(law: "the schema installs", expected: "no error", actual: "\(error)")]
+            }
+            let former = slug("example-org-chart")
+            let renamed = slug("chart")
+            let other = slug("lock")
+            let stated = Census.Repository.Statement(class: .standard, readme: "E", embeddedTarget: "Example Chart")
+            func reading(_ name: Swift.String, _ words: Swift.String, commit: Git.Object.ID) -> Census.Run.Reading {
+                .init(
+                    name: name,
+                    at: at(1_795_000_000),
+                    revisions: [
+                        library(.atom, "lock", products: ["Lock"], targets: ["Lock"], types: ["Lock"]),
+                        library(.standard, words, commit: commit, products: ["Chart"], targets: ["Chart"], types: ["Chart"]),
+                    ]
+                )
+            }
+            _ = try await store.ingest(reading("before", "example-org-chart", commit: .invented(1)))
+            _ = try await store.place(
+                .init(
+                    owners: [organization],
+                    placements: [
+                        .init(repository: other, visibility: .public, archived: false, statement: .init(class: .atom)),
+                        .init(repository: former, visibility: .public, archived: false, description: "A chart."),
+                    ],
+                    at: at(1)
+                )
+            )
+            expect("a placed repository is stated", try await store.state([(former, stated)], at: at(2)), .success(1))
+            _ = try await store.ingest(reading("after", "chart", commit: .invented(2)))
+            let again = Census.Repository.Statement(class: .standard, readme: "E", platforms: ["linux"], embeddedTarget: "Chart")
+            expect(
+                "a renamed repository is stated under its new name",
+                try await store.state([(renamed, again)], renaming: [.init(of: former, to: renamed)], at: at(3)),
+                .success(1)
+            )
+            expect(
+                "a renamed repository keeps one row, with where it is held and its description",
+                try await store.placements(),
+                [
+                    .init(repository: renamed, visibility: .public, archived: false, description: "A chart.", statement: again),
+                    .init(repository: other, visibility: .public, archived: false, statement: .init(class: .atom)),
+                ]
+            )
+            let placing = [Census.Placement(repository: renamed, visibility: .public, archived: false)]
+            _ = try await store.state([(former, stated)], placing: [.init(repository: former, visibility: .public, archived: false)], at: at(4))
+            expect(
+                "a repository held under both names is stated under its new name",
+                try await store.state([(renamed, again)], placing: placing, renaming: [.init(of: former, to: renamed)], at: at(5)),
+                .success(1)
+            )
+            expect(
+                "a repository held under both names keeps the row of its new name",
+                try await store.placements().map(\.repository),
+                [renamed, other]
+            )
+            return violations
+        }
+    }
+
+    extension Census.Laws {
         public static let organization: GitHub.Owner.Login = "rule-codes"
 
         public static func slug(_ words: String) -> GitHub.Repository.Slug {

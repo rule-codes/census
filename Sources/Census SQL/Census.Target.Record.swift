@@ -49,11 +49,7 @@
 
     extension Census.Target.Record {
         static func support(_ target: TableColumns) -> some SQL::SQL.Query.Expression<Bool> {
-            let suffix = " Test Support"
-            // swift-linter:disable:next string utf8 scanning
-            // REASON: SQL SUBSTR counts characters, not bytes, so the suffix is counted the same way.
-            let length = suffix.unicodeScalars.count
-            return target.name.substr(-length).eq(suffix)
+            target.name.hasSuffix(" Test Support")
         }
 
         static func regular(_ target: TableColumns) -> some SQL::SQL.Query.Expression<Bool> {

@@ -12,13 +12,26 @@
         public struct Stating: Sendable {
             public let statements: [(GitHub.Repository.Slug, Census.Repository.Statement)]
             public let placements: [Census.Placement]
+            public let renames: [Census.Placement.Rename]
             public let at: Time.Instant
 
-            public init(_ statements: [(GitHub.Repository.Slug, Census.Repository.Statement)], placing placements: [Census.Placement] = [], at: Time.Instant) {
+            public init(
+                _ statements: [(GitHub.Repository.Slug, Census.Repository.Statement)],
+                placing placements: [Census.Placement] = [],
+                renaming renames: [Census.Placement.Rename] = [],
+                at: Time.Instant
+            ) {
                 self.statements = statements
                 self.placements = placements
+                self.renames = renames
                 self.at = at
             }
+        }
+    }
+
+    extension Census.Query.Stating {
+        static func key(_ repository: GitHub.Repository.Slug) -> Swift.String {
+            "\(repository.owner.underlying.lowercased())/\(repository.name.underlying.lowercased())"
         }
     }
 
@@ -30,9 +43,26 @@
                 placements.map { (Census.Query.Inventory.key(Census.Placement.Record($0, at: at)), $0) },
                 uniquingKeysWith: { _, last in last }
             )
+            for rename in renames {
+                let former = Self.key(rename.former)
+                let key = Self.key(rename.repository)
+                guard former != key, let row = held.rows[former], let placement = Census.Placement(row) else { continue }
+                held.rows[former] = nil
+                guard held.rows[key] == nil else { continue }
+                held.rows[key] = Census.Placement.Record(
+                    Census.Placement(
+                        repository: rename.repository,
+                        visibility: placement.visibility,
+                        archived: placement.archived,
+                        description: placement.description,
+                        statement: placement.statement
+                    ),
+                    at: row.at
+                )
+            }
             var unplaced: [Swift.String] = []
             for (repository, statement) in statements {
-                let key = "\(repository.owner.underlying.lowercased())/\(repository.name.underlying.lowercased())"
+                let key = Self.key(repository)
                 let base: Census.Placement
                 if let row = held.rows[key], let placement = Census.Placement(row) {
                     base = placing[key] ?? placement

@@ -28,6 +28,11 @@
             #expect(try await Census.Laws.plans(on: try SQLite.Database()) == [])
         }
 
+        @Test func `a repository renamed after it was stated is stated under its new name and keeps one row, on SQLite`() async throws {
+            let violations = try await Census.Laws.renames(on: try SQLite.Database())
+            #expect(violations == [])
+        }
+
         @Test func `a head is a candidate from the verdicts of an older head, and a check is asked of a head once`() async throws {
             let store = Census.Store(try SQLite.Database())
             try await store.install()

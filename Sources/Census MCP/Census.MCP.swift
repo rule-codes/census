@@ -370,8 +370,9 @@
         public typealias Stating =
             @Sendable (
                 _ statements: [(GitHub.Repository.Slug, Census.Repository.Statement)],
-                _ placing: [Census.Placement]
-            ) async -> Swift.Result<Swift.Int, Census.Repository.Statement.Refusal>?
+                _ placing: [Census.Placement],
+                _ renames: [Census.Placement.Rename]
+            ) async throws(Census.MCP.Fault) -> Swift.Result<Swift.Int, Census.Repository.Statement.Refusal>
 
         public static func state(_ state: @escaping Stating) -> MCP.Server.Tool {
             let word: JSON = .object([("type", "string")])
@@ -396,13 +397,17 @@
                             .object([("type", "string"), ("enum", .array(["public", "private", "internal"])), ("description", "Where it is held, for a repository the inventory does not hold yet.")])
                         ),
                         ("archived", .object([("type", "boolean"), ("description", "Whether it is archived, for a repository the inventory does not hold yet.")])),
+                        (
+                            "formerly",
+                            .object([("type", "string"), ("description", "For a renamed repository, the owner/name the inventory still holds it under: its row moves to the new name.")])
+                        ),
                     ])
                 ),
             ])
             return MCP.Server.Tool(
                 name: "census_state",
                 description:
-                    "States what census's inventory holds of repositories: each one's class, README family, platforms, Embedded target, a fork's upstream, the version it matches and its upstream's newest version, and how its CI runs, in the place of what was stated of it. A repository the inventory does not hold yet needs its visibility and whether it is archived.",
+                    "States what census's inventory holds of repositories: each one's class, README family, platforms, Embedded target, a fork's upstream, the version it matches and its upstream's newest version, and how its CI runs, in the place of what was stated of it. A repository the inventory does not hold yet needs its visibility and whether it is archived; a renamed one needs the name it had instead (formerly), and keeps its one row.",
                 input: .object([
                     ("type", "object"),
                     ("required", .array(["repositories"])),
@@ -412,6 +417,7 @@
                 call: { arguments in
                     var statements: [(GitHub.Repository.Slug, Census.Repository.Statement)] = []
                     var placing: [Census.Placement] = []
+                    var renames: [Census.Placement.Rename] = []
                     for (index, row) in (arguments["repositories"].array ?? []).enumerated() {
                         guard let repository = GitHub.Repository.Slug(Swift.String(row["repository"])) else {
                             return failure("repository \(index) is no owner/name")
@@ -424,17 +430,24 @@
                         if let visibility = GitHub.Repository.Visibility(rawValue: Swift.String(row["visibility"])) {
                             placing.append(.init(repository: repository, visibility: visibility, archived: Bool(row["archived"]) ?? false))
                         }
+                        if row["formerly"].isString {
+                            guard let former = GitHub.Repository.Slug(Swift.String(row["formerly"])) else {
+                                return failure("formerly of repository \(index) is no owner/name")
+                            }
+                            renames.append(.init(of: former, to: repository))
+                        }
                     }
                     guard !statements.isEmpty else { return failure("repositories names none") }
-                    switch await state(statements, placing) {
-                    case .success(let count)?:
-                        return LinuxFoundation.ModelContextProtocol.Tool.Call.Result(value: .object([("stated", .number(count))]), layout: .indented)
+                    do throws(Census.MCP.Fault) {
+                        switch try await state(statements, placing, renames) {
+                        case .success(let count):
+                            return LinuxFoundation.ModelContextProtocol.Tool.Call.Result(value: .object([("stated", .number(count))]), layout: .indented)
 
-                    case .failure(let refusal)?:
-                        return failure("\(refusal)")
-
-                    case nil:
-                        return failure("census's inventory could not be written just now; try again")
+                        case .failure(let refusal):
+                            return failure("\(refusal)")
+                        }
+                    } catch {
+                        return failure(error.answer(writing: "census's inventory"))
                     }
                 }
             )
@@ -442,7 +455,7 @@
     }
 
     extension Census.MCP {
-        public typealias Judging = @Sendable ([Census.Verdict]) async -> Swift.Int?
+        public typealias Judging = @Sendable ([Census.Verdict]) async throws(Census.MCP.Fault) -> Swift.Int
 
         public static func judge(_ judge: @escaping Judging) -> MCP.Server.Tool {
             let row: JSON = .object([
@@ -513,10 +526,12 @@
                         verdicts.append(verdict)
                     }
                     guard !verdicts.isEmpty else { return failure("verdicts names none") }
-                    guard let count = await judge(verdicts) else {
-                        return failure("census's verdicts could not be written just now; try again")
+                    do throws(Census.MCP.Fault) {
+                        let count = try await judge(verdicts)
+                        return LinuxFoundation.ModelContextProtocol.Tool.Call.Result(value: .object([("stated", .number(count))]), layout: .indented)
+                    } catch {
+                        return failure(error.answer(writing: "census's verdicts"))
                     }
-                    return LinuxFoundation.ModelContextProtocol.Tool.Call.Result(value: .object([("stated", .number(count))]), layout: .indented)
                 }
             )
         }
