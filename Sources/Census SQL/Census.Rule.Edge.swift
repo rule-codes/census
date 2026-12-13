@@ -8,11 +8,10 @@
         public struct Edge: SQL::SQL.Table, Equatable, Sendable {
             public let revision: Int
             public let package: String
-            public let sourceClass: String?
-            public let sourceOrigin: String?
-            public let targetOrigin: String?
-            public let targetRepository: String
-            public let targetClass: String
+            public let from: String?
+            public let origin: String?
+            public let repository: String
+            public let `class`: String
             public let product: String
         }
     }

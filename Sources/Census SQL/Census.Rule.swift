@@ -383,15 +383,14 @@
             let known = packaged.join(Known.all) { _, _, d, _, _, _, k in d.repository.lower().eq(k.origin) }
             let products = known.where { e, g, _, _, _, _, _ in e.kind.eq(product) && Census.Target.Record.regular(g) }
             let outward = products.where { _, _, d, m, _, _, _ in d.repository.lower().neq(m.origin.lower()) }
-            return outward.distinct().select { e, _, d, m, r, _, k in
+            return outward.distinct().select { e, _, d, _, r, _, k in
                 Edge.Columns(
                     revision: d.revision,
                     package: d.package,
-                    sourceClass: r.class,
-                    sourceOrigin: m.origin,
-                    targetOrigin: d.repository,
-                    targetRepository: k.repository,
-                    targetClass: k.class,
+                    from: r.class,
+                    origin: d.repository,
+                    repository: k.repository,
+                    class: k.class,
                     product: e.name
                 )
             }
@@ -424,60 +423,60 @@
             let belowProduct = [Census.Repository.Class.instance, .host, .statute, .statuteComposition].map(\.description)
             let library =
                 Edge
-                .where { e in e.sourceClass.in(libraries) && e.targetClass.in(tops) }
+                .where { e in e.from.in(libraries) && e.class.in(tops) }
                 .distinct()
                 .select { e in
                     let detail: some SQL::SQL.Query.Expression<Swift.String> =
-                        e.targetRepository + " (library depends on " + e.targetClass + ")"
+                        e.repository + " (library depends on " + e.class + ")"
                     return Census.Finding.Record.Columns(rule: rule, package: e.package, detail: detail)
                 }
             let products =
                 Edge
-                .where { e in e.sourceClass.eq(product) && e.targetClass.in(belowProduct) }
+                .where { e in e.from.eq(product) && e.class.in(belowProduct) }
                 .distinct()
                 .select { e in
                     let detail: some SQL::SQL.Query.Expression<Swift.String> =
-                        e.targetRepository + " (product depends on " + e.targetClass + ")"
+                        e.repository + " (product depends on " + e.class + ")"
                     return Census.Finding.Record.Columns(rule: rule, package: e.package, detail: detail)
                 }
             let hosts =
                 Edge
-                .where { e in e.sourceClass.eq(host) && e.targetClass.eq(host) }
+                .where { e in e.from.eq(host) && e.class.eq(host) }
                 .distinct()
                 .select { e in
-                    let detail: some SQL::SQL.Query.Expression<Swift.String> = e.targetRepository + " (host depends on host)"
+                    let detail: some SQL::SQL.Query.Expression<Swift.String> = e.repository + " (host depends on host)"
                     return Census.Finding.Record.Columns(rule: rule, package: e.package, detail: detail)
                 }
             let statutes =
                 Edge
-                .where { e in e.sourceClass.eq(statute) && e.targetClass.in(tops) }
+                .where { e in e.from.eq(statute) && e.class.in(tops) }
                 .distinct()
                 .select { e in
                     let detail: some SQL::SQL.Query.Expression<Swift.String> =
-                        e.targetRepository + " (statute depends on " + e.targetClass + ")"
+                        e.repository + " (statute depends on " + e.class + ")"
                     return Census.Finding.Record.Columns(rule: rule, package: e.package, detail: detail)
                 }
             let coenttb =
                 Edge
-                .where { e in e.sourceClass.eq(statute) && e.targetClass.in(rulecodes) }
+                .where { e in e.from.eq(statute) && e.class.in(rulecodes) }
                 .where { e in
-                    let origin: some SQL::SQL.Query.Expression<Swift.String> = e.targetOrigin ?? ""
+                    let origin: some SQL::SQL.Query.Expression<Swift.String> = e.origin ?? ""
                     return origin.lower().like("coenttb/%")
                 }
                 .distinct()
                 .select { e in
                     let detail: some SQL::SQL.Query.Expression<Swift.String> =
-                        e.targetRepository + " (statute depends on a coenttb library)"
+                        e.repository + " (statute depends on a coenttb library)"
                     return Census.Finding.Record.Columns(rule: rule, package: e.package, detail: detail)
                 }
             let internals =
                 Edge
-                .where { e in e.sourceClass.eq(product) && e.targetClass.eq(product) }
+                .where { e in e.from.eq(product) && e.class.eq(product) }
                 .where { e in internalProduct(e) }
                 .distinct()
                 .select { e in
                     let detail: some SQL::SQL.Query.Expression<Swift.String> =
-                        e.targetRepository + ": " + e.product + " (internal product target)"
+                        e.repository + ": " + e.product + " (internal product target)"
                     return Census.Finding.Record.Columns(rule: rule, package: e.package, detail: detail)
                 }
             return SQL.Expression(
