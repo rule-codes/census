@@ -25,108 +25,6 @@
             }
         }
 
-        static func placed(in run: Census.Run.ID) -> ISO.`9075`.Fragment {
-            let libraries = Census.Repository.Class.libraries
-                .map { stated -> ISO.`9075`.Fragment in "\(bind: stated.description)" }
-                .joined(separator: ", ")
-            return """
-                "placed" AS MATERIALIZED (
-                    SELECT r."id" AS "id", m."origin" AS "origin", r."repository" AS "repository", r."concept" AS "concept",
-                        r."class" AS "class"
-                    FROM \(Census.Revision.Record.self) r
-                    JOIN \(Census.Run.Member.self) m ON m."revision" = r."id" AND m."run" = \(bind: run.underlying)
-                    WHERE r."class" IN (\(libraries))
-                )
-                """
-        }
-
-        static func unextended(_ alias: String) -> ISO.`9075`.Fragment {
-            """
-            \(raw: alias)."class" <> \(bind: Census.Repository.Class.extensions.rawValue)
-            """
-        }
-
-        static func rooted(_ alias: String) -> ISO.`9075`.Fragment {
-            """
-            JOIN \(Census.Package.Record.self) o
-                ON o."revision" = \(raw: alias)."revision" AND o."package" = \(raw: alias)."package" AND NOT o."isNested"
-            """
-        }
-
-        static func shipped(_ alias: String) -> ISO.`9075`.Fragment {
-            """
-            \(raw: alias)."kind" = 'regular' AND \(raw: alias)."exposed" AND NOT \(suffix("\(alias).\"name\"", " Test Support"))
-            """
-        }
-
-        static func suffix(_ column: String, _ suffix: String) -> ISO.`9075`.Fragment {
-            // swift-linter:disable:next string utf8 scanning
-            // REASON: SQL LENGTH counts characters, not bytes, so the suffix is counted the same way.
-            let length = suffix.unicodeScalars.count
-            return """
-                (LENGTH(\(raw: column)) >= \(raw: "\(length)") AND SUBSTR(\(raw: column), LENGTH(\(raw: column)) - \(raw: "\(length - 1)")) = \(bind: suffix))
-                """
-        }
-
-        static var takes: ISO.`9075`.Fragment {
-            """
-            "takes" AS (
-                SELECT d."revision" AS "source", d."package" AS "package", d."identity" AS "identity", t."id" AS "target",
-                    t."repository" AS "into", o."isNested" AS "nested",
-                    MAX(CASE WHEN e."traits" = '[]' THEN 1 ELSE 0 END) AS "ungated"
-                FROM \(Census.Requirement.Record.self) e
-                JOIN \(Census.Target.Record.self) g
-                    ON g."revision" = e."revision" AND g."package" = e."package" AND g."name" = e."target"
-                JOIN \(Census.Dependency.Record.self) d
-                    ON d."revision" = e."revision" AND d."package" = e."package" AND d."identity" = LOWER(e."provider")
-                JOIN "placed" r ON r."id" = d."revision"
-                JOIN \(Census.Package.Record.self) o
-                    ON o."revision" = d."revision" AND o."package" = d."package" AND NOT o."isFixture"
-                JOIN "placed" t ON t."origin" = d."repository"
-                WHERE e."kind" = \(bind: Census.Requirement.Kind.product.rawValue)
-                    AND g."kind" = 'regular' AND NOT \(suffix(#"g."name""#, " Test Support")) AND t."id" <> d."revision"
-                GROUP BY d."revision", d."package", d."identity", t."id", t."repository", o."isNested"
-            )
-            """
-        }
-
-        static var own: ISO.`9075`.Fragment {
-            """
-            "own" AS MATERIALIZED (
-                SELECT DISTINCT y."revision" AS "revision", y."package" AS "package", y."path" AS "path",
-                    y."requirements" AS "requirements", y."kind" AS "kind", y."cases" AS "cases", y."claimed" AS "claimed",
-                    y."concept" AS "concept", y."enclosing" AS "enclosing"
-                FROM \(Census.Declaration.Record.self) y
-                JOIN "placed" r ON r."id" = y."revision"
-                \(rooted("y"))
-                JOIN \(Census.Target.Record.self) g
-                    ON g."revision" = y."revision" AND g."package" = y."package" AND g."name" = y."target"
-                WHERE \(shipped("g"))
-            )
-            """
-        }
-
-        static var glue: ISO.`9075`.Fragment {
-            """
-            "glue" AS MATERIALIZED (
-                SELECT o."revision" AS "revision", o."package" AS "package"
-                FROM \(Census.Package.Record.self) o
-                JOIN "placed" r ON r."id" = o."revision"
-                WHERE NOT o."isNested" AND \(unextended("r"))
-                    AND EXISTS (
-                        SELECT 1 FROM \(Census.Target.Record.self) g
-                        WHERE g."revision" = o."revision" AND g."package" = o."package" AND g."members" > 0
-                            AND \(shipped("g"))
-                    )
-                    AND NOT EXISTS (
-                        SELECT 1 FROM "own" y
-                        WHERE y."revision" = o."revision" AND y."package" = o."package"
-                            AND NOT (y."kind" = \(bind: Census.Declaration.Kind.enum.rawValue) AND y."cases" = 0)
-                    )
-            )
-            """
-        }
-
         static func duplicatePath(in run: Census.Run.ID) -> Census.Finding.Statement {
             let rule = Census.Rule.duplicatePath.rawValue
             let macro = Census.Declaration.Kind.macro.rawValue
@@ -352,20 +250,6 @@
             return SQL.Expression(rows)
         }
 
-        static func downstream(in run: Census.Run.ID) -> ISO.`9075`.Fragment {
-            let classes = Census.Repository.Class.downstream
-                .map { stated -> ISO.`9075`.Fragment in "\(bind: stated.description)" }
-                .joined(separator: ", ")
-            return """
-                "downstream" AS MATERIALIZED (
-                    SELECT r."id" AS "id", m."origin" AS "origin", r."repository" AS "repository", r."class" AS "class"
-                    FROM \(Census.Revision.Record.self) r
-                    JOIN \(Census.Run.Member.self) m ON m."revision" = r."id" AND m."run" = \(bind: run.underlying)
-                    WHERE r."class" IN (\(classes))
-                )
-                """
-        }
-
         static func upstreamFork(in run: Census.Run.ID) -> Census.Finding.Statement {
             let rule = Census.Rule.upstreamFork.rawValue
             let fork = Census.Repository.Class.fork.rawValue
@@ -452,109 +336,157 @@
             return SQL.Expression(rows)
         }
 
-        static func productBoundary(in run: Census.Run.ID) -> Census.Finding.Statement {
-            let libraries = Census.Repository.Class.libraries
-                .map { stated -> ISO.`9075`.Fragment in "\(bind: stated.description)" }
-                .joined(separator: ", ")
-            let topLayers = (Census.Repository.Class.downstream + [.house])
-                .map { stated -> ISO.`9075`.Fragment in "\(bind: stated.description)" }
-                .joined(separator: ", ")
-            let aboveStatute = (Census.Repository.Class.downstream + [.house])
-                .map { stated -> ISO.`9075`.Fragment in "\(bind: stated.description)" }
-                .joined(separator: ", ")
-            let rulecodes = [Census.Repository.Class.atom, .standard, .composition, .extensions]
-                .map { stated -> ISO.`9075`.Fragment in "\(bind: stated.description)" }
-                .joined(separator: ", ")
-            let forbiddenSuffixes: [String] = [
+        static func known(in run: Census.Run.ID) -> some SQL::SQL.Query.Partial<Known> {
+            let revised = Census.Revision.Record
+                .join(Census.Run.Member.all) { r, m in m.revision.eq(r.id) && m.run.eq(run.underlying) }
+                .where { r, _ in r.class.isNot(nil) }
+                .select { r, m in
+                    let origin: some SQL::SQL.Query.Expression<Swift.String> = m.origin.lower() ?? ""
+                    let stated: some SQL::SQL.Query.Expression<Swift.String> = r.class ?? ""
+                    return Known.Columns(origin: origin, repository: r.repository, class: stated)
+                }
+            let placed = Census.Placement.Record
+                .where { p in p.class.isNot(nil) && !Census.Rule.read(p, in: run) }
+                .select { p in
+                    let slug: some SQL::SQL.Query.Expression<Swift.String> = p.owner + "/" + p.name
+                    let stated: some SQL::SQL.Query.Expression<Swift.String> = p.class ?? ""
+                    return Known.Columns(origin: slug.lower(), repository: slug, class: stated)
+                }
+            return revised.union(placed)
+        }
+
+        static func read(_ placement: Census.Placement.Record.TableColumns, in run: Census.Run.ID) -> some SQL::SQL.Query.Expression<Bool> {
+            let slug: some SQL::SQL.Query.Expression<Swift.String> = (placement.owner + "/" + placement.name).lower()
+            return Census.Run.Member
+                .join(Census.Revision.Record.all) { m, r in r.id.eq(m.revision) && r.class.isNot(nil) }
+                .where { m, _ in m.run.eq(run.underlying) && m.origin.lower().eq(slug) }
+                .exists()
+        }
+
+        static func edges(in run: Census.Run.ID) -> some SQL::SQL.Query.Partial<Edge> {
+            let product = Census.Requirement.Kind.product.rawValue
+            let targeted = Census.Requirement.Record
+                .join(Census.Target.Record.all) { e, g in
+                    let same: some SQL::SQL.Query.Expression<Bool> = g.revision.eq(e.revision) && g.package.eq(e.package)
+                    return same && g.name.eq(e.target)
+                }
+            let depended = targeted.join(Census.Dependency.Record.all) { e, _, d in
+                let same: some SQL::SQL.Query.Expression<Bool> = d.revision.eq(e.revision) && d.package.eq(e.package)
+                return same && e.provider.lower().eq(d.identity)
+            }
+            let members = depended.join(Census.Run.Member.all) { _, _, d, m in m.revision.eq(d.revision) && m.run.eq(run.underlying) }
+            let revised = members.join(Census.Revision.Record.all) { _, _, d, _, r in r.id.eq(d.revision) }
+            let packaged = revised.join(Census.Package.Record.all) { _, _, d, _, _, o in
+                let same: some SQL::SQL.Query.Expression<Bool> = o.revision.eq(d.revision) && o.package.eq(d.package)
+                return same && !o.isFixture
+            }
+            let known = packaged.join(Known.all) { _, _, d, _, _, _, k in d.repository.lower().eq(k.origin) }
+            let products = known.where { e, g, _, _, _, _, _ in e.kind.eq(product) && Census.Target.Record.regular(g) }
+            let outward = products.where { _, _, d, m, _, _, _ in d.repository.lower().neq(m.origin.lower()) }
+            return outward.distinct().select { e, _, d, m, r, _, k in
+                Edge.Columns(
+                    revision: d.revision,
+                    package: d.package,
+                    sourceClass: r.class,
+                    sourceOrigin: m.origin,
+                    targetOrigin: d.repository,
+                    targetRepository: k.repository,
+                    targetClass: k.class,
+                    product: e.name
+                )
+            }
+        }
+
+        static func internalProduct(_ edge: Edge.TableColumns) -> SQL::SQL.Expression<Bool> {
+            let suffixes: [Swift.String] = [
                 " Store", " Feature", " SwiftUI", " SQL", " Schema", " HTML", " Site", " MCP", " Command",
                 " Dependency", " Test Support", " Intents", " App", " Server",
             ]
-            let forbiddenCondition =
-                forbiddenSuffixes
-                .map { suffix(#"e."product""#, $0) }
-                .joined(separator: " OR ")
-            return #sql(
-                """
-                WITH "known" AS MATERIALIZED (
-                    SELECT LOWER(m."origin") AS "origin", r."repository" AS "repository", r."class" AS "class"
-                    FROM \(Census.Revision.Record.self) r
-                    JOIN \(Census.Run.Member.self) m ON m."revision" = r."id" AND m."run" = \(bind: run.underlying)
-                    WHERE r."class" IS NOT NULL
-                    UNION
-                    SELECT LOWER(p."owner" || '/' || p."name") AS "origin", p."owner" || '/' || p."name" AS "repository",
-                        p."class" AS "class"
-                    FROM \(Census.Placement.Record.self) p
-                    WHERE p."class" IS NOT NULL
-                        AND NOT EXISTS (
-                            SELECT 1 FROM \(Census.Run.Member.self) m
-                            JOIN \(Census.Revision.Record.self) r ON r."id" = m."revision"
-                            WHERE m."run" = \(bind: run.underlying)
-                                AND LOWER(m."origin") = LOWER(p."owner" || '/' || p."name")
-                                AND r."class" IS NOT NULL
-                        )
-                ),
-                "edges" AS MATERIALIZED (
-                    SELECT DISTINCT d."revision" AS "revision", d."package" AS "package",
-                        r."class" AS "sourceClass", m."origin" AS "sourceOrigin",
-                        d."repository" AS "targetOrigin", k."repository" AS "targetRepository", k."class" AS "targetClass",
-                        e."name" AS "product"
-                    FROM \(Census.Requirement.Record.self) e
-                    JOIN \(Census.Target.Record.self) g
-                        ON g."revision" = e."revision" AND g."package" = e."package" AND g."name" = e."target"
-                    JOIN \(Census.Dependency.Record.self) d
-                        ON d."revision" = e."revision" AND d."package" = e."package" AND d."identity" = LOWER(e."provider")
-                    JOIN \(Census.Run.Member.self) m ON m."revision" = d."revision" AND m."run" = \(bind: run.underlying)
-                    JOIN \(Census.Revision.Record.self) r ON r."id" = d."revision"
-                    JOIN \(Census.Package.Record.self) o
-                        ON o."revision" = d."revision" AND o."package" = d."package" AND NOT o."isFixture"
-                    JOIN "known" k ON k."origin" = LOWER(d."repository")
-                    WHERE e."kind" = \(bind: Census.Requirement.Kind.product.rawValue)
-                        AND g."kind" = 'regular' AND NOT \(suffix(#"g."name""#, " Test Support"))
-                        AND LOWER(d."repository") <> LOWER(m."origin")
-                )
-                SELECT DISTINCT \(bind: Census.Rule.productBoundary.rawValue) AS "rule", e."package" AS "package",
-                    e."targetRepository" || ' (library depends on ' || e."targetClass" || ')' AS "detail"
-                FROM "edges" e
-                WHERE e."sourceClass" IN (\(libraries)) AND e."targetClass" IN (\(topLayers))
-                UNION
-                SELECT DISTINCT \(bind: Census.Rule.productBoundary.rawValue) AS "rule", e."package" AS "package",
-                    e."targetRepository" || ' (product depends on ' || e."targetClass" || ')' AS "detail"
-                FROM "edges" e
-                WHERE e."sourceClass" = \(bind: Census.Repository.Class.product.rawValue)
-                    AND e."targetClass" IN (
-                        \(bind: Census.Repository.Class.instance.rawValue),
-                        \(bind: Census.Repository.Class.host.rawValue),
-                        \(bind: Census.Repository.Class.statute.rawValue),
-                        \(bind: Census.Repository.Class.statuteComposition.rawValue)
-                    )
-                UNION
-                SELECT DISTINCT \(bind: Census.Rule.productBoundary.rawValue) AS "rule", e."package" AS "package",
-                    e."targetRepository" || ' (host depends on host)' AS "detail"
-                FROM "edges" e
-                WHERE e."sourceClass" = \(bind: Census.Repository.Class.host.rawValue)
-                    AND e."targetClass" = \(bind: Census.Repository.Class.host.rawValue)
-                UNION
-                SELECT DISTINCT \(bind: Census.Rule.productBoundary.rawValue) AS "rule", e."package" AS "package",
-                    e."targetRepository" || ' (statute depends on ' || e."targetClass" || ')' AS "detail"
-                FROM "edges" e
-                WHERE e."sourceClass" = \(bind: Census.Repository.Class.statute.rawValue)
-                    AND e."targetClass" IN (\(aboveStatute))
-                UNION
-                SELECT DISTINCT \(bind: Census.Rule.productBoundary.rawValue) AS "rule", e."package" AS "package",
-                    e."targetRepository" || ' (statute depends on a coenttb library)' AS "detail"
-                FROM "edges" e
-                WHERE e."sourceClass" = \(bind: Census.Repository.Class.statute.rawValue)
-                    AND e."targetClass" IN (\(rulecodes))
-                    AND LOWER(e."targetOrigin") LIKE 'coenttb/%'
-                UNION
-                SELECT DISTINCT \(bind: Census.Rule.productBoundary.rawValue) AS "rule", e."package" AS "package",
-                    e."targetRepository" || ': ' || e."product" || ' (internal product target)' AS "detail"
-                FROM "edges" e
-                WHERE e."sourceClass" = \(bind: Census.Repository.Class.product.rawValue)
-                    AND e."targetClass" = \(bind: Census.Repository.Class.product.rawValue)
-                    AND (\(forbiddenCondition))
-                """,
-                as: Census.Finding.Record.self
+            var condition = SQL::SQL.Expression<Bool>(false)
+            for suffix in suffixes {
+                // swift-linter:disable:next string utf8 scanning
+                // REASON: SQL SUBSTR counts characters, not bytes, so the suffix is counted the same way.
+                let length = suffix.unicodeScalars.count
+                let matches: some SQL::SQL.Query.Expression<Bool> = edge.product.substr(-length).eq(suffix)
+                condition = SQL::SQL.Expression<Bool>(condition || matches)
+            }
+            return condition
+        }
+
+        static func productBoundary(in run: Census.Run.ID) -> Census.Finding.Statement {
+            let rule = Census.Rule.productBoundary.rawValue
+            let libraries = Census.Repository.Class.libraries.map { Swift.String?.some($0.description) }
+            let tops = (Census.Repository.Class.downstream + [.house]).map(\.description)
+            let rulecodes = [Census.Repository.Class.atom, .standard, .composition, .extensions].map(\.description)
+            let product = Census.Repository.Class.product.rawValue
+            let host = Census.Repository.Class.host.rawValue
+            let statute = Census.Repository.Class.statute.rawValue
+            let belowProduct = [Census.Repository.Class.instance, .host, .statute, .statuteComposition].map(\.description)
+            let library =
+                Edge
+                .where { e in e.sourceClass.in(libraries) && e.targetClass.in(tops) }
+                .distinct()
+                .select { e in
+                    let detail: some SQL::SQL.Query.Expression<Swift.String> =
+                        e.targetRepository + " (library depends on " + e.targetClass + ")"
+                    return Census.Finding.Record.Columns(rule: rule, package: e.package, detail: detail)
+                }
+            let products =
+                Edge
+                .where { e in e.sourceClass.eq(product) && e.targetClass.in(belowProduct) }
+                .distinct()
+                .select { e in
+                    let detail: some SQL::SQL.Query.Expression<Swift.String> =
+                        e.targetRepository + " (product depends on " + e.targetClass + ")"
+                    return Census.Finding.Record.Columns(rule: rule, package: e.package, detail: detail)
+                }
+            let hosts =
+                Edge
+                .where { e in e.sourceClass.eq(host) && e.targetClass.eq(host) }
+                .distinct()
+                .select { e in
+                    let detail: some SQL::SQL.Query.Expression<Swift.String> = e.targetRepository + " (host depends on host)"
+                    return Census.Finding.Record.Columns(rule: rule, package: e.package, detail: detail)
+                }
+            let statutes =
+                Edge
+                .where { e in e.sourceClass.eq(statute) && e.targetClass.in(tops) }
+                .distinct()
+                .select { e in
+                    let detail: some SQL::SQL.Query.Expression<Swift.String> =
+                        e.targetRepository + " (statute depends on " + e.targetClass + ")"
+                    return Census.Finding.Record.Columns(rule: rule, package: e.package, detail: detail)
+                }
+            let coenttb =
+                Edge
+                .where { e in e.sourceClass.eq(statute) && e.targetClass.in(rulecodes) }
+                .where { e in
+                    let origin: some SQL::SQL.Query.Expression<Swift.String> = e.targetOrigin ?? ""
+                    return origin.lower().like("coenttb/%")
+                }
+                .distinct()
+                .select { e in
+                    let detail: some SQL::SQL.Query.Expression<Swift.String> =
+                        e.targetRepository + " (statute depends on a coenttb library)"
+                    return Census.Finding.Record.Columns(rule: rule, package: e.package, detail: detail)
+                }
+            let internals =
+                Edge
+                .where { e in e.sourceClass.eq(product) && e.targetClass.eq(product) }
+                .where { e in internalProduct(e) }
+                .distinct()
+                .select { e in
+                    let detail: some SQL::SQL.Query.Expression<Swift.String> =
+                        e.targetRepository + ": " + e.product + " (internal product target)"
+                    return Census.Finding.Record.Columns(rule: rule, package: e.package, detail: detail)
+                }
+            return SQL.Expression(
+                SQL::SQL.With {
+                    known(in: run).materialized()
+                    edges(in: run).materialized()
+                } query: {
+                    library.union(products).union(hosts).union(statutes).union(coenttb).union(internals)
+                }
             )
         }
 
