@@ -18,7 +18,7 @@
     extension Census.Namesake {
         public static func statement(of run: Census.Run.ID) -> some SQL::SQL.Statement<Record> {
             let atom = Census.Repository.Class.atom.rawValue
-            let declaring = ([.atom, .composition] + Census.Repository.Class.downstream).map { Swift.String?.some($0.rawValue) }
+            let declaring = ([.atom, .composition] + Census.Repository.Class.downstream).map { Swift.String?.some($0.description) }
             let kinds = [Census.Declaration.Kind.struct, .class, .actor].map(\.rawValue)
             let enumeration = Census.Declaration.Kind.enum.rawValue
             let product = Census.Requirement.Kind.product.rawValue
