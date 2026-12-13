@@ -27,17 +27,25 @@ extension Census.Check.Kind: CustomStringConvertible {
 }
 
 extension Census.Check.Kind {
-    public var isPlatform: Bool {
-        switch self {
-        case .linux, .macos, .windows, .embedded, .linuxRelease, .linuxDefault, .ios, .tvos, .watchos, .visionos: true
-        case .allocations, .validate, .hops, .interface, .coverage, .conformances, .settings, .readme: false
-        }
+    public var isPlatform: Bool { Bool(platform: self) }
+
+    public var isGate: Bool { Bool(gate: self) }
+}
+
+extension Bool {
+    init(platform kind: Census.Check.Kind) {
+        self =
+            switch kind {
+            case .linux, .macos, .windows, .embedded, .linuxRelease, .linuxDefault, .ios, .tvos, .watchos, .visionos: true
+            case .allocations, .validate, .hops, .interface, .coverage, .conformances, .settings, .readme: false
+            }
     }
 
-    public var isGate: Bool {
-        switch self {
-        case .linux, .macos, .windows, .embedded, .linuxRelease, .linuxDefault, .allocations, .validate: true
-        case .hops, .interface, .coverage, .conformances, .settings, .readme, .ios, .tvos, .watchos, .visionos: false
-        }
+    init(gate kind: Census.Check.Kind) {
+        self =
+            switch kind {
+            case .linux, .macos, .windows, .embedded, .linuxRelease, .linuxDefault, .allocations, .validate: true
+            case .hops, .interface, .coverage, .conformances, .settings, .readme, .ios, .tvos, .watchos, .visionos: false
+            }
     }
 }

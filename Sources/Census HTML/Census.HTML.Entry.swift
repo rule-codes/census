@@ -38,36 +38,13 @@
     }
 
     extension Census.HTML.Entry {
-        var summary: Swift.String {
-            "A Swift package of class \(entry.class), at depth \(entry.depth)."
-        }
+        var summary: Swift.String { .init(summary: self) }
 
-        var facts: [Swift.String] {
-            var parts: [Swift.String] = []
-            if !rawChecks.isEmpty {
-                let green = rawChecks.count { $0.state == .green }
-                let red = rawChecks.count { $0.state == .red }
-                let excepted = rawChecks.count { $0.state == .excepted }
-                var states: [Swift.String] = []
-                if green > 0 { states.append("\(green) green") }
-                if red > 0 { states.append("\(red) red") }
-                if excepted > 0 { states.append("\(excepted) excepted") }
-                if !states.isEmpty { parts.append("Checks: " + states.joined(separator: ", ")) }
-            }
-            if let statement = placement?.statement {
-                if !statement.platforms.isEmpty {
-                    parts.append("Platforms: " + statement.platforms.joined(separator: ", "))
-                }
-                if let embedded = statement.embeddedTarget, !embedded.isEmpty {
-                    parts.append("Embedded: " + embedded)
-                }
-            }
-            return parts
-        }
+        var facts: [Swift.String] { .init(facts: self) }
 
-        var source: Swift.String { "https://github.com/" + entry.repository.underlying }
+        var source: Swift.String { .init(source: self) }
 
-        var dependency: Swift.String { #".package(url: "\#(source)", branch: "main")"# }
+        var dependency: Swift.String { .init(dependency: self) }
 
         static func links(_ repositories: [Census.Repository.ID]) -> [Census.HTML.Link] {
             repositories.map { repository in
@@ -77,6 +54,45 @@
                         ?? repository.underlying
                 )
             }
+        }
+    }
+
+    extension Swift.String {
+        init(summary page: Census.HTML.Entry) {
+            self = "A Swift package of class \(page.entry.class), at depth \(page.entry.depth)."
+        }
+
+        init(source page: Census.HTML.Entry) {
+            self = "https://github.com/" + page.entry.repository.underlying
+        }
+
+        init(dependency page: Census.HTML.Entry) {
+            self = #".package(url: "\#(page.source)", branch: "main")"#
+        }
+    }
+
+    extension [Swift.String] {
+        init(facts page: Census.HTML.Entry) {
+            var parts: [Swift.String] = []
+            if !page.rawChecks.isEmpty {
+                let green = page.rawChecks.count { $0.state == .green }
+                let red = page.rawChecks.count { $0.state == .red }
+                let excepted = page.rawChecks.count { $0.state == .excepted }
+                var states: [Swift.String] = []
+                if green > 0 { states.append("\(green) green") }
+                if red > 0 { states.append("\(red) red") }
+                if excepted > 0 { states.append("\(excepted) excepted") }
+                if !states.isEmpty { parts.append("Checks: " + states.joined(separator: ", ")) }
+            }
+            if let statement = page.placement?.statement {
+                if !statement.platforms.isEmpty {
+                    parts.append("Platforms: " + statement.platforms.joined(separator: ", "))
+                }
+                if let embedded = statement.embeddedTarget, !embedded.isEmpty {
+                    parts.append("Embedded: " + embedded)
+                }
+            }
+            self = parts
         }
     }
 

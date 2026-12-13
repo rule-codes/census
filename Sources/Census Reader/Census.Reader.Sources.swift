@@ -12,6 +12,12 @@
     }
 
     extension Census.Reader.Sources {
-        var name: Swift.String { manifest.name.underlying }
+        var name: Swift.String { .init(name: self) }
+    }
+
+    extension Swift.String {
+        init(name sources: Census.Reader.Sources) {
+            self = sources.manifest.name.underlying
+        }
     }
 #endif

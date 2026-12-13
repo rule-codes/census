@@ -37,9 +37,7 @@ extension Census.Catalogue {
 }
 
 extension Census.Catalogue.Entry {
-    public var name: String {
-        repository.underlying.split(separator: "/").last.map(String.init) ?? repository.underlying
-    }
+    public var name: String { String(name: self) }
 
     public static func supports(_ entry: Self, platform: Census.Catalogue.Platform) -> Bool {
         let allows = entry.platforms.isEmpty || entry.platforms.contains(platform.rawValue)
@@ -52,5 +50,11 @@ extension Census.Catalogue.Entry {
 
     public func supports(_ platform: Census.Catalogue.Platform) -> Bool {
         Self.supports(self, platform: platform)
+    }
+}
+
+extension String {
+    init(name entry: Census.Catalogue.Entry) {
+        self = entry.repository.underlying.split(separator: "/").last.map(String.init) ?? entry.repository.underlying
     }
 }

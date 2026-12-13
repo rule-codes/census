@@ -83,7 +83,7 @@
     }
 
     extension Census.Sweep.Work {
-        public var kind: Swift.String { probe ? "\(platform)-probe" : platform }
+        public var kind: Swift.String { .init(kind: self) }
 
         public var outcomes: [JSON] { .init(outcomes: self) }
 
@@ -93,6 +93,10 @@
     }
 
     extension Swift.String {
+        init(kind work: Census.Sweep.Work) {
+            self = work.probe ? "\(work.platform)-probe" : work.platform
+        }
+
         public init(scope work: Census.Sweep.Work) {
             self = work.probe ? "probe" : work.narrow ? "narrow" : "whole"
         }

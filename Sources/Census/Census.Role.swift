@@ -25,9 +25,7 @@ extension Census {
 }
 
 extension Census.Role {
-    public var name: String {
-        holder.underlying.split(separator: "/").last.map(String.init) ?? holder.underlying
-    }
+    public var name: String { String(name: self) }
 
     public init(_ role: Self, others: [Other]) {
         self.init(holder: role.holder, class: role.class, description: role.description, stated: role.stated, others: others)
@@ -53,12 +51,16 @@ extension Census.Role {
             .sorted { precedes([$0.name, $0.holder.underlying], [$1.name, $1.holder.underlying]) }
     }
 
-    public func answers(_ asked: String) -> Bool {
-        Self.holds(name + " " + (stated ?? "") + " " + (description ?? ""), asked)
+    public func answers(_ asked: String) -> Bool { Self.answers(self, asked) }
+
+    public func states(_ asked: String) -> Bool { Self.states(self, asked) }
+
+    static func answers(_ role: Self, _ asked: String) -> Bool {
+        Self.holds(role.name + " " + (role.stated ?? "") + " " + (role.description ?? ""), asked)
     }
 
-    public func states(_ asked: String) -> Bool {
-        stated.map { Self.holds($0, asked) } ?? false
+    static func states(_ role: Self, _ asked: String) -> Bool {
+        role.stated.map { Self.holds($0, asked) } ?? false
     }
 
     static func holds(_ held: String, _ asked: String) -> Bool {
@@ -82,5 +84,11 @@ extension Census.Role {
         func rank(_ role: Self) -> Int { role.states(asked) ? 0 : role.name == lowered ? 1 : role.name.contains(lowered) ? 2 : 3 }
         let answering = shown.filter { $0.answers(asked) }
         return (0...3).flatMap { place in answering.filter { rank($0) == place } }
+    }
+}
+
+extension String {
+    init(name role: Census.Role) {
+        self = role.holder.underlying.split(separator: "/").last.map(String.init) ?? role.holder.underlying
     }
 }

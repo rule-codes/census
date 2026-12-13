@@ -46,36 +46,51 @@
             targets: [Package::Package.Target.Name],
             types: [Census.Declaration.Path]
         ) {
-            let package = held.id
-            let first = targets.first ?? .init(held.name.underlying)
-            packages.append(held)
-            self.dependencies += dependencies.map {
-                .init(package: package, identity: .init($0.name.underlying), location: "https://github.com/\($0).git")
-            }
-            self.products += products.map { .init(package: package, name: $0, targets: [.init($0.underlying)]) }
-            self.targets +=
-                targets.map { .init(package: package, name: $0, path: .invented("Sources/\($0)")) }
-                + [.init(package: package, name: "\(first) Tests", kind: .test, path: .invented("Tests/\(first) Tests"))]
-            declarations += types.map {
-                .init(package: package, target: first, path: $0, file: .invented("Sources/\(first)/\($0).swift"))
-            }
-            traits.append(.init(package: package, name: "Invented"))
-            requirements += dependencies.map {
-                .init(package: package, target: first, name: $0.name.underlying, provider: .init($0.name.underlying))
-            }
-            imports += dependencies.map { .init(package: package, target: first, module: $0.name.underlying) }
-            extensions += types.map {
-                .init(package: package, target: first, extended: $0, file: .invented("Sources/\(first)/\($0).swift"))
-            }
-            members += types.map {
-                .init(package: package, target: first, owner: $0, name: "init()", file: .invented("Sources/\(first)/\($0).swift"))
-            }
-            uses.append(.init(package: package, target: first, name: "init"))
-            references += types.map { .init(package: package, target: first, written: .init(chain: $0)) }
+            Self.hold(&self, held, dependencies: dependencies, products: products, targets: targets, types: types)
         }
 
         public mutating func gate(_ provider: Package::Package.Name) {
-            requirements = requirements.map { dependency in
+            Self.gate(&self, provider)
+        }
+
+        static func hold(
+            _ facts: inout Self,
+            _ held: Census.Package,
+            dependencies: [GitHub.Repository.Slug],
+            products: [Package::Package.Product.Name],
+            targets: [Package::Package.Target.Name],
+            types: [Census.Declaration.Path]
+        ) {
+            let package = held.id
+            let first = targets.first ?? .init(held.name.underlying)
+            facts.packages.append(held)
+            facts.dependencies += dependencies.map {
+                .init(package: package, identity: .init($0.name.underlying), location: "https://github.com/\($0).git")
+            }
+            facts.products += products.map { .init(package: package, name: $0, targets: [.init($0.underlying)]) }
+            facts.targets +=
+                targets.map { .init(package: package, name: $0, path: .invented("Sources/\($0)")) }
+                + [.init(package: package, name: "\(first) Tests", kind: .test, path: .invented("Tests/\(first) Tests"))]
+            facts.declarations += types.map {
+                .init(package: package, target: first, path: $0, file: .invented("Sources/\(first)/\($0).swift"))
+            }
+            facts.traits.append(.init(package: package, name: "Invented"))
+            facts.requirements += dependencies.map {
+                .init(package: package, target: first, name: $0.name.underlying, provider: .init($0.name.underlying))
+            }
+            facts.imports += dependencies.map { .init(package: package, target: first, module: $0.name.underlying) }
+            facts.extensions += types.map {
+                .init(package: package, target: first, extended: $0, file: .invented("Sources/\(first)/\($0).swift"))
+            }
+            facts.members += types.map {
+                .init(package: package, target: first, owner: $0, name: "init()", file: .invented("Sources/\(first)/\($0).swift"))
+            }
+            facts.uses.append(.init(package: package, target: first, name: "init"))
+            facts.references += types.map { .init(package: package, target: first, written: .init(chain: $0)) }
+        }
+
+        static func gate(_ facts: inout Self, _ provider: Package::Package.Name) {
+            facts.requirements = facts.requirements.map { dependency in
                 guard dependency.provider == provider else { return dependency }
                 return .init(
                     package: dependency.package,

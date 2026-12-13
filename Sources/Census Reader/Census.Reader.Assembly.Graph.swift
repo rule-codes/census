@@ -13,48 +13,64 @@
 
     extension Census.Reader.Assembly.Graph {
         func sameTarget(_ name: Swift.String, package: Swift.Int) -> Swift.Int? {
-            targetIndex[package][name]
+            Self.sameTarget(self, name, package: package)
         }
 
         func product(_ name: Swift.String, in package: Swift.Int) -> [Swift.Int] {
-            guard let product = manifests[package].evaluation.products.first(where: { $0.name.underlying == name })
-            else { return [] }
-            return product.targets.compactMap { targetIndex[package][$0.underlying] }
+            Self.product(self, name, in: package)
         }
 
         func direct(_ target: Swift.Int) -> [Swift.Int] {
-            let package = sources[target].package
+            Self.direct(self, target)
+        }
+
+        func visible(from target: Swift.Int) -> Swift.Set<Swift.Int> {
+            Self.visible(self, from: target)
+        }
+
+        static func sameTarget(_ graph: Self, _ name: Swift.String, package: Swift.Int) -> Swift.Int? {
+            graph.targetIndex[package][name]
+        }
+
+        static func product(_ graph: Self, _ name: Swift.String, in package: Swift.Int) -> [Swift.Int] {
+            guard let product = graph.manifests[package].evaluation.products.first(where: { $0.name.underlying == name })
+            else { return [] }
+            return product.targets.compactMap { graph.targetIndex[package][$0.underlying] }
+        }
+
+        static func direct(_ graph: Self, _ target: Swift.Int) -> [Swift.Int] {
+            let package = graph.sources[target].package
             var result: [Swift.Int] = []
-            for dependency in sources[target].manifest.dependencies {
+            for dependency in graph.sources[target].manifest.dependencies {
                 switch dependency {
                 case .target(let name):
-                    if let found = sameTarget(name.underlying, package: package) { result.append(found) }
+                    if let found = graph.sameTarget(name.underlying, package: package) { result.append(found) }
 
                 case .byName(let name):
-                    if let found = sameTarget(name, package: package) {
+                    if let found = graph.sameTarget(name, package: package) {
                         result.append(found)
                     } else {
-                        for other in dependencyPackages[package].values { result += product(name, in: other) }
+                        for other in graph.dependencyPackages[package].values { result += graph.product(name, in: other) }
                     }
 
                 case .product(let name, let from):
                     let token = from.underlying.lowercased()
                     let other =
-                        dependencyPackages[package][token]
-                        ?? dependencyPackages[package].values.first {
-                            manifests[$0].evaluation.name.underlying.lowercased() == token
+                        graph.dependencyPackages[package][token]
+                        ?? graph.dependencyPackages[package].values.first {
+                            graph.manifests[$0].evaluation.name.underlying.lowercased() == token
                         }
-                    if let other { result += product(name.underlying, in: other) }
+                    if let other { result += graph.product(name.underlying, in: other) }
                 }
             }
             return result
         }
 
-        func visible(from target: Swift.Int) -> Swift.Set<Swift.Int> {
+        static func visible(_ graph: Self, from target: Swift.Int) -> Swift.Set<Swift.Int> {
             var seen: Swift.Set<Swift.Int> = [target]
             var stack = [target]
             while let next = stack.popLast() {
-                for dependency in direct(next) where seen.insert(dependency).inserted {
+                for dependency in graph.direct(next) where seen.insert(dependency).inserted {
                     stack.append(dependency)
                 }
             }

@@ -8,6 +8,12 @@
     }
 
     extension Census.Reader.Resolution {
-        public var ambiguous: Swift.Bool { Swift.Set(candidates.map(\.target)).count > 1 }
+        public var ambiguous: Swift.Bool { .init(ambiguous: self) }
+    }
+
+    extension Swift.Bool {
+        init(ambiguous resolution: Census.Reader.Resolution) {
+            self = Swift.Set(resolution.candidates.map(\.target)).count > 1
+        }
     }
 #endif

@@ -50,13 +50,19 @@ extension Census.Sweep {
 }
 
 extension Census.Sweep.Job {
-    public var ran: Int64? {
-        guard let started, let completed, completed.seconds >= started.seconds else { return nil }
-        return completed.seconds - started.seconds
+    public var ran: Int64? { Int64(ran: self) }
+
+    public var waited: Int64? { Int64(waited: self) }
+}
+
+extension Int64 {
+    init?(ran job: Census.Sweep.Job) {
+        guard let started = job.started, let completed = job.completed, completed.seconds >= started.seconds else { return nil }
+        self = completed.seconds - started.seconds
     }
 
-    public var waited: Int64? {
-        guard let queued, let started, started.seconds >= queued.seconds else { return nil }
-        return started.seconds - queued.seconds
+    init?(waited job: Census.Sweep.Job) {
+        guard let queued = job.queued, let started = job.started, started.seconds >= queued.seconds else { return nil }
+        self = started.seconds - queued.seconds
     }
 }

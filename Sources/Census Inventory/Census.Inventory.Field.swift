@@ -29,14 +29,19 @@
     }
 
     extension Census.Inventory.Field {
-        var json: JSON {
-            switch self {
-            case .text(let value): .string(value)
-            case .number(let value): .number(value)
-            case .flag(let value): .bool(value)
-            case .list(let values): .array(values.map(JSON.string))
-            case .absent: JSON.null
-            }
+        var json: JSON { .init(field: self) }
+    }
+
+    extension JSON {
+        init(field: Census.Inventory.Field) {
+            self =
+                switch field {
+                case .text(let value): .string(value)
+                case .number(let value): .number(value)
+                case .flag(let value): .bool(value)
+                case .list(let values): .array(values.map(JSON.string))
+                case .absent: JSON.null
+                }
         }
     }
 #endif

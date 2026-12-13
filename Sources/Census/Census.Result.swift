@@ -45,7 +45,19 @@ extension Census {
 }
 
 extension Census.Result {
-    public var check: Census.Check {
-        .init(repository: repository, head: head, kind: kind, state: state, detail: detail, run: run, at: at)
+    public var check: Census.Check { .init(result: self) }
+}
+
+extension Census.Check {
+    init(result: Census.Result) {
+        self.init(
+            repository: result.repository,
+            head: result.head,
+            kind: result.kind,
+            state: result.state,
+            detail: result.detail,
+            run: result.run,
+            at: result.at
+        )
     }
 }

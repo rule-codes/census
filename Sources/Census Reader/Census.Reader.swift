@@ -251,7 +251,11 @@
 
     extension Swift.String {
         func trimmingSuffix(_ suffix: Swift.String) -> Swift.String {
-            var text = self
+            Self.trimmingSuffix(self, suffix)
+        }
+
+        static func trimmingSuffix(_ text: Self, _ suffix: Swift.String) -> Swift.String {
+            var text = text
             while text.hasSuffix(suffix) { text.removeLast(suffix.count) }
             return text
         }
@@ -259,7 +263,11 @@
 
     extension Swift.Substring {
         func trimmingCharacters() -> Swift.String {
-            var slice = self[...]
+            Self.trimmingCharacters(self)
+        }
+
+        static func trimmingCharacters(_ text: Self) -> Swift.String {
+            var slice = text[...]
             while let first = slice.first, first.isWhitespace { slice.removeFirst() }
             while let last = slice.last, last.isWhitespace { slice.removeLast() }
             return Swift.String(slice)

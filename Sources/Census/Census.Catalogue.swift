@@ -60,9 +60,21 @@ extension Census.Catalogue {
 }
 
 extension Census.Catalogue {
-    public func without(_ hidden: (Census.Repository.ID) -> Bool) -> Self {
+    public func without(_ hidden: (Census.Repository.ID) -> Bool) -> Self { Self.without(self, hidden) }
+
+    public func filtered(class: Census.Repository.Class? = nil, name: String? = nil, platform: Platform? = nil) -> Self {
+        Self.filtered(self, class: `class`, name: name, platform: platform)
+    }
+
+    public func entries(of stated: Census.Repository.Class, orderedBy order: Order = .name) -> [Entry] {
+        Self.entries(self, of: stated, orderedBy: order)
+    }
+
+    public func entry(of repository: Census.Repository.ID) -> Entry? { Self.entry(self, of: repository) }
+
+    static func without(_ catalogue: Self, _ hidden: (Census.Repository.ID) -> Bool) -> Self {
         Self(
-            entries.filter { !hidden($0.repository) }.map { entry in
+            catalogue.entries.filter { !hidden($0.repository) }.map { entry in
                 Entry(
                     repository: entry.repository,
                     class: entry.class,
@@ -78,10 +90,10 @@ extension Census.Catalogue {
         )
     }
 
-    public func filtered(class: Census.Repository.Class? = nil, name: String? = nil, platform: Platform? = nil) -> Self {
+    static func filtered(_ catalogue: Self, class: Census.Repository.Class?, name: String?, platform: Platform?) -> Self {
         let asked = name.map { $0.lowercased() }.flatMap { $0.isEmpty ? nil : $0 }
         return Self(
-            entries.filter { entry in
+            catalogue.entries.filter { entry in
                 let matchesClass = `class`.map { $0 == entry.class } ?? true
                 let matchesPlatform = platform.map { entry.supports($0) } ?? true
                 let matchesName =
@@ -95,8 +107,8 @@ extension Census.Catalogue {
         )
     }
 
-    public func entries(of stated: Census.Repository.Class, orderedBy order: Order = .name) -> [Entry] {
-        let matching = entries.filter { $0.class == stated }
+    static func entries(_ catalogue: Self, of stated: Census.Repository.Class, orderedBy order: Order) -> [Entry] {
+        let matching = catalogue.entries.filter { $0.class == stated }
         switch order {
         case .name:
             return matching
@@ -124,7 +136,7 @@ extension Census.Catalogue {
         }
     }
 
-    public func entry(of repository: Census.Repository.ID) -> Entry? {
-        entries.first { $0.repository.underlying.lowercased() == repository.underlying.lowercased() }
+    static func entry(_ catalogue: Self, of repository: Census.Repository.ID) -> Entry? {
+        catalogue.entries.first { $0.repository.underlying.lowercased() == repository.underlying.lowercased() }
     }
 }

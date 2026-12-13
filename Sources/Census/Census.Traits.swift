@@ -29,17 +29,61 @@ extension Census {
 }
 
 extension Census.Traits {
-    public var derived: [Derived] {
+    public var derived: [Derived] { .init(derived: self) }
+
+    public var unstated: [Census.Finding] { .init(unstated: self) }
+
+    public func findings(of rule: Census.Rule) -> [Census.Finding] { Self.findings(self, of: rule) }
+
+    static func findings(_ traits: Self, of rule: Census.Rule) -> [Census.Finding] {
+        switch rule {
+        case .unnamedTrait:
+            Array(
+                Set(
+                    traits.unstated
+                        + traits.derived.flatMap { derived in
+                            derived.required.filter { !$0.isNamed }.map { requirement in
+                                Census.Finding(
+                                    rule: .unnamedTrait,
+                                    package: derived.package,
+                                    detail: "\(derived.dependency.identity.underlying): \(requirement.traits.joined(separator: " or ")) "
+                                        + "for \(requirement.product)"
+                                )
+                            }
+                        }
+                )
+            )
+
+        case .unneededTrait:
+            traits.derived.flatMap { derived in
+                derived.unneeded.map {
+                    .init(rule: .unneededTrait, package: derived.package, detail: "\(derived.dependency.identity.underlying): \($0)")
+                }
+            }
+
+        default: []
+        }
+    }
+
+    static func module(_ target: String) -> String {
+        var module = String(target.map { $0.isLetter || $0.isNumber || $0 == "_" ? $0 : "_" })
+        if module.first?.isNumber == true { module = "_" + module }
+        return module
+    }
+}
+
+extension Array where Element == Census.Traits.Derived {
+    init(derived traits: Census.Traits) {
         var traitsOf: [Census.Package.ID: [String: Census.Trait]] = [:]
-        for trait in traits { traitsOf[trait.package, default: [:]][trait.name] = trait }
+        for trait in traits.traits { traitsOf[trait.package, default: [:]][trait.name] = trait }
         var targetsOf: [Census.Package.ID: [Package::Package.Target.Name: Census.Target]] = [:]
-        for target in targets { targetsOf[target.package, default: [:]][target.name] = target }
+        for target in traits.targets { targetsOf[target.package, default: [:]][target.name] = target }
         var productsOf: [Census.Package.ID: [String: Census.Product]] = [:]
-        for product in products { productsOf[product.package, default: [:]][product.name.underlying] = product }
+        for product in traits.products { productsOf[product.package, default: [:]][product.name.underlying] = product }
         var takesOf: [Census.Package.ID: [Census.Requirement]] = [:]
         var targetEdges: [Census.Package.ID: [Package::Package.Target.Name: [Census.Requirement]]] = [:]
         var conditionsOf: [Census.Package.ID: [Package::Package.Target.Name: Set<String>]] = [:]
-        for requirement in requirements {
+        for requirement in traits.requirements {
             conditionsOf[requirement.package, default: [:]][requirement.target, default: []].formUnion(requirement.traits)
             switch requirement.kind {
             case .product: takesOf[requirement.package, default: []].append(requirement)
@@ -47,12 +91,12 @@ extension Census.Traits {
             }
         }
         var exportsOf: [Census.Package.ID: [Package::Package.Target.Name: [String]]] = [:]
-        for export in exports where export.isExported {
+        for export in traits.exports where export.isExported {
             exportsOf[export.package, default: [:]][export.target, default: []].append(export.module)
         }
         var forwarding: [Census.Package.ID: Set<String>] = [:]
-        var dependenciesOf: [Census.Package.ID: [Located]] = [:]
-        for located in dependencies {
+        var dependenciesOf: [Census.Package.ID: [Census.Traits.Located]] = [:]
+        for located in traits.dependencies {
             forwarding[located.dependency.package, default: []].formUnion(located.dependency.conditions)
             dependenciesOf[located.dependency.package, default: []].append(located)
         }
@@ -84,7 +128,7 @@ extension Census.Traits {
         func closure(of product: Census.Product, in package: Census.Package.ID) -> [Census.Target] {
             let own = targetsOf[package] ?? [:]
             var modules: [String: Package::Package.Target.Name] = [:]
-            for name in own.keys { modules[Self.module(name.underlying)] = name }
+            for name in own.keys { modules[Census.Traits.module(name.underlying)] = name }
             var seen: Set<Package::Package.Target.Name> = []
             var pending = product.targets
             var reached: [Census.Target] = []
@@ -97,8 +141,8 @@ extension Census.Traits {
             return reached
         }
 
-        var derived: [Derived] = []
-        for located in dependencies {
+        var derived: [Census.Traits.Derived] = []
+        for located in traits.dependencies {
             guard let from = located.from else { continue }
             let dependency = located.dependency
             let consumer = dependency.package
@@ -109,7 +153,7 @@ extension Census.Traits {
                 return provider.underlying.lowercased() == dependency.identity.underlying
             }
             let on = enabled(dependency.traits, in: from)
-            var required: [Requirement] = []
+            var required: [Census.Traits.Requirement] = []
             var reached: Set<String> = []
             var judged: Set<String> = []
             for requirement in taken where judged.insert(requirement.name).inserted {
@@ -127,7 +171,7 @@ extension Census.Traits {
             var unneeded: [String] = []
             if !taken.isEmpty {
                 let declared = traitsOf[from] ?? [:]
-                let below = enabled(Array(asked(of: from, below: consumer)), in: from)
+                let below = enabled([String](asked(of: from, below: consumer)), in: from)
                 for name in dependency.traits where name != "default" {
                     guard let trait = declared[name], trait.enables.isEmpty, !reached.contains(name),
                         !(forwarding[from] ?? []).contains(name), !below.contains(name)
@@ -139,16 +183,18 @@ extension Census.Traits {
                 .init(package: consumer, dependency: dependency, from: from, named: dependency.traits, required: required, unneeded: unneeded)
             )
         }
-        return derived
+        self = derived
     }
+}
 
-    public var unstated: [Census.Finding] {
+extension Array where Element == Census.Finding {
+    init(unstated traits: Census.Traits) {
         var enablesOf: [Census.Package.ID: [String: [String]]] = [:]
-        for trait in traits { enablesOf[trait.package, default: [:]][trait.name] = trait.enables }
-        var below: [Census.Package.ID: [Located]] = [:]
-        for located in dependencies { below[located.dependency.package, default: []].append(located) }
+        for trait in traits.traits { enablesOf[trait.package, default: [:]][trait.name] = trait.enables }
+        var below: [Census.Package.ID: [Census.Traits.Located]] = [:]
+        for located in traits.dependencies { below[located.dependency.package, default: []].append(located) }
         var findings: Set<Census.Finding> = []
-        for package in Set(dependencies.filter(\.isBuilt).map(\.dependency.package)) {
+        for package in Set(traits.dependencies.filter(\.isBuilt).map(\.dependency.package)) {
             var named: [Census.Package.ID: Set<String>] = [:]
             var needed: Set<Census.Package.ID> = []
             for located in below[package] ?? [] {
@@ -182,42 +228,6 @@ extension Census.Traits {
                 }
             }
         }
-        return Array(findings)
-    }
-
-    public func findings(of rule: Census.Rule) -> [Census.Finding] {
-        switch rule {
-        case .unnamedTrait:
-            Array(
-                Set(
-                    unstated
-                        + derived.flatMap { derived in
-                            derived.required.filter { !$0.isNamed }.map { requirement in
-                                Census.Finding(
-                                    rule: .unnamedTrait,
-                                    package: derived.package,
-                                    detail: "\(derived.dependency.identity.underlying): \(requirement.traits.joined(separator: " or ")) "
-                                        + "for \(requirement.product)"
-                                )
-                            }
-                        }
-                )
-            )
-
-        case .unneededTrait:
-            derived.flatMap { derived in
-                derived.unneeded.map {
-                    .init(rule: .unneededTrait, package: derived.package, detail: "\(derived.dependency.identity.underlying): \($0)")
-                }
-            }
-
-        default: []
-        }
-    }
-
-    static func module(_ target: String) -> String {
-        var module = String(target.map { $0.isLetter || $0.isNumber || $0 == "_" ? $0 : "_" })
-        if module.first?.isNumber == true { module = "_" + module }
-        return module
+        self = [Census.Finding](findings)
     }
 }

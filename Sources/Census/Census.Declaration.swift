@@ -72,27 +72,23 @@ extension Census {
 }
 
 extension Census.Declaration {
-    public var hasLayout: Bool {
-        switch kind {
-        case .struct: true
-        case .enum: (cases ?? 0) > 0
-        default: false
-        }
-    }
+    public var hasLayout: Bool { Bool(layout: self) }
 
-    public func layout(of members: [Census.Member]) -> String {
-        let own = members.filter { $0.owner == path && !$0.isStatic && !$0.isInExtension }
-        switch kind {
+    public func layout(of members: [Census.Member]) -> String { Self.layout(self, of: members) }
+
+    static func layout(_ declaration: Self, of members: [Census.Member]) -> String {
+        let own = members.filter { $0.owner == declaration.path && !$0.isStatic && !$0.isInExtension }
+        switch declaration.kind {
         case .struct:
             return own.filter { $0.isStored && ($0.kind == .var || $0.kind == .let) }
-                .map { "\($0.name): \(Census.Shape.written($0.result, generics: generics))" }
+                .map { "\($0.name): \(Census.Shape.written($0.result, generics: declaration.generics))" }
                 .joined(separator: ", ")
 
         case .enum:
             return own.filter { $0.kind == .case }
                 .map { member in
                     let values = member.parameters.enumerated().map { index, type in
-                        let written = Census.Shape.written(type, generics: generics)
+                        let written = Census.Shape.written(type, generics: declaration.generics)
                         let label = index < member.names.count ? member.names[index] : "_"
                         return label == "_" ? written : "\(label): \(written)"
                     }
@@ -103,5 +99,16 @@ extension Census.Declaration {
         default:
             return ""
         }
+    }
+}
+
+extension Bool {
+    init(layout declaration: Census.Declaration) {
+        self =
+            switch declaration.kind {
+            case .struct: true
+            case .enum: (declaration.cases ?? 0) > 0
+            default: false
+            }
     }
 }

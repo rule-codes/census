@@ -67,16 +67,20 @@ extension Census.Revision.Facts {
 }
 
 extension Census.Revision.Facts {
-    public var exposed: Set<Census.Revision.Exposed> {
+    public var exposed: Set<Census.Revision.Exposed> { .init(exposed: self) }
+}
+
+extension Set where Element == Census.Revision.Exposed {
+    init(exposed facts: Census.Revision.Facts) {
         var edges: [Census.Revision.Exposed: [Census.Revision.Exposed]] = [:]
-        for dependency in requirements where dependency.kind == .target {
+        for dependency in facts.requirements where dependency.kind == .target {
             edges[.init(package: dependency.package, target: dependency.target), default: []]
                 .append(.init(package: dependency.package, target: .init(dependency.name)))
         }
-        let hosted = Set(targets.filter { $0.kind == .macro || $0.kind == .plugin }.map { Census.Revision.Exposed(package: $0.package, target: $0.name) })
+        let hosted = Set(facts.targets.filter { $0.kind == .macro || $0.kind == .plugin }.map { Census.Revision.Exposed(package: $0.package, target: $0.name) })
         var reached: Set<Census.Revision.Exposed> = []
         var pending: [Census.Revision.Exposed] = []
-        for product in products {
+        for product in facts.products {
             guard case .library = product.kind else { continue }
             pending += product.targets.map { .init(package: product.package, target: $0) }
         }
@@ -84,7 +88,7 @@ extension Census.Revision.Facts {
             guard !hosted.contains(next), reached.insert(next).inserted else { continue }
             pending += edges[next] ?? []
         }
-        return reached
+        self = reached
     }
 }
 

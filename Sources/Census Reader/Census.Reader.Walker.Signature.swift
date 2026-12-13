@@ -121,23 +121,31 @@
         }
 
         mutating func effects(_ specifiers: (some EffectSpecifiersSyntax)?) {
-            guard let specifiers else { return }
-            self.async = specifiers.asyncSpecifier != nil
-            if let clause = specifiers.throwsClause {
-                self.thrown = clause.type.map(Self.written) ?? clause.throwsSpecifier.text
-            }
+            Self.effects(&self, specifiers)
         }
 
         mutating func accessors(_ block: AccessorBlockSyntax?) {
+            Self.accessors(&self, block)
+        }
+
+        static func effects(_ signature: inout Self, _ specifiers: (some EffectSpecifiersSyntax)?) {
+            guard let specifiers else { return }
+            signature.async = specifiers.asyncSpecifier != nil
+            if let clause = specifiers.throwsClause {
+                signature.thrown = clause.type.map(Self.written) ?? clause.throwsSpecifier.text
+            }
+        }
+
+        static func accessors(_ signature: inout Self, _ block: AccessorBlockSyntax?) {
             guard let block else {
-                self.stored = true
+                signature.stored = true
                 return
             }
             guard case .accessors(let list) = block.accessors else { return }
-            self.stored = list.allSatisfy { ["willSet", "didSet"].contains($0.accessorSpecifier.text) }
+            signature.stored = list.allSatisfy { ["willSet", "didSet"].contains($0.accessorSpecifier.text) }
             for accessor in list where accessor.accessorSpecifier.text == "get" {
-                effects(accessor.effectSpecifiers)
-                if accessor.modifiers.contains(where: { $0.name.text == "mutating" }) { self.mutating = true }
+                signature.effects(accessor.effectSpecifiers)
+                if accessor.modifiers.contains(where: { $0.name.text == "mutating" }) { signature.mutating = true }
             }
         }
     }

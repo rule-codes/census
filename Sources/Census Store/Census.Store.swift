@@ -50,7 +50,7 @@
         ) throws(ISO.`9075`.Error) -> Census.Run.Ingestion {
             let ingestion = try store(reading, into: nil, on: connection)
             try proceed()
-            try Census.Rules<Database>.derive(run: ingestion.run, on: connection)
+            try Census.Query.Deriving(run: ingestion.run).run(connection)
             return ingestion
         }
 
@@ -299,7 +299,7 @@
             if kept < runs.count {
                 let oldest = runs[kept - 1]
                 try proceed()
-                try Census.Rules<Database>.prune(before: Census.Run.ID(oldest), on: connection)
+                try Census.Query.Pruning(before: Census.Run.ID(oldest)).run(connection)
                 try proceed()
                 try #sql(
                     """
@@ -386,7 +386,7 @@
             let ingestion = try Self.store(reading, into: nil, on: connection)
             guard let carried else {
                 try proceed()
-                try Census.Rules<Database>.derive(run: ingestion.run, on: connection)
+                try Census.Query.Deriving(run: ingestion.run).run(connection)
                 return ingestion
             }
             try proceed()
@@ -425,7 +425,7 @@
                 try leave(ingestion.run, repositories: leaving.map(\.repository), on: connection)
             }
             try proceed()
-            try Census.Rules<Database>.derive(run: ingestion.run, on: connection)
+            try Census.Query.Deriving(run: ingestion.run).run(connection)
             let held = try Census.Run.Member.where { $0.run.eq(ingestion.run.underlying) }.fetch.count(connection)
             let known = Swift.max(0, Swift.Int(clamping: held) - Swift.Int(clamping: ingestion.stored))
             return .init(run: ingestion.run, stored: ingestion.stored, known: Cardinal(Swift.UInt(known)))
@@ -454,7 +454,7 @@
                 let run = Census.Run.ID(latest.id)
                 let ingestion = try Self.store(reading, into: run, on: connection)
                 try proceed()
-                try Census.Rules<Database>.derive(run: run, on: connection)
+                try Census.Query.Deriving(run: run).run(connection)
                 return ingestion
             }
             return try Self.ingest(reading, carrying: nil, within: fleet, on: connection)
@@ -1161,10 +1161,10 @@
             on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
         ) throws(ISO.`9075`.Error) {
             try proceed()
-            try Census.Rules<Database>.clear(on: connection)
-            if let latest = try Census.Rules<Database>.latest(on: connection) {
+            try Census.Query.Clearing().run(connection)
+            if let latest = try Census.Query.Latest().run(connection) {
                 try proceed()
-                try Census.Rules<Database>.derive(run: latest, on: connection)
+                try Census.Query.Deriving(run: latest).run(connection)
             }
         }
 

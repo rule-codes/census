@@ -58,5 +58,11 @@ extension Census {
 }
 
 extension Census.Sweep {
-    public var checks: [Census.Check] { results.map(\.check) + gates }
+    public var checks: [Census.Check] { .init(checks: self) }
+}
+
+extension Array where Element == Census.Check {
+    init(checks sweep: Census.Sweep) {
+        self = sweep.results.map(\.check) + sweep.gates
+    }
 }

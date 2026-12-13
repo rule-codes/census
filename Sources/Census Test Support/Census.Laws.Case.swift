@@ -66,9 +66,9 @@
                     _ = try Census.Store<Database>.place(.init(owners: owners, placements: placements, at: reading.at), on: connection)
                 }
                 return (
-                    try Census.Rules<Database>.findings(of: rules, in: ingestion.run, on: connection),
+                    try Census.Query.Findings(of: rules, in: ingestion.run).run(connection),
                     try Census.Store<Database>.tally(on: connection).packages,
-                    try Census.Rules<Database>.kinds(in: ingestion.run, on: connection)
+                    try Census.Query.Kinds(in: ingestion.run).run(connection)
                 )
             }
             var violations: [Violation] = []
@@ -93,19 +93,24 @@
                 + traits
         }
 
-        var normalized: Self {
+        var normalized: Self { .init(normalizing: self) }
+
+        init(normalizing original: Self) {
             func precedes(_ first: Census.Package.ID, _ second: Census.Package.ID) -> Bool {
                 first.underlying.utf8.lexicographicallyPrecedes(second.underlying.utf8)
             }
-            return .init(
-                law,
-                reading,
-                placing: placements,
+            let (rules, expected) = (original.rules, original.expected)
+            self.init(
+                original.law,
+                original.reading,
+                placing: original.placements,
                 asking: rules,
-                finds: ordered ? rules.flatMap { rule in Census.Rule.ordered(expected.filter { $0.rule == rule }) } : expected,
-                ordered: ordered,
-                packages: packages,
-                kinds: kinds?.sorted { $0.package == $1.package ? precedes($0.parent, $1.parent) : precedes($0.package, $1.package) }
+                finds: original.ordered ? rules.flatMap { rule in Census.Rule.ordered(expected.filter { $0.rule == rule }) } : expected,
+                ordered: original.ordered,
+                packages: original.packages,
+                kinds: original.kinds?.sorted {
+                    $0.package == $1.package ? precedes($0.parent, $1.parent) : precedes($0.package, $1.package)
+                }
             )
         }
 

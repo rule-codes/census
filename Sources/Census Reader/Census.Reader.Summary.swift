@@ -18,10 +18,16 @@
     }
 
     extension Census.Reader.Summary {
-        public var description: Swift.String {
-            "\(repositories) repositories, \(packages) packages, \(targets) targets, \(files) files, "
-                + "\(types) types, \(members) members, \(references) references (aggregated rows: \(resolved) resolved, "
-                + "\(ambiguous) of them ambiguous, \(unresolved) unresolved), \(failures) failures"
+        public var description: Swift.String { .init(summary: self) }
+    }
+
+    extension Swift.String {
+        init(summary: Census.Reader.Summary) {
+            self =
+                "\(summary.repositories) repositories, \(summary.packages) packages, \(summary.targets) targets, "
+                + "\(summary.files) files, \(summary.types) types, \(summary.members) members, \(summary.references) references "
+                + "(aggregated rows: \(summary.resolved) resolved, \(summary.ambiguous) of them ambiguous, "
+                + "\(summary.unresolved) unresolved), \(summary.failures) failures"
         }
     }
 #endif

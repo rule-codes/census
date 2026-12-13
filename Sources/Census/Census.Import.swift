@@ -456,5 +456,11 @@ extension Census.Import {
         "vmnet",
     ]
 
-    public var isFramework: Bool { Self.frameworks.contains(module) }
+    public var isFramework: Bool { Bool(framework: self) }
+}
+
+extension Bool {
+    init(framework imported: Census.Import) {
+        self = Census.Import.frameworks.contains(imported.module)
+    }
 }

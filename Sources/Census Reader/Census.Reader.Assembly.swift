@@ -24,6 +24,20 @@
             name: Swift.String,
             at: Time.Instant
         ) throws(Census.Reader.Error) -> (Census.Run.Reading, Census.Reader.Summary) {
+            try Self.reading(self, name: name, at: at)
+        }
+
+        func package(_ index: Swift.Int) -> Census.Package.ID {
+            Self.package(self, index)
+        }
+
+        static func reading(
+            _ assembly: Self,
+            name: Swift.String,
+            at: Time.Instant
+        ) throws(Census.Reader.Error) -> (Census.Run.Reading, Census.Reader.Summary) {
+            let (revisions, manifests, sources) = (assembly.revisions, assembly.manifests, assembly.sources)
+            let (files, failures) = (assembly.files, assembly.failures)
             var summary = Census.Reader.Summary()
             summary.repositories = revisions.count
             summary.packages = manifests.count
@@ -51,7 +65,7 @@
                 manifests: manifests,
                 sources: sources,
                 targetIndex: Self.targetIndex(manifests: manifests, sources: sources),
-                dependencyPackages: dependencyPackages()
+                dependencyPackages: assembly.dependencyPackages()
             )
             var counts = [(files: Swift.Int, lines: Swift.Int)](repeating: (0, 0), count: sources.count)
             var gates = [[Census.Reader.Gate]](repeating: [], count: sources.count)
@@ -66,7 +80,7 @@
             for (index, target) in sources.enumerated() {
                 facts[home(index)].targets.append(
                     .init(
-                        package: package(index),
+                        package: assembly.package(index),
                         name: target.manifest.name,
                         kind: target.manifest.kind,
                         path: target.path.isEmpty ? nil : Census.Reader.file(target.path),
@@ -77,7 +91,7 @@
                             .intersection(declared[target.package]).sorted()
                     )
                 )
-                facts[home(index)].requirements += dependencies(of: index, in: graph)
+                facts[home(index)].requirements += assembly.dependencies(of: index, in: graph)
             }
 
             var imports = [[Census.Import: Swift.Int]](repeating: [:], count: sources.count)
@@ -97,7 +111,7 @@
                     return imported
                 }
                 facts[home(index)].uses += uses[index].sorted { $0.key < $1.key }.map { name, count in
-                    .init(package: package(index), target: sources[index].manifest.name, name: name, count: count)
+                    .init(package: assembly.package(index), target: sources[index].manifest.name, name: name, count: count)
                 }
             }
 
@@ -125,7 +139,7 @@
                     facts[home(index)].references.append(reference)
                 }
             }
-            let resolution = Resolution(assembly: self, graph: graph, declarations: declarations).links(of: written)
+            let resolution = Resolution(assembly: assembly, graph: graph, declarations: declarations).links(of: written)
             summary.resolved = resolution.resolved.count
             summary.ambiguous = resolution.resolved.filter(\.isAmbiguous).count
             summary.unresolved = resolution.unresolved.count
@@ -141,8 +155,8 @@
             )
         }
 
-        func package(_ index: Swift.Int) -> Census.Package.ID {
-            .init(manifests[sources[index].package].path)
+        static func package(_ assembly: Self, _ index: Swift.Int) -> Census.Package.ID {
+            .init(assembly.manifests[assembly.sources[index].package].path)
         }
     }
 
@@ -181,7 +195,11 @@
         }
 
         func dependencies(of index: Swift.Int, in graph: Graph) -> [Census.Requirement] {
-            let target = sources[index]
+            Self.dependencies(self, of: index, in: graph)
+        }
+
+        static func dependencies(_ assembly: Self, of index: Swift.Int, in graph: Graph) -> [Census.Requirement] {
+            let target = assembly.sources[index]
             return target.manifest.dependencies.map { dependency in
                 let condition = target.manifest.conditions[dependency]
                 let kind: Census.Requirement.Kind
@@ -204,7 +222,7 @@
                     from = nil
                 }
                 return .init(
-                    package: package(index),
+                    package: assembly.package(index),
                     target: target.manifest.name,
                     kind: kind,
                     name: name,
@@ -243,6 +261,11 @@
         }
 
         func dependencyPackages() -> [[Swift.String: Swift.Int]] {
+            Self.dependencyPackages(self)
+        }
+
+        static func dependencyPackages(_ assembly: Self) -> [[Swift.String: Swift.Int]] {
+            let (manifests, revisions, root) = (assembly.manifests, assembly.revisions, assembly.root)
             var byPath: [Swift.String: Swift.Int] = [:]
             for (offset, manifest) in manifests.enumerated() { byPath[manifest.path] = offset }
             var byOrigin: [Swift.String: [Swift.String]] = [:]

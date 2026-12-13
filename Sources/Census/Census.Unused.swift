@@ -33,7 +33,13 @@ extension Census {
 }
 
 extension Census.Unused {
-    public var unused: [Symbol] { symbols.filter { $0.dependents.isEmpty } }
+    public var unused: [Symbol] { .init(unused: self) }
 
     public var names: Names { .init(self) }
+}
+
+extension Array where Element == Census.Unused.Symbol {
+    init(unused: Census.Unused) {
+        self = unused.symbols.filter { $0.dependents.isEmpty }
+    }
 }

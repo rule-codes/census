@@ -58,8 +58,12 @@
         }
 
         public func bytes(of table: Census.Inventory.Table) -> [Swift.UInt8] {
+            Self.bytes(self, of: table)
+        }
+
+        static func bytes(_ tables: Self, of table: Census.Inventory.Table) -> [Swift.UInt8] {
             var bytes: [Swift.UInt8] = [0x5B]
-            for (offset, row) in (rows[table] ?? []).enumerated() {
+            for (offset, row) in (tables.rows[table] ?? []).enumerated() {
                 bytes.append(contentsOf: offset == 0 ? [0x0A] : [0x2C, 0x0A])
                 bytes.append(contentsOf: row.serialize(as: [Swift.UInt8].self))
             }
@@ -68,10 +72,10 @@
         }
 
         public func write(into directory: File.Directory) throws(Census.Inventory.Error) {
-            try write(at: "\(directory)")
+            try Self.write(self, at: "\(directory)")
         }
 
-        func write(at directory: Swift.String) throws(Census.Inventory.Error) {
+        static func write(_ tables: Self, at directory: Swift.String) throws(Census.Inventory.Error) {
             for table in Census.Inventory.Table.allCases {
                 let file: File
                 let path = "\(directory)/\(table.rawValue).json"
@@ -81,7 +85,7 @@
                     throw .unwritable(table, "\(error)")
                 }
                 do throws(File.System.Write.Atomic.Error) {
-                    try file.write.atomic(contentsOf: bytes(of: table).lazy.map { Byte(bitPattern: $0) })
+                    try file.write.atomic(contentsOf: tables.bytes(of: table).lazy.map { Byte(bitPattern: $0) })
                 } catch {
                     throw .unwritable(table, "\(error)")
                 }

@@ -145,13 +145,21 @@ extension Census.Thinning {
         hiding hidden: (Census.Repository.ID) -> Bool,
         repository: Census.Repository.ID? = nil
     ) -> Self {
+        Self.filtered(self, hiding: hidden, repository: repository)
+    }
+
+    static func filtered(
+        _ thinning: Self,
+        hiding hidden: (Census.Repository.ID) -> Bool,
+        repository: Census.Repository.ID?
+    ) -> Self {
         let lowered = repository?.underlying.lowercased()
-        let keptRepos = repositories.filter { entry in
+        let keptRepos = thinning.repositories.filter { entry in
             guard !hidden(entry.repository) else { return false }
             if let lowered { return entry.repository.underlying.lowercased() == lowered }
             return true
         }
-        let keptImports = imports.compactMap { entry -> Import.Repeated? in
+        let keptImports = thinning.imports.compactMap { entry -> Import.Repeated? in
             let visible = entry.repositories.filter { !hidden($0) }
             guard visible.count >= 2 else { return nil }
             if let lowered, !visible.contains(where: { $0.underlying.lowercased() == lowered }) {

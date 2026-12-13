@@ -17,6 +17,14 @@
         func links(
             of written: [(target: Swift.Int, reference: Census.Reference)]
         ) -> (resolved: [Census.Reference.Resolved], unresolved: [Census.Reference.Unresolved]) {
+            Self.links(self, of: written)
+        }
+
+        static func links(
+            _ context: Self,
+            of written: [(target: Swift.Int, reference: Census.Reference)]
+        ) -> (resolved: [Census.Reference.Resolved], unresolved: [Census.Reference.Unresolved]) {
+            let (assembly, graph, declarations) = (context.assembly, context.graph, context.declarations)
             let (sources, files) = (assembly.sources, assembly.files)
             var modules: Swift.Set<Swift.String> = ["Swift", "_Concurrency", "Foundation", "Darwin", "Glibc", "Dispatch"]
             for target in sources { modules.insert(Census.Reader.Assembly.moduleName(target.name)) }

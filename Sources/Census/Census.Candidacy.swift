@@ -20,7 +20,13 @@ extension Census {
 }
 
 extension Census.Candidacy {
-    public var isCandidate: Bool { head != nil && refused.isEmpty && !stale.isEmpty }
+    public var isCandidate: Bool { Bool(candidate: self) }
+}
+
+extension Bool {
+    init(candidate candidacy: Census.Candidacy) {
+        self = candidacy.head != nil && candidacy.refused.isEmpty && !candidacy.stale.isEmpty
+    }
 }
 
 extension Census.Candidacy {

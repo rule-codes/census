@@ -58,4 +58,33 @@
             )
         }
     }
+
+    extension Census.Catalogue.Record {
+        public static func of(_ run: Census.Run.ID) -> SQL::SQL.Where<Self> {
+            Self.where { $0.run.eq(run.underlying) }
+        }
+
+        public static func removal(of run: Census.Run.ID) -> SQL::SQL.DeleteOf<Self> {
+            Self.where { $0.run.eq(run.underlying) }.delete()
+        }
+
+        public static func removal(before oldest: Census.Run.ID) -> SQL::SQL.DeleteOf<Self> {
+            Self.where { $0.run < oldest.underlying }.delete()
+        }
+
+        public static var removal: SQL::SQL.DeleteOf<Self> {
+            Self.delete()
+        }
+    }
+
+    extension Census.Catalogue.Record {
+        public static func depths(of run: Census.Run.ID) -> some SQL::SQL.Statement<(String, Int)> {
+            Self.where { $0.run.eq(run.underlying) }.select { ($0.repository, $0.depth) }
+        }
+
+        public static func entry(of repository: Census.Repository.ID, in run: Census.Run.ID) -> SQL::SQL.Where<Self> {
+            let lowered = repository.underlying.lowercased()
+            return Self.where { $0.run.eq(run.underlying) && $0.repository.lower().eq(lowered) }
+        }
+    }
 #endif

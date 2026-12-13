@@ -29,9 +29,25 @@ extension Census {
 }
 
 extension Census.Placement {
-    public func at(depth: Cardinal?) -> Self {
-        .init(repository: repository, visibility: visibility, archived: archived, description: description, statement: statement, depth: depth)
-    }
+    public func at(depth: Cardinal?) -> Self { Self.at(self, depth: depth) }
 
-    public var `class`: Census.Repository.Class? { statement.class }
+    public var `class`: Census.Repository.Class? { Census.Repository.Class(placement: self) }
+
+    static func at(_ placement: Self, depth: Cardinal?) -> Self {
+        .init(
+            repository: placement.repository,
+            visibility: placement.visibility,
+            archived: placement.archived,
+            description: placement.description,
+            statement: placement.statement,
+            depth: depth
+        )
+    }
+}
+
+extension Census.Repository.Class {
+    init?(placement: Census.Placement) {
+        guard let stated = placement.statement.class else { return nil }
+        self = stated
+    }
 }

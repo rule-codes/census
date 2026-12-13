@@ -738,7 +738,7 @@
                     .init(owners: [organization, books.owner], placements: placements, at: reading.at),
                     on: connection
                 )
-                return try Census.Rules<Database>.namesakes(of: ingestion.run, on: connection)
+                return try Census.Query.Namesakes(of: ingestion.run).run(connection)
             }
             let expected: [Census.Namesake] = [
                 .init(atom: "rule-codes/pair", repository: "acme/books", path: "Books.Shelf.Pair", kind: .struct),
@@ -893,7 +893,7 @@
                     .init(owners: [organization, books.owner, tool.owner], placements: placements, at: reading.at),
                     on: connection
                 )
-                return try Census.Rules<Database>.roles(of: ingestion.run, on: connection)
+                return try Census.Query.Roles(of: ingestion.run).run(connection)
             }
             let expected: [Census.Role] = [
                 .init(holder: "rule-codes/chart", class: .composition),
@@ -952,7 +952,7 @@
             )
             let found = try await database.withRollback { connection throws(ISO.`9075`.Error) -> Census.Shape.Rows in
                 let ingestion = try Census.Store<Database>.ingest(reading, on: connection)
-                return try Census.Rules<Database>.shapes(of: ingestion.run, on: connection)
+                return try Census.Query.Shapes(of: ingestion.run).run(connection)
             }
             let report = found.report(hiding: { _ in false })
             let expected: [Census.Shape] = [

@@ -17,55 +17,91 @@
 
     extension Census.Inventory.Row {
         func string(_ column: Swift.String) throws(Census.Inventory.Error) -> Swift.String {
-            guard let value = Swift.String(Optional(json[column])) else { throw .column(table, row: index, column) }
+            try Self.string(of: self, column)
+        }
+
+        static func string(of row: Self, _ column: Swift.String) throws(Census.Inventory.Error) -> Swift.String {
+            guard let value = Swift.String(Optional(row.json[column])) else { throw .column(row.table, row: row.index, column) }
             return value
         }
 
         func int(_ column: Swift.String) throws(Census.Inventory.Error) -> Int {
-            guard let value = Int(json[column]) else { throw .column(table, row: index, column) }
+            try Self.int(of: self, column)
+        }
+
+        static func int(of row: Self, _ column: Swift.String) throws(Census.Inventory.Error) -> Int {
+            guard let value = Int(row.json[column]) else { throw .column(row.table, row: row.index, column) }
             return value
         }
 
         func bool(_ column: Swift.String) throws(Census.Inventory.Error) -> Bool {
-            guard let value = Bool(json[column]) else { throw .column(table, row: index, column) }
+            try Self.bool(of: self, column)
+        }
+
+        static func bool(of row: Self, _ column: Swift.String) throws(Census.Inventory.Error) -> Bool {
+            guard let value = Bool(row.json[column]) else { throw .column(row.table, row: row.index, column) }
             return value
         }
     }
 
     extension Census.Inventory.Row {
         func cardinal(_ column: Swift.String) throws(Census.Inventory.Error) -> Cardinal {
-            guard let value = UInt(exactly: try int(column)) else { throw .column(table, row: index, column) }
+            try Self.cardinal(of: self, column)
+        }
+
+        static func cardinal(of row: Self, _ column: Swift.String) throws(Census.Inventory.Error) -> Cardinal {
+            guard let value = UInt(exactly: try row.int(column)) else { throw .column(row.table, row: row.index, column) }
             return Cardinal(value)
         }
 
         func path(_ column: Swift.String) throws(Census.Inventory.Error) -> Path {
-            let text = try string(column)
+            try Self.path(of: self, column)
+        }
+
+        static func path(of row: Self, _ column: Swift.String) throws(Census.Inventory.Error) -> Path {
+            let text = try row.string(column)
             do throws(Path.Error) {
                 return try Path(validating: text)
             } catch {
-                throw .column(table, row: index, column)
+                throw .column(row.table, row: row.index, column)
             }
         }
 
         func commit(_ column: Swift.String) throws(Census.Inventory.Error) -> Git.Object.ID {
-            guard let value = Git.Object.ID(rawValue: try string(column)) else { throw .column(table, row: index, column) }
+            try Self.commit(of: self, column)
+        }
+
+        static func commit(of row: Self, _ column: Swift.String) throws(Census.Inventory.Error) -> Git.Object.ID {
+            guard let value = Git.Object.ID(rawValue: try row.string(column)) else { throw .column(row.table, row: row.index, column) }
             return value
         }
     }
 
     extension Census.Inventory.Tables {
         func rows(_ table: Census.Inventory.Table) -> [Census.Inventory.Row] {
-            (rows[table] ?? []).enumerated().map { .init(table: table, index: $0.offset, json: $0.element) }
+            Self.rows(in: self, table)
+        }
+
+        static func rows(in tables: Self, _ table: Census.Inventory.Table) -> [Census.Inventory.Row] {
+            (tables.rows[table] ?? []).enumerated().map { .init(table: table, index: $0.offset, json: $0.element) }
         }
     }
 
     extension Census.Inventory.Row {
         func names(_ column: Swift.String) throws(Census.Inventory.Error) -> [Swift.String] {
-            try string(column).split(separator: ",").map(Swift.String.init)
+            try Self.names(of: self, column)
+        }
+
+        static func names(of row: Self, _ column: Swift.String) throws(Census.Inventory.Error) -> [Swift.String] {
+            try row.string(column).split(separator: ",").map(Swift.String.init)
         }
 
         func types(_ column: Swift.String, separator: Swift.String = ",") throws(Census.Inventory.Error) -> [Swift.String] {
-            Self.types(try string(column), separator: separator)
+            try Self.types(of: self, column, separator: separator)
+        }
+
+        static func types(of row: Self, _ column: Swift.String, separator: Swift.String) throws(Census.Inventory.Error) -> [Swift.String] {
+            Self.types(try row.string(column), separator: separator)
         }
 
         static func types(_ text: Swift.String, separator: Swift.String) -> [Swift.String] {
@@ -98,17 +134,33 @@
         }
 
         func word<Word: RawRepresentable<Swift.String>>(_ column: Swift.String, as: Word.Type = Word.self) throws(Census.Inventory.Error) -> Word {
-            guard let word = Word(rawValue: try string(column)) else { throw .column(table, row: index, column) }
+            try Self.word(of: self, column, as: Word.self)
+        }
+
+        static func word<Word: RawRepresentable<Swift.String>>(
+            of row: Self,
+            _ column: Swift.String,
+            as: Word.Type
+        ) throws(Census.Inventory.Error) -> Word {
+            guard let word = Word(rawValue: try row.string(column)) else { throw .column(row.table, row: row.index, column) }
             return word
         }
 
         func line(_ column: Swift.String) throws(Census.Inventory.Error) -> Text.Line.Number {
-            guard let line = Text.Line.Number(exactly: try int(column)) else { throw .column(table, row: index, column) }
+            try Self.line(of: self, column)
+        }
+
+        static func line(of row: Self, _ column: Swift.String) throws(Census.Inventory.Error) -> Text.Line.Number {
+            guard let line = Text.Line.Number(exactly: try row.int(column)) else { throw .column(row.table, row: row.index, column) }
             return line
         }
 
         func declared(_ column: Swift.String) throws(Census.Inventory.Error) -> Census.Declaration.Path {
-            .init(dotted: try string(column))
+            try Self.declared(of: self, column)
+        }
+
+        static func declared(of row: Self, _ column: Swift.String) throws(Census.Inventory.Error) -> Census.Declaration.Path {
+            .init(dotted: try row.string(column))
         }
     }
 #endif

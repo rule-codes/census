@@ -25,4 +25,10 @@
             self.init(id: .init(record.id), name: record.name, at: record.at)
         }
     }
+
+    extension Census.Run.Record {
+        public static var latest: some SQL::SQL.Statement<Int?> {
+            Self.select { $0.id.max() }
+        }
+    }
 #endif

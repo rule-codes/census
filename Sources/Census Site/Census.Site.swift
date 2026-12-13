@@ -31,8 +31,16 @@
         public typealias Answer = IETF.RFC.`9110`.Message.Response<[Byte]>
 
         public func answer<Content>(_ request: IETF.RFC.`9110`.Message.Request<Content>, in setting: HTML.Site.Setting? = nil) async -> Answer? {
+            await Self.answer(self, request, in: setting)
+        }
+
+        static func answer<Content>(
+            _ site: Self,
+            _ request: IETF.RFC.`9110`.Message.Request<Content>,
+            in setting: HTML.Site.Setting?
+        ) async -> Answer? {
             guard let asked = Census.Pages.Asked(request) else { return nil }
-            return await Self.answer(asked, from: pages, in: setting ?? self.setting, licence: licence)
+            return await Self.answer(asked, from: site.pages, in: setting ?? site.setting, licence: site.licence)
         }
 
         public static func answer(

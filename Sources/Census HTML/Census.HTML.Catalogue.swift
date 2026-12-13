@@ -66,13 +66,21 @@
         ]
 
         func count(for platform: Census.Catalogue.Platform) -> Swift.Int {
-            whole.entries.count { $0.supports(platform) }
+            Self.count(in: self, for: platform)
+        }
+
+        static func count(in catalogue: Self, for platform: Census.Catalogue.Platform) -> Swift.Int {
+            catalogue.whole.entries.count { $0.supports(platform) }
         }
 
         func table(of stated: Census.Repository.Class) -> Census.HTML.Table {
+            Self.table(in: self, of: stated)
+        }
+
+        static func table(in catalogue: Self, of stated: Census.Repository.Class) -> Census.HTML.Table {
             Census.HTML.Table(
                 heads: ["Package", "What it is", "Depth", "Products", "Depends on", "Used by"],
-                rows: shown.entries(of: stated, orderedBy: order).map { entry in
+                rows: catalogue.shown.entries(of: stated, orderedBy: catalogue.order).map { entry in
                     Census.HTML.Row(
                         cells: [
                             entry.name, entry.description ?? "", Swift.String(entry.depth), Swift.String(entry.products.count),
@@ -86,7 +94,11 @@
         }
 
         func count(of stated: Census.Repository.Class) -> Swift.Int {
-            whole.entries.count { $0.class == stated }
+            Self.count(in: self, of: stated)
+        }
+
+        static func count(in catalogue: Self, of stated: Census.Repository.Class) -> Swift.Int {
+            catalogue.whole.entries.count { $0.class == stated }
         }
     }
 

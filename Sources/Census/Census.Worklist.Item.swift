@@ -23,18 +23,33 @@ extension Census.Worklist.Item {
         self.init(source: .signal(found.signal), package: .init(found.repository.underlying), detail: "\(found.kind): \(found.detail)")
     }
 
-    public var rule: Census.Rule? {
-        if case .rule(let rule) = source { rule } else { nil }
-    }
+    public var rule: Census.Rule? { Census.Rule(item: self) }
 
-    public var signal: Census.Signal? {
-        if case .signal(let signal) = source { signal } else { nil }
-    }
+    public var signal: Census.Signal? { Census.Signal(item: self) }
 
-    public var action: String {
-        switch source {
-        case .rule(let rule): Census.Rule.Action(rule).description
-        case .signal(let signal): Census.Signal.Action(signal).description
-        }
+    public var action: String { String(action: self) }
+}
+
+extension Census.Rule {
+    init?(item: Census.Worklist.Item) {
+        guard case .rule(let rule) = item.source else { return nil }
+        self = rule
+    }
+}
+
+extension Census.Signal {
+    init?(item: Census.Worklist.Item) {
+        guard case .signal(let signal) = item.source else { return nil }
+        self = signal
+    }
+}
+
+extension String {
+    init(action item: Census.Worklist.Item) {
+        self =
+            switch item.source {
+            case .rule(let rule): Census.Rule.Action(rule).description
+            case .signal(let signal): Census.Signal.Action(signal).description
+            }
     }
 }

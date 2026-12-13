@@ -34,7 +34,7 @@
             try await store.install()
             let ingestion = try await store.ingest(.unsound)
             let derived = try await database.read { connection in
-                try Census.Rules<SQLite.Database>.isDerived(ingestion.run, on: connection)
+                try Census.Query.Derived(ingestion.run).run(connection)
             }
             #expect(derived)
             let rules = Census.Rules(database)
@@ -43,7 +43,7 @@
             let firstEntry = try #require(derivedCatalogue.entries.first)
             #expect(try await rules.entry(of: firstEntry.repository, in: ingestion.run) == firstEntry)
             try await database.write { connection in
-                try Census.Rules<SQLite.Database>.clear(on: connection)
+                try Census.Query.Clearing().run(connection)
             }
             let liveCatalogue = try await rules.catalogue(in: ingestion.run)
             let liveWork = try await rules.work(in: ingestion.run)

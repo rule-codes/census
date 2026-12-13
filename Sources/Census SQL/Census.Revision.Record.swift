@@ -32,4 +32,12 @@
             }
         }
     }
+
+    extension Census.Revision.Record {
+        public static func descriptions(in run: Census.Run.ID) -> some SQL::SQL.Statement<(String, String?)> {
+            Self.join(Census.Run.Member.all) { $0.id.eq($1.revision) && $1.run.eq(run.underlying) }
+                .where { revision, _ in revision.description.isNot(nil) }
+                .select { revision, _ in (revision.repository, revision.description) }
+        }
+    }
 #endif

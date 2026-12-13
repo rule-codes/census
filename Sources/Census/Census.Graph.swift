@@ -16,12 +16,14 @@ extension Census {
 }
 
 extension Census.Graph {
-    public func findings(of rule: Census.Rule) -> [Census.Finding] {
+    public func findings(of rule: Census.Rule) -> [Census.Finding] { Self.findings(self, of: rule) }
+
+    static func findings(_ graph: Self, of rule: Census.Rule) -> [Census.Finding] {
         switch rule {
-        case .packageCycle: cycles
+        case .packageCycle: graph.cycles
 
         case .kindPackage:
-            kinds.filter { $0.round != nil }.map { .init(rule: .kindPackage, package: $0.package, detail: $0.parent.underlying) }
+            graph.kinds.filter { $0.round != nil }.map { .init(rule: .kindPackage, package: $0.package, detail: $0.parent.underlying) }
 
         default: []
         }
@@ -29,18 +31,30 @@ extension Census.Graph {
 }
 
 extension Census.Graph {
-    public var cycles: [Census.Finding] {
+    public var cycles: [Census.Finding] { .init(cycles: self) }
+}
+
+extension Census.Graph {
+    public var kinds: [Census.Kind] { .init(kinds: self) }
+}
+
+extension Census.Graph {
+    public var depths: [Census.Package.ID: Int] { .init(depths: self) }
+}
+
+extension Array where Element == Census.Finding {
+    init(cycles graph: Census.Graph) {
         var package: [Census.Revision.ID: Census.Package.ID] = [:]
-        for node in nodes { package[node.revision] = package[node.revision] ?? node.package }
+        for node in graph.nodes { package[node.revision] = package[node.revision] ?? node.package }
         var out: [Census.Revision.ID: Set<Census.Revision.ID>] = [:]
-        for edge in edges where edge.source != edge.target && package[edge.source] != nil && package[edge.target] != nil {
+        for edge in graph.edges where edge.source != edge.target && package[edge.source] != nil && package[edge.target] != nil {
             out[edge.source, default: []].insert(edge.target)
         }
         var reach: [Census.Revision.ID: Set<Census.Revision.ID>] = [:]
         func reached(from start: Census.Revision.ID) -> Set<Census.Revision.ID> {
             if let known = reach[start] { return known }
             var seen: Set<Census.Revision.ID> = []
-            var pending = Array(out[start] ?? [])
+            var pending = [Census.Revision.ID](out[start] ?? [])
             while let next = pending.popLast() {
                 guard seen.insert(next).inserted else { continue }
                 pending += out[next] ?? []
@@ -58,20 +72,20 @@ extension Census.Graph {
                 .min { $0.utf8.lexicographicallyPrecedes($1.utf8) }
             if let next { findings.append(.init(rule: .packageCycle, package: from, detail: next)) }
         }
-        return findings
+        self = findings
     }
 }
 
-extension Census.Graph {
-    public var kinds: [Census.Kind] {
+extension Array where Element == Census.Kind {
+    init(kinds graph: Census.Graph) {
         var package: [Census.Revision.ID: Census.Package.ID] = [:]
         var atom: [Census.Revision.ID: Bool] = [:]
-        for node in nodes {
+        for node in graph.nodes {
             package[node.revision] = package[node.revision] ?? node.package
             atom[node.revision] = atom[node.revision] ?? (node.class == .atom)
         }
         func bytes(_ revision: Census.Revision.ID) -> String.UTF8View { (package[revision]?.underlying ?? "").utf8 }
-        let ordered = Set(candidates)
+        let ordered = Set(graph.candidates)
             .filter { package[$0.kind] != nil && package[$0.parent] != nil && $0.kind != $0.parent }
             .sorted {
                 $0.kind == $1.kind
@@ -79,7 +93,7 @@ extension Census.Graph {
                     : bytes($0.kind).lexicographicallyPrecedes(bytes($1.kind))
             }
         var out: [Census.Revision.ID: Set<Census.Revision.ID>] = [:]
-        for edge in edges where edge.source != edge.target { out[edge.source, default: []].insert(edge.target) }
+        for edge in graph.edges where edge.source != edge.target { out[edge.source, default: []].insert(edge.target) }
 
         var folded: [Census.Revision.ID: Census.Revision.ID] = [:]
         var members: [Census.Revision.ID: [Census.Revision.ID]] = [:]
@@ -135,21 +149,21 @@ extension Census.Graph {
                 folds = true
             }
         }
-        return ordered.compactMap { candidate in
+        self = ordered.compactMap { candidate in
             guard let standing = standings[candidate], let kind = package[candidate.kind], let parent = package[candidate.parent]
             else { return nil }
             if folded[candidate.kind] != nil, rounds[candidate] == nil { return nil }
-            return .init(package: kind, parent: parent, standing: standing, round: rounds[candidate])
+            return Census.Kind(package: kind, parent: parent, standing: standing, round: rounds[candidate])
         }
     }
 }
 
-extension Census.Graph {
-    public var depths: [Census.Package.ID: Int] {
+extension Dictionary where Key == Census.Package.ID, Value == Int {
+    init(depths graph: Census.Graph) {
         var package: [Census.Revision.ID: Census.Package.ID] = [:]
-        for node in nodes { package[node.revision] = package[node.revision] ?? node.package }
+        for node in graph.nodes { package[node.revision] = package[node.revision] ?? node.package }
         var out: [Census.Revision.ID: Set<Census.Revision.ID>] = [:]
-        for edge in edges where edge.source != edge.target && package[edge.source] != nil && package[edge.target] != nil {
+        for edge in graph.edges where edge.source != edge.target && package[edge.source] != nil && package[edge.target] != nil {
             out[edge.source, default: []].insert(edge.target)
         }
         var index: [Census.Revision.ID: Int] = [:]
@@ -176,12 +190,12 @@ extension Census.Graph {
                     if index[successor] == nil {
                         open(successor)
                     } else if onStack.contains(successor) {
-                        low[frame.node] = min(low[frame.node, default: 0], index[successor, default: 0])
+                        low[frame.node] = Swift.min(low[frame.node, default: 0], index[successor, default: 0])
                     }
                     continue
                 }
                 frames.removeLast()
-                if let parent = frames.last { low[parent.node] = min(low[parent.node, default: 0], low[frame.node, default: 0]) }
+                if let parent = frames.last { low[parent.node] = Swift.min(low[parent.node, default: 0], low[frame.node, default: 0]) }
                 guard low[frame.node] == index[frame.node] else { continue }
                 var component: [Census.Revision.ID] = []
                 while let member = stack.popLast() {
@@ -200,8 +214,8 @@ extension Census.Graph {
         }
         var depths: [Census.Package.ID: Int] = [:]
         for (revision, stands) in depth {
-            if let id = package[revision] { depths[id] = max(depths[id] ?? 0, stands) }
+            if let id = package[revision] { depths[id] = Swift.max(depths[id] ?? 0, stands) }
         }
-        return depths
+        self = depths
     }
 }

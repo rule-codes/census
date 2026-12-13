@@ -50,19 +50,7 @@
             generic: Swift.Bool = false,
             visible: Swift.Set<Swift.Int>
         ) -> Census.Reader.Resolution {
-            guard !generic, let first = written.first else { return .init(candidates: []) }
-            var chain = written
-            if first == "Self" {
-                guard !from.isEmpty else { return .init(candidates: []) }
-                chain = from + chain.dropFirst()
-            }
-            if let found = lookup(chain, from: from, visible: visible) { return .init(candidates: found) }
-            if chain.count > 1, modules.contains(chain[0]) {
-                if let found = lookup(Swift.Array(chain.dropFirst()), from: from, visible: visible) {
-                    return .init(candidates: found)
-                }
-            }
-            return .init(candidates: [])
+            Self.resolve(self, chain: written, module: module, from: from, generic: generic, visible: visible)
         }
 
         func lookup(
@@ -70,13 +58,45 @@
             from: [Swift.String],
             visible: Swift.Set<Swift.Int>
         ) -> [Census.Reader.Candidate]? {
+            Self.lookup(self, chain, from: from, visible: visible)
+        }
+
+        static func resolve(
+            _ resolver: Self,
+            chain written: [Swift.String],
+            module: Swift.String,
+            from: [Swift.String],
+            generic: Swift.Bool,
+            visible: Swift.Set<Swift.Int>
+        ) -> Census.Reader.Resolution {
+            guard !generic, let first = written.first else { return .init(candidates: []) }
+            var chain = written
+            if first == "Self" {
+                guard !from.isEmpty else { return .init(candidates: []) }
+                chain = from + chain.dropFirst()
+            }
+            if let found = resolver.lookup(chain, from: from, visible: visible) { return .init(candidates: found) }
+            if chain.count > 1, resolver.modules.contains(chain[0]) {
+                if let found = resolver.lookup(Swift.Array(chain.dropFirst()), from: from, visible: visible) {
+                    return .init(candidates: found)
+                }
+            }
+            return .init(candidates: [])
+        }
+
+        static func lookup(
+            _ resolver: Self,
+            _ chain: [Swift.String],
+            from: [Swift.String],
+            visible: Swift.Set<Swift.Int>
+        ) -> [Census.Reader.Candidate]? {
             var scope = from
             while true {
                 let head = (scope + [chain[0]]).joined(separator: ".")
-                if let declaring = prefixes[head], Self.intersects(declaring, visible) {
+                if let declaring = resolver.prefixes[head], Self.intersects(declaring, visible) {
                     for length in Swift.stride(from: chain.count, through: 1, by: -1) {
                         let key = (scope + chain.prefix(length)).joined(separator: ".")
-                        let found = (index[key] ?? []).filter { visible.contains($0.target) }
+                        let found = (resolver.index[key] ?? []).filter { visible.contains($0.target) }
                         if !found.isEmpty { return Self.perTarget(found) }
                     }
                     return nil

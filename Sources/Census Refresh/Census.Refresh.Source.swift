@@ -38,14 +38,27 @@
     }
 
     extension Census.Refresh.Source {
-        var workflows: GitHub.Repository.Slug { .init(owner: control, name: ".github") }
+        var workflows: GitHub.Repository.Slug { .init(workflows: self) }
 
         func api(_ failure: (Swift.String) -> Census.Refresh.Failure) throws(Census.Refresh.Failure) -> GitHub.API {
+            try Self.api(self, failure)
+        }
+
+        static func api(
+            _ source: Self,
+            _ failure: (Swift.String) -> Census.Refresh.Failure
+        ) throws(Census.Refresh.Failure) -> GitHub.API {
             do throws(IETF.RFC.`9110`.Field.Error) {
-                return GitHub.API(over: try GitHub.client(token: token, agent: "census", version: "2022-11-28", over: http))
+                return GitHub.API(over: try GitHub.client(token: source.token, agent: "census", version: "2022-11-28", over: source.http))
             } catch {
                 throw failure("the request could not be written")
             }
+        }
+    }
+
+    extension GitHub.Repository.Slug {
+        init(workflows source: Census.Refresh.Source) {
+            self.init(owner: source.control, name: ".github")
         }
     }
 #endif

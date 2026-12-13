@@ -58,25 +58,39 @@ extension Census.Sweep {
 }
 
 extension Census.Sweep.Held {
-    public var ran: Int64? { jobs.isEmpty ? nil : jobs.compactMap(\.ran).reduce(0, +) }
-    public var waited: Int64? { jobs.isEmpty ? nil : jobs.compactMap(\.waited).reduce(0, +) }
+    public var ran: Int64? { Int64(ran: self) }
+    public var waited: Int64? { Int64(waited: self) }
 
-    public func with(jobs: [Census.Sweep.Job], totals: [Census.Lint.Total]) -> Self {
+    public func with(jobs: [Census.Sweep.Job], totals: [Census.Lint.Total]) -> Self { Self.with(self, jobs: jobs, totals: totals) }
+
+    static func with(_ held: Self, jobs: [Census.Sweep.Job], totals: [Census.Lint.Total]) -> Self {
         .init(
-            id: id,
-            kind: kind,
-            run: run,
-            started: started,
-            at: at,
-            partial: partial,
-            rule: rule,
-            swift: swift,
-            image: image,
-            results: results,
-            green: green,
-            red: red,
+            id: held.id,
+            kind: held.kind,
+            run: held.run,
+            started: held.started,
+            at: held.at,
+            partial: held.partial,
+            rule: held.rule,
+            swift: held.swift,
+            image: held.image,
+            results: held.results,
+            green: held.green,
+            red: held.red,
             jobs: jobs,
             totals: totals
         )
+    }
+}
+
+extension Int64 {
+    init?(ran held: Census.Sweep.Held) {
+        guard !held.jobs.isEmpty else { return nil }
+        self = held.jobs.compactMap(\.ran).reduce(0, +)
+    }
+
+    init?(waited held: Census.Sweep.Held) {
+        guard !held.jobs.isEmpty else { return nil }
+        self = held.jobs.compactMap(\.waited).reduce(0, +)
     }
 }

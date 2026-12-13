@@ -13,10 +13,15 @@ extension Census.Check.State: CustomStringConvertible {
 }
 
 extension Census.Check.State {
-    public var isVerdict: Bool {
-        switch self {
-        case .green, .red, .excepted: true
-        case .notbuilt, .notrun: false
-        }
+    public var isVerdict: Bool { Bool(verdict: self) }
+}
+
+extension Bool {
+    init(verdict state: Census.Check.State) {
+        self =
+            switch state {
+            case .green, .red, .excepted: true
+            case .notbuilt, .notrun: false
+            }
     }
 }

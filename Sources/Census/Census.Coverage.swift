@@ -40,14 +40,32 @@ extension Census {
 }
 
 extension Census.Coverage {
-    public var executed: Int { functions.count { $0.state == .executed } }
+    public var executed: Int { Int(executed: self) }
 
-    public var never: Int { functions.count { $0.state == .never } }
+    public var never: Int { Int(never: self) }
 
-    public var absent: Int { functions.count { $0.state == .absent } }
+    public var absent: Int { Int(absent: self) }
 
-    public var targets: [String] {
+    public var targets: [String] { .init(targets: self) }
+}
+
+extension Int {
+    init(executed coverage: Census.Coverage) {
+        self = coverage.functions.count { $0.state == .executed }
+    }
+
+    init(never coverage: Census.Coverage) {
+        self = coverage.functions.count { $0.state == .never }
+    }
+
+    init(absent coverage: Census.Coverage) {
+        self = coverage.functions.count { $0.state == .absent }
+    }
+}
+
+extension Array where Element == String {
+    init(targets coverage: Census.Coverage) {
         var seen: Set<String> = []
-        return functions.map(\.target).filter { seen.insert($0).inserted }
+        self = coverage.functions.map(\.target).filter { seen.insert($0).inserted }
     }
 }
