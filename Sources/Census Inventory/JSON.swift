@@ -176,7 +176,7 @@
                 ("kind", .string(shape.kind.rawValue)),
                 ("shape", .string(shape.text)),
                 ("verdict", .string(shape.verdict?.judgement.rawValue ?? "")),
-                ("job", shape.verdict?.job.map { JSON.number($0) } ?? .null),
+                ("job", shape.verdict?.job.map { JSON.number($0.underlying) } ?? .null),
                 ("reason", .string(shape.verdict?.reason ?? "")),
                 (
                     "types",
@@ -226,7 +226,7 @@
                 ("path", .text(settled.path.description)),
                 ("kind", .init(word: settled.kind)),
                 ("layout", .text(settled.layout)),
-                ("heads", .number(settled.heads)),
+                ("heads", .number(Int(clamping: settled.heads))),
             ])
         }
 
@@ -242,7 +242,7 @@
                 ("sameShape", .flag(namesake.sharesShape)),
                 ("kind", .init(word: namesake.kind)),
                 ("verdict", .text(namesake.verdict?.judgement.rawValue ?? "")),
-                ("job", namesake.verdict?.job.map { .number($0) } ?? .absent),
+                ("job", namesake.verdict?.job.map { .number($0.underlying) } ?? .absent),
                 ("reason", .text(namesake.verdict?.reason ?? "")),
             ])
         }
@@ -261,19 +261,19 @@
             self.init([
                 ("repository", .text(repository.repository.underlying)),
                 ("class", .init(word: repository.class)),
-                ("rootLines", .number(Int(clamping: repository.rootLines))),
-                ("leafLines", .number(Int(clamping: repository.leafLines))),
-                ("rootTargets", .number(Int(clamping: repository.rootTargets))),
-                ("leafTargets", .number(Int(clamping: repository.leafTargets))),
+                ("rootLines", .number(Int(clamping: repository.root.lines))),
+                ("leafLines", .number(Int(clamping: repository.leaf.lines))),
+                ("rootTargets", .number(Int(clamping: repository.root.targets))),
+                ("leafTargets", .number(Int(clamping: repository.leaf.targets))),
                 ("signal", .text(repository.signal)),
             ])
         }
 
-        public init(_ repeated: Census.Thinning.RepeatedImport) {
+        public init(_ repeated: Census.Thinning.Import.Repeated) {
             self.init([
                 ("module", .text(repeated.module)),
                 ("kind", .init(word: repeated.kind)),
-                ("depth", repeated.depth.map { .number($0) } ?? .absent),
+                ("depth", repeated.depth.map { .number(Int(clamping: $0)) } ?? .absent),
                 ("repositories", .list(repeated.repositories.map(\.underlying))),
                 ("targets", .number(Int(clamping: repeated.targets))),
                 ("files", .number(Int(clamping: repeated.files))),
@@ -322,7 +322,7 @@
             if let ci = statement.ci { fields.append(("ci", .text(ci))) }
             if let role = statement.role { fields.append(("role", .text(role))) }
             if let latest = statement.latest { fields.append(("latest", .text(latest))) }
-            if let depth = placement.depth { fields.append(("depth", .number(depth))) }
+            if let depth = placement.depth { fields.append(("depth", .number(Int(clamping: depth)))) }
             self.init(fields)
         }
 
@@ -382,8 +382,8 @@
                 ("executed", .number(coverage.executed)),
                 ("never executed", .number(coverage.never)),
                 ("absent", .number(coverage.absent)),
-                ("lines", .number(coverage.lines)),
-                ("lines executed", .number(coverage.executedLines)),
+                ("lines", .number(Int(clamping: coverage.lines.total))),
+                ("lines executed", .number(Int(clamping: coverage.lines.executed))),
                 ("tests passed", .bool(coverage.passed)),
                 (
                     "targets",
@@ -398,8 +398,8 @@
                                             JSON.object([
                                                 ("function", .string(function.name)),
                                                 ("file", .string(function.file)),
-                                                ("line", .number(function.line)),
-                                                ("count", .number(function.count)),
+                                                ("line", .number(function.line.underlying)),
+                                                ("count", .number(Int(clamping: function.count))),
                                                 ("state", .string(function.state.rawValue)),
                                             ])
                                         }
@@ -420,9 +420,9 @@
                 ("run", .string(conformances.run)),
                 ("at", .number(Int(clamping: conformances.at.seconds))),
                 ("state", .string(conformances.state.rawValue)),
-                ("types", .number(conformances.types)),
-                ("possible and missing", .number(conformances.count("possible and missing"))),
-                ("declared and inferred", .number(conformances.count("declared and inferred"))),
+                ("types", .number(Int(clamping: conformances.types))),
+                ("possible and missing", .number(Int(clamping: conformances.count("possible and missing")))),
+                ("declared and inferred", .number(Int(clamping: conformances.count("declared and inferred")))),
                 ("unknown", .number(conformances.unknown)),
                 ("absent", .number(conformances.absent)),
                 (
@@ -455,8 +455,8 @@
                 ("dependents", .array(unused.dependents.map(JSON.string))),
                 ("symbols", .number(unused.symbols.count)),
                 ("unused symbols", .number(unused.unused.count)),
-                ("names", .number(unused.names.count)),
-                ("unused names", .number(unused.unusedNames.count)),
+                ("names", .number(unused.names.all.count)),
+                ("unused names", .number(unused.names.unused.count)),
                 (
                     "entries",
                     .array(

@@ -8,8 +8,6 @@
     public import Time
 
     extension Census.Harness.Result {
-        /// The latest result of the harness in a repository for a tool, unique by repository and tool. Its repository
-        /// is lowercased.
         @Table("harnessResults")
         public struct Record: SQL::SQL.Table, Equatable, Sendable {
             public let repository: String
@@ -37,7 +35,6 @@
     }
 
     extension Census.Harness.Result {
-        /// The result a row holds; none when its head is no commit or a count is negative.
         public init?(_ record: Record) {
             guard
                 let head = Git.Object.ID(rawValue: record.head),

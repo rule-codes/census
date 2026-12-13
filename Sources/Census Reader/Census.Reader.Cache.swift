@@ -9,12 +9,8 @@
     internal import Tagged
 
     extension Census.Reader {
-        /// A directory of plain shallow clones, one per repository at `<directory>/<owner>/<name>`, each at the head of
-        /// its remote's default branch: the fleet as it is pushed, whatever a working checkout elsewhere holds. Nothing
-        /// outside the directory is written.
         public struct Cache: Swift.Hashable, Swift.Sendable {
             public var directory: File.Path
-            /// What a repository's remote is spelled with before `<owner>/<name>.git`.
             public var remote: Swift.String
 
             public init(directory: File.Path, remote: Swift.String = "https://github.com/") {
@@ -25,10 +21,6 @@
     }
 
     extension Census.Reader.Cache {
-        /// Brings the clone of every repository of `roster` to the head its remote has now: a repository without a clone
-        /// is cloned at depth 1, and one with a clone is fetched and fast-forwarded on the branch it was cloned at. A
-        /// clone that cannot fast-forward is left as it was and said. Every repository is tried before anything is
-        /// thrown, so one failure names them all.
         public func fetch(
             _ roster: Census.Reader.Roster,
             fanout: Async.Fanout,
@@ -51,19 +43,15 @@
             return outcomes.compactMap(\.fetched)
         }
 
-        /// The clones in the cache that `roster` does not name, as paths under the directory: what a read of the cache
-        /// excludes, so that a run holds the roster and nothing an earlier roster left behind.
         public func strays(beyond roster: Census.Reader.Roster) -> [Swift.String] {
             let named = Swift.Set(roster.repositories.map(\.description))
             return Census.Reader.Discovery(root: directory.string, excluding: []).repositories.filter { !named.contains($0) }
         }
 
-        /// Where the clone of `repository` lies.
         func clone(of repository: GitHub.Repository.Slug) -> Swift.String {
             "\(directory.string)/\(repository)"
         }
 
-        /// This blocks: it runs `git`.
         static func fetch(_ repository: GitHub.Repository.Slug, into cache: Self) throws(Git.Client.Error) -> Census.Fetched {
             let git = Git.Client()
             let text = cache.clone(of: repository)
@@ -86,7 +74,6 @@
             return .init(repository: repository, head: head, change: head == before ? .unchanged : .forwarded)
         }
 
-        /// Why `git` failed, in one line: the last line it wrote to standard error.
         static func reason(_ error: Git.Client.Error) -> Swift.String {
             guard case .command(let arguments, let termination, _, let stderr) = error else { return "\(error)" }
             let lines = Swift.String(decoding: stderr, as: Swift.UTF8.self).split(separator: "\n")

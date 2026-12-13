@@ -35,7 +35,5 @@ extension Census {
 extension Census.Unused {
     public var unused: [Symbol] { symbols.filter { $0.dependents.isEmpty } }
 
-    public var names: Set<String> { Set(symbols.map(\.word)) }
-
-    public var unusedNames: Set<String> { names.subtracting(symbols.filter { !$0.dependents.isEmpty }.map(\.word)) }
+    public var names: Names { .init(self) }
 }

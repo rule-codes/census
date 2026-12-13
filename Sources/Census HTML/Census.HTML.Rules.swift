@@ -6,8 +6,6 @@
     import Tagged
 
     extension Census.HTML {
-        /// The lint by rule: the fleet's totals, each linked to the repositories that hold the rule, then the counts of
-        /// each repository asked, each linked to the repository's page.
         public struct Rules: Sendable {
             let summary: Swift.String
             let totals: Table

@@ -5,7 +5,6 @@
     public import JSON
 
     extension JSON {
-        /// A fetched repository as one flat object: `repository`, `head`, `change`.
         public init(_ fetched: Census.Fetched) {
             self = .object([
                 ("repository", .string(fetched.repository.description)),

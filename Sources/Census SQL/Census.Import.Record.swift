@@ -12,7 +12,6 @@
             public let package: String
             public let target: String
             public let module: String
-            /// The access level it writes; none when it writes none.
             public let access: String?
             public let isExported: Bool
             public let attributes: String

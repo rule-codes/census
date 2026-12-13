@@ -3,7 +3,6 @@
     import SQL_Macros
 
     extension Census_Schema {
-        /// Version 10: the hop counts of the check `hops`. `hopCounts` keeps the latest count of each repository.
         enum Version10 {}
     }
 

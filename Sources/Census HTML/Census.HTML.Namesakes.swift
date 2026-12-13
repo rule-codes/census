@@ -54,7 +54,7 @@
     extension Census.HTML.Namesakes {
         static func text(of verdict: Census.Verdict?) -> Swift.String {
             guard let verdict else { return "" }
-            let job = verdict.job.map { ", job " + Swift.String($0) } ?? ""
+            let job = verdict.job.map { ", job " + Swift.String($0.underlying) } ?? ""
             return verdict.judgement.rawValue + job + ": " + verdict.reason
         }
     }

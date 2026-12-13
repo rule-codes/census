@@ -1,6 +1,4 @@
 extension Census.Catalogue {
-    /// What whoever serves the catalogue says of the licence every library is under: one sentence, and where the
-    /// licence is, with the words of the link.
     public struct Licence: Hashable, Sendable {
         public let text: String
         public let address: String

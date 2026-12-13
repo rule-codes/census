@@ -4,7 +4,6 @@
     public import GitHub
 
     extension Census {
-        /// One repository of the cache after a fetch: where its clone's head is, and what the fetch did.
         public struct Fetched: Swift.Hashable, Swift.Sendable {
             public let repository: GitHub.Repository.Slug
             public let head: Git.Object.ID

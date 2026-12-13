@@ -8,7 +8,6 @@
     import Text
 
     extension Census.Inventory {
-        /// One row of a table, read strictly: a column that is absent or of another kind is an error, never a default.
         struct Row {
             let table: Table
             let index: Int
@@ -61,13 +60,10 @@
     }
 
     extension Census.Inventory.Row {
-        /// A list of names a column holds joined by commas; an empty column holds none.
         func names(_ column: Swift.String) throws(Census.Inventory.Error) -> [Swift.String] {
             try string(column).split(separator: ",").map(Swift.String.init)
         }
 
-        /// A list of types as written that a column holds joined by `separator`. A separator inside brackets belongs
-        /// to a type: `[K: V], (A, B) -> C` holds two.
         func types(_ column: Swift.String, separator: Swift.String = ",") throws(Census.Inventory.Error) -> [Swift.String] {
             Self.types(try string(column), separator: separator)
         }
@@ -101,7 +97,6 @@
             return parts
         }
 
-        /// A word of a closed vocabulary: a kind, an access level, a position. A word outside it is refused.
         func word<Word: RawRepresentable<Swift.String>>(_ column: Swift.String, as: Word.Type = Word.self) throws(Census.Inventory.Error) -> Word {
             guard let word = Word(rawValue: try string(column)) else { throw .column(table, row: index, column) }
             return word
@@ -112,7 +107,6 @@
             return line
         }
 
-        /// A declared path a column holds dotted. A flat row holds no more than the spelling.
         func declared(_ column: Swift.String) throws(Census.Inventory.Error) -> Census.Declaration.Path {
             .init(dotted: try string(column))
         }

@@ -11,16 +11,10 @@
     public import Time
 
     extension Census {
-        /// Reads every Swift package under a directory into a reading: its repositories, manifests, targets, imports,
-        /// declared types and the places those types are named.
-        ///
-        /// It reads working trees as they are and changes nothing in them.
         public enum Reader {}
     }
 
     extension Census.Reader {
-        /// Reads everything under `configuration.root`, writes the reading as the sixteen tables into
-        /// `configuration.output`, and says what it found.
         public static func run(
             _ configuration: Configuration,
             name: Swift.String,
@@ -42,10 +36,6 @@
             return summary
         }
 
-        /// Reads everything under the configuration's root: each repository at its head with the facts of its
-        /// packages, which is what a store ingests. The caller names the run and says when it was read. The output
-        /// directory is still created, because manifests are evaluated in a scratch directory inside it, removed before
-        /// this returns.
         public static func reading(
             _ configuration: Configuration,
             name: Swift.String,
@@ -147,7 +137,6 @@
             relative == "." ? root : root + "/" + relative
         }
 
-        /// The nearest repository directory enclosing `path`.
         static func enclosing(_ path: Swift.String, in repositories: [Swift.String]) -> Swift.String {
             func depth(_ repository: Swift.String) -> Swift.Int { repository == "." ? 0 : repository.count }
             var best: Swift.String?
@@ -158,8 +147,6 @@
             return best ?? ""
         }
 
-        /// The repository at `path` as Git reports it now; none when it has no commit. Its class is census's
-        /// inventory's, which the store gives it.
         static func revision(_ path: Swift.String, root: Swift.String) -> Census.Revision.Facts? {
             let git = Git.Client()
             guard let directory = Discovery.path(absolute(path, root: root)) else { return nil }
@@ -186,7 +173,6 @@
             )
         }
 
-        /// `text` as a file's path in its package, or nil when it is none.
         static func file(_ text: Swift.String) -> Path::Path? {
             do throws(Path::Path.Error) {
                 return try Path::Path(validating: text)
@@ -222,8 +208,6 @@
             return .manifest(.init(path: path, repository: repository, evaluation: evaluation, sources: sources))
         }
 
-        /// The target's directory relative to the package: its `path:`, else
-        /// the first of SwiftPM's conventional directories that exists.
         static func sourceDirectory(_ target: Package.Manifest.Target, package: Swift.String) -> Swift.String {
             if let path = target.path {
                 var text = "\(path)"

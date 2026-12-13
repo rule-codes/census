@@ -1,11 +1,14 @@
 #if Store && Rules
     import Cardinal
     public import Census
-    import Git
     import Census_Rules
     import Census_Store
+    public import Git
+    public import GitHub
     public import ISO_9075_Call_Level_Interface
-    import Tagged
+    public import Package
+    import Path
+    public import Tagged
     import Time
 
     extension Census {
@@ -48,14 +51,10 @@
             expect("a revision already stored only joins the run", second, .init(run: 2, stored: 0, known: count(sound)))
             expect("an ingest of stored revisions writes no fact", try await store.tally(), tally)
 
-            do throws(ISO.`9075`.Failure<Refusal>) {
-                try await database.write { connection throws(Refusal) in
-                    do throws(ISO.`9075`.Error) {
-                        _ = try Census.Store<Database>.ingest(.unsound, on: connection)
-                    } catch {
-                        throw Refusal()
-                    }
-                    throw Refusal()
+            do {
+                try await database.write { connection throws(ISO.`9075`.Error) in
+                    _ = try Census.Store<Database>.ingest(.unsound, on: connection)
+                    throw .transaction("refused after an ingest")
                 }
                 violations.append(.init(law: "a write that throws after an ingest fails", expected: "the error", actual: "a commit"))
             } catch {}
@@ -602,6 +601,389 @@
                 Census.Sweep(kind: .linux, run: first.run, started: first.started, at: at(12_000), results: [], lint: [])
             )
             expect("a plan whose run has a sweep's record is not read", try await Census.Sweep.Plan.running(since: at(0), in: database), [later])
+            return violations
+        }
+    }
+
+    extension Census.Laws {
+        public static let organization: GitHub.Owner.Login = "rule-codes"
+
+        public static func slug(_ words: String) -> GitHub.Repository.Slug {
+            .init(owner: organization, name: .init(words))
+        }
+
+        public static func package(_ words: String) -> Census.Package.ID {
+            .init(slug(words).description)
+        }
+
+        public static func identity(_ words: String) -> String { words }
+
+        public static func library(
+            _ class: Census.Repository.Class,
+            _ words: String,
+            commit: Git.Object.ID = .invented(1),
+            dependencies: [GitHub.Repository.Slug] = [],
+            products: [Package::Package.Product.Name],
+            targets: [Package::Package.Target.Name],
+            types: [Census.Declaration.Path]
+        ) -> Census.Revision.Facts {
+            .invented(
+                organization: organization,
+                name: .init(words),
+                commit: commit,
+                class: `class`,
+                dependencies: dependencies,
+                products: products,
+                targets: targets,
+                types: types
+            )
+        }
+    }
+
+    extension Census.Laws {
+        public static func interface<Database: ISO.`9075`.Database>(
+            on database: Database
+        ) async throws(ISO.`9075`.Error) -> [Violation] {
+            let repository: Census.Repository.ID = "rule-codes/Box"
+            func read(_ head: UInt, at seconds: Swift.Int64, _ symbols: [Census.Interface.Symbol]) -> Census.Interface {
+                .init(
+                    repository: repository,
+                    head: .invented(head),
+                    platform: "linux",
+                    run: "https://invented.example/runs/\(seconds)",
+                    at: .init(secondsSinceUnixEpoch: seconds),
+                    symbols: symbols
+                )
+            }
+            let box = Census.Interface.Symbol(
+                module: "Box",
+                kind: "struct",
+                name: "Box",
+                declaration: "struct Box<Value>",
+                conformances: ["Swift.Sendable where Value: Sendable", "Swift.Equatable"]
+            )
+            let map = Census.Interface.Symbol(module: "Box", kind: "method", name: "Box.map(_:)", declaration: "func map<T>(_ transform: (Value) -> T) -> Box<T>")
+            let first = read(0xa, at: 1_795_000_000, [box, map])
+            let later = read(0xb, at: 1_795_000_100, [map, box])
+            let earlier = read(0xc, at: 1_794_000_000, [box])
+            let found = try await database.withRollback { connection throws(ISO.`9075`.Error) -> [Census.Interface?] in
+                _ = try Census.Store<Database>.record(first, on: connection)
+                let held = try Census.Store<Database>.interface(repository: "rule-codes/box", on: connection)
+                _ = try Census.Store<Database>.record(later, on: connection)
+                _ = try Census.Store<Database>.record(earlier, on: connection)
+                return [held, try Census.Store<Database>.interface(repository: repository, on: connection)]
+            }
+            let asked = Census.Interface(
+                repository: "rule-codes/box",
+                head: first.head,
+                platform: first.platform,
+                run: first.run,
+                at: first.at,
+                symbols: first.symbols
+            )
+            let expected: [Census.Interface?] = [asked, later]
+            let law =
+                "a repository's interface is the latest one recorded, its symbols in the order given and its conformances as given; an earlier one recorded after it is not kept, and a repository is found in any case, named as asked"
+            return found == expected ? [] : [.init(law: law, expected: "\(expected)", actual: "\(found)")]
+        }
+    }
+
+    extension Census.Laws {
+        public static func namesakes<Database: ISO.`9075`.Database>(
+            on database: Database
+        ) async throws(ISO.`9075`.Error) -> [Violation] {
+            var taking = library(.composition, "chart", dependencies: [slug("pair")], products: ["Chart"], targets: ["Chart"], types: ["Chart", "Chart.Pair"])
+            taking.requirements.append(.init(package: package("chart"), target: "Chart", kind: .product, name: "Pair", provider: "pair"))
+            func fields(_ words: String, _ owner: Census.Declaration.Path, _ results: [String]) -> [Census.Member] {
+                results.enumerated().map { index, result in
+                    .init(
+                        package: package(words),
+                        target: .init(words.prefix(1).uppercased() + words.dropFirst()),
+                        owner: owner,
+                        kind: .let,
+                        name: "m\(index)",
+                        result: result,
+                        isStored: true,
+                        file: "Sources/A.swift"
+                    )
+                }
+            }
+            var pair = library(.atom, "pair", products: ["Pair"], targets: ["Pair"], types: ["Pair"])
+            pair.members += fields("pair", "Pair", ["Int", "String"])
+            var eigen = library(.atom, "eigen", products: ["Eigen"], targets: ["Eigen"], types: ["Eigen", "Eigen.Pair", "Eigen.Error"])
+            eigen.members += fields("eigen", "Eigen.Pair", ["Int", "String"])
+            let books = GitHub.Repository.Slug(owner: "acme", name: "books")
+            let reading = Census.Run.Reading(
+                name: "namesakes",
+                at: .init(secondsSinceUnixEpoch: 1_795_000_000),
+                revisions: [
+                    pair,
+                    library(.atom, "error", products: ["Error"], targets: ["Error"], types: ["Error"]),
+                    eigen,
+                    taking,
+                    library(.standard, "iso-1", products: ["ISO 1"], targets: ["ISO 1"], types: ["ISO.1", "ISO.1.Pair"]),
+                    .invented(organization: books.owner, name: books.name, class: .product, products: ["Books"], targets: ["Books"], types: ["Books", "Books.Shelf.Pair"]),
+                ]
+            )
+            let classes: [(GitHub.Repository.Slug, Census.Repository.Class)] = [
+                (slug("pair"), .atom), (slug("error"), .atom), (slug("eigen"), .atom), (slug("chart"), .composition),
+                (slug("iso-1"), .standard), (books, .product),
+            ]
+            let placements = classes.map { repository, stated in
+                Census.Placement(repository: repository, visibility: .public, archived: false, statement: .init(class: stated))
+            }
+            let found = try await database.withRollback { connection throws(ISO.`9075`.Error) -> [Census.Namesake] in
+                let ingestion = try Census.Store<Database>.ingest(reading, on: connection)
+                _ = try Census.Store<Database>.place(
+                    .init(owners: [organization, books.owner], placements: placements, at: reading.at),
+                    on: connection
+                )
+                return try Census.Rules<Database>.namesakes(of: ingestion.run, on: connection)
+            }
+            let expected: [Census.Namesake] = [
+                .init(atom: "rule-codes/pair", repository: "acme/books", path: "Books.Shelf.Pair", kind: .struct),
+                .init(atom: "rule-codes/pair", repository: "rule-codes/eigen", path: "Eigen.Pair", kind: .struct, sharesShape: true),
+            ]
+            let law =
+                "a namesake is a public nested type named for an atom its package does not take; a support name, a standard's type and a type of a package that takes the atom are none; it shares the atom's shape when a type of the atom has its kind and shape"
+            return found == expected ? [] : [.init(law: law, expected: "\(expected)", actual: "\(found)")]
+        }
+    }
+
+    extension Census.Laws {
+        public static func reports<Database: ISO.`9075`.Database>(
+            on database: Database
+        ) async throws(ISO.`9075`.Error) -> [Violation] {
+            let repository: Census.Repository.ID = "rule-codes/Box"
+            let heads = ["a", "b", "c"].compactMap { Git.Object.ID(rawValue: Swift.String(repeating: $0, count: 40)) }
+            guard heads.count == 3 else { return [.init(law: "an invented head is a head", expected: "3 heads", actual: "\(heads.count)")] }
+            func head(_ letter: Swift.String) -> Git.Object.ID { heads[["a", "b", "c"].firstIndex(of: letter) ?? 0] }
+            func at(_ seconds: Swift.Int64) -> Time.Instant { .init(secondsSinceUnixEpoch: seconds) }
+            func coverage(_ letter: Swift.String, _ seconds: Swift.Int64, _ state: Census.Check.State) -> Census.Coverage {
+                .init(
+                    repository: repository,
+                    head: head(letter),
+                    platform: "linux",
+                    run: "https://invented.example/runs/\(seconds)",
+                    at: at(seconds),
+                    state: state,
+                    lines: .init(total: 10, executed: state == .green ? 10 : 7),
+                    passed: true,
+                    functions: [
+                        .init(target: "Box", name: "Box.map(_:)", file: "Sources/Box/Box.swift", line: 4, count: state == .green ? 2 : 0, state: state == .green ? .executed : .never),
+                        .init(target: "Box", name: "Box.metal", state: .absent),
+                    ]
+                )
+            }
+            func conformances(_ letter: Swift.String, _ seconds: Swift.Int64) -> Census.Conformances {
+                .init(
+                    repository: repository,
+                    head: head(letter),
+                    platform: "linux",
+                    run: "https://invented.example/runs/\(seconds)",
+                    at: at(seconds),
+                    state: .red,
+                    types: 1,
+                    answers: [
+                        .init(target: "Box", type: "Box", conformance: "Sendable", state: "declared", generic: true, finding: "declared and inferred"),
+                        .init(target: "Box", type: "Box", conformance: "Hashable", state: "missing", generic: true, message: "Value is not Hashable"),
+                    ]
+                )
+            }
+            func unused(_ letter: Swift.String, _ seconds: Swift.Int64) -> Census.Unused {
+                .init(
+                    repository: repository,
+                    head: head(letter),
+                    platform: "linux",
+                    run: "https://invented.example/runs/\(seconds)",
+                    at: at(seconds),
+                    dependents: ["rule-codes/crate", "rule-codes/shelf"],
+                    symbols: [
+                        .init(module: "Box", name: "Box", kind: "struct", word: "Box", dependents: ["rule-codes/crate"]),
+                        .init(module: "Box", name: "Box.flatten()", kind: "method", word: "flatten"),
+                    ]
+                )
+            }
+            let first = (coverage("a", 1_795_000_000, .red), conformances("a", 1_795_000_000), unused("a", 1_795_000_000))
+            let later = (coverage("b", 1_795_000_100, .green), conformances("b", 1_795_000_100), unused("b", 1_795_000_100))
+            let earlier = (coverage("c", 1_794_000_000, .red), conformances("c", 1_794_000_000), unused("c", 1_794_000_000))
+            let found = try await database.withRollback {
+                connection throws(ISO.`9075`.Error) -> ([Census.Coverage?], [Census.Conformances?], [Census.Unused?]) in
+                var seen: ([Census.Coverage?], [Census.Conformances?], [Census.Unused?]) = ([], [], [])
+                for (coverage, conformances, unused) in [first, later, earlier] {
+                    _ = try Census.Store<Database>.record(coverage, on: connection)
+                    _ = try Census.Store<Database>.record(conformances, on: connection)
+                    _ = try Census.Store<Database>.record(unused, on: connection)
+                    seen.0.append(try Census.Store<Database>.coverage(repository: "rule-codes/box", on: connection))
+                    seen.1.append(try Census.Store<Database>.conformances(repository: "rule-codes/box", on: connection))
+                    seen.2.append(try Census.Store<Database>.unused(repository: "rule-codes/box", on: connection))
+                }
+                return seen
+            }
+            let asked: [Census.Coverage?] = [first.0, later.0, later.0].map { held in
+                Census.Coverage(
+                    repository: "rule-codes/box",
+                    head: held.head,
+                    platform: held.platform,
+                    run: held.run,
+                    at: held.at,
+                    state: held.state,
+                    lines: held.lines,
+                    passed: held.passed,
+                    functions: held.functions
+                )
+            }
+            let answered: [Census.Conformances?] = [first.1, later.1, later.1].map { held in
+                Census.Conformances(
+                    repository: "rule-codes/box",
+                    head: held.head,
+                    platform: held.platform,
+                    run: held.run,
+                    at: held.at,
+                    state: held.state,
+                    types: held.types,
+                    answers: held.answers
+                )
+            }
+            let listed: [Census.Unused?] = [first.2, later.2, later.2].map { held in
+                Census.Unused(
+                    repository: "rule-codes/box",
+                    head: held.head,
+                    platform: held.platform,
+                    run: held.run,
+                    at: held.at,
+                    dependents: held.dependents,
+                    symbols: held.symbols
+                )
+            }
+            let holds = found.0 == asked && found.1 == answered && found.2 == listed
+            let expected = "\(asked) \(answered) \(listed)"
+            let law =
+                "a repository's coverage, conformances and unused names are the latest recorded, each row in the order given; an earlier one recorded after it is not kept, and a repository is found in any case, named as asked"
+            return holds ? [] : [.init(law: law, expected: expected, actual: "\(found)")]
+        }
+    }
+
+    extension Census.Laws {
+        public static func roles<Database: ISO.`9075`.Database>(
+            on database: Database
+        ) async throws(ISO.`9075`.Error) -> [Violation] {
+            let books = GitHub.Repository.Slug(owner: "acme", name: "books")
+            let tool = GitHub.Repository.Slug(owner: "acme", name: "tool")
+            let reading = Census.Run.Reading(
+                name: "roles",
+                at: .init(secondsSinceUnixEpoch: 1_795_000_000),
+                revisions: [
+                    library(.atom, "lock", products: ["Lock"], targets: ["Lock"], types: ["Lock"]),
+                    library(.composition, "chart", products: ["Chart"], targets: ["Chart"], types: ["Chart", "Chart.Lock", "Lock"]),
+                    library(.standard, "iso-1", products: ["ISO 1"], targets: ["ISO 1"], types: ["ISO.1"]),
+                    .invented(organization: books.owner, name: books.name, class: .product, products: ["Books"], targets: ["Books"], types: ["Books", "Lock"]),
+                    .invented(organization: tool.owner, name: tool.name, class: .control, products: ["Tool"], targets: ["Tool"], types: ["Lock"]),
+                ]
+            )
+            let classes: [(GitHub.Repository.Slug, Census.Repository.Class)] = [
+                (slug("lock"), .atom), (slug("chart"), .composition), (slug("iso-1"), .standard), (books, .product), (tool, .control),
+            ]
+            let placements = classes.map { repository, stated in
+                Census.Placement(repository: repository, visibility: .public, archived: false, statement: .init(class: stated))
+            }
+            let found = try await database.withRollback { connection throws(ISO.`9075`.Error) -> [Census.Role] in
+                let ingestion = try Census.Store<Database>.ingest(reading, on: connection)
+                _ = try Census.Store<Database>.place(
+                    .init(owners: [organization, books.owner, tool.owner], placements: placements, at: reading.at),
+                    on: connection
+                )
+                return try Census.Rules<Database>.roles(of: ingestion.run, on: connection)
+            }
+            let expected: [Census.Role] = [
+                .init(holder: "rule-codes/chart", class: .composition),
+                .init(holder: "rule-codes/iso-1", class: .standard),
+                .init(
+                    holder: "rule-codes/lock",
+                    class: .atom,
+                    others: [
+                        .init(repository: "acme/books", path: "Lock", kind: .struct),
+                        .init(repository: "rule-codes/chart", path: "Lock", kind: .struct),
+                    ]
+                ),
+            ]
+            let law =
+                "a role is a placed library, by name; its others are the public top-level types of its concept that another library or a downstream repository declares; a nested type and a type of a repository that is neither are none"
+            return found == expected ? [] : [.init(law: law, expected: "\(expected)", actual: "\(found)")]
+        }
+    }
+
+    extension Census.Laws {
+        public static func shapes<Database: ISO.`9075`.Database>(
+            on database: Database
+        ) async throws(ISO.`9075`.Error) -> [Violation] {
+            func typed(_ words: String, _ target: Package::Package.Target.Name, _ path: Census.Declaration.Path, generics: [String], _ results: [String]) -> Census.Revision.Facts {
+                var facts = library(.atom, words, products: [.init(target.underlying)], targets: [target], types: [])
+                facts.declarations.append(.init(package: package(words), target: target, path: path, generics: generics, file: "Sources/A.swift"))
+                facts.members += results.enumerated().map { index, result in
+                    .init(package: package(words), target: target, owner: path, kind: .let, name: "m\(index)", result: result, isStored: true, file: "Sources/A.swift")
+                }
+                return facts
+            }
+            func cased(_ words: String, _ target: Package::Package.Target.Name, _ path: Census.Declaration.Path, _ names: [String]) -> Census.Revision.Facts {
+                var facts = library(.atom, words, products: [.init(target.underlying)], targets: [target], types: [])
+                facts.declarations.append(.init(package: package(words), target: target, path: path, kind: .enum, cases: .init(UInt(names.count)), file: "Sources/A.swift"))
+                facts.members += names.map {
+                    .init(package: package(words), target: target, owner: path, kind: .case, name: $0, file: "Sources/A.swift")
+                }
+                return facts
+            }
+            let long = (0..<600).map { "caseNumber\($0)" }
+            let reading = Census.Run.Reading(
+                name: "shapes",
+                at: .init(secondsSinceUnixEpoch: 1_795_000_000),
+                revisions: [
+                    typed("pair", "Pair", "Pair", generics: ["First", "Second"], ["First", "Second"]),
+                    typed("couple", "Couple", "Couple", generics: ["L", "R"], ["L", "Swift.R"]),
+                    typed("swap", "Swap", "Swap", generics: ["L", "R"], ["R", "L"]),
+                    typed("wrap", "Wrap", "Wrap", generics: ["L"], ["L"]),
+                    typed("pair-copy", "Pair Copy", "Pair", generics: ["A", "B"], ["A", "B"]),
+                    cased("side", "Side", "Side", ["left", "right"]),
+                    cased("hand", "Hand", "Hand", ["right", "left"]),
+                    cased("turn", "Turn", "Turn", ["left", "right", "around"]),
+                    cased("long", "Long", "Long", long),
+                    cased("lengthy", "Lengthy", "Lengthy", long),
+                ]
+            )
+            let found = try await database.withRollback { connection throws(ISO.`9075`.Error) -> Census.Shape.Rows in
+                let ingestion = try Census.Store<Database>.ingest(reading, on: connection)
+                return try Census.Rules<Database>.shapes(of: ingestion.run, on: connection)
+            }
+            let report = found.report(hiding: { _ in false })
+            let expected: [Census.Shape] = [
+                .init(
+                    kind: .struct,
+                    text: "$0, $1",
+                    types: [
+                        .init(repository: "rule-codes/couple", path: "Couple"), .init(repository: "rule-codes/pair", path: "Pair"),
+                        .init(repository: "rule-codes/pair-copy", path: "Pair"),
+                    ]
+                ),
+                .init(
+                    kind: .enum,
+                    text: long.sorted { $0.utf8.lexicographicallyPrecedes($1.utf8) }.joined(separator: ", "),
+                    types: [.init(repository: "rule-codes/lengthy", path: "Lengthy"), .init(repository: "rule-codes/long", path: "Long")]
+                ),
+                .init(
+                    kind: .enum,
+                    text: "left, right",
+                    types: [.init(repository: "rule-codes/hand", path: "Hand"), .init(repository: "rule-codes/side", path: "Side")]
+                ),
+            ]
+            var violations: [Violation] = []
+            let law =
+                "types of different repositories share a shape when their stored properties have the same types in order, generic parameters by position, or their cases the same names; one property, another order or another case is another shape"
+            if report.shapes != expected { violations.append(.init(law: law, expected: "\(expected)", actual: "\(report.shapes)")) }
+            if !report.unread.isEmpty { violations.append(.init(law: "a run read by this reader has no unread repository", expected: "[]", actual: "\(report.unread)")) }
+            let hidden = found.report(hiding: { $0 == "rule-codes/pair" || $0 == "rule-codes/pair-copy" || $0 == "rule-codes/side" || $0 == "rule-codes/long" })
+            if !hidden.shapes.isEmpty {
+                violations.append(.init(law: "a group that hiding leaves with one repository is not shown", expected: "[]", actual: "\(hidden.shapes)"))
+            }
             return violations
         }
     }

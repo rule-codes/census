@@ -8,20 +8,14 @@
     public import Tagged
 
     extension Census.Revision {
-        /// A revision's row. Every fact row names one by its `id`.
         @Table("repositoryRevisions")
         public struct Record: SQL::SQL.Table, Equatable, Sendable {
             public let id: Int
             public let repository: String
-            /// The class census's inventory holds for its repository; none when it holds none. The store sets it when
-            /// it stores the revision and whenever the inventory changes.
             public let `class`: String?
-            /// The one line GitHub shows of the repository; none when it has none.
             public let description: String?
             public let concept: String
             public let head: String
-            /// The version of the reader that read it, ``Census/Revision/Facts/version``: a clean revision read by
-            /// another version is another revision, and is read again.
             public let reader: Int
             public let dirty: Bool
 

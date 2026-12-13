@@ -3,9 +3,6 @@
     import SQL_Macros
 
     extension Census_Schema {
-        /// Version 15: indexes `runMembers` by `(run, origin)` for dependency lookups, and stores each run's derived
-        /// catalogue and rule findings so catalogue, entry, worklist and status pages read indexed rows without
-        /// recomputing the fleet graph or holding in-memory caches.
         enum Version15 {}
     }
 

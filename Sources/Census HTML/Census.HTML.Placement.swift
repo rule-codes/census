@@ -1,4 +1,5 @@
 #if HTML
+    import Cardinal
     public import Census
     import Census_API
     import GitHub
@@ -6,8 +7,6 @@
     import Tagged
 
     extension Census.HTML {
-        /// Where repositories are held: one row per repository, with its owner, whether it is public, whether it is
-        /// archived, the class it states and its depth in the latest run, each linked to the repository's page.
         public struct Placement: Sendable {
             let summary: Swift.String
             let table: Table
@@ -25,7 +24,7 @@
                                 placement.visibility.description,
                                 placement.archived ? "archived" : "",
                                 placement.class?.description ?? "",
-                                placement.depth.map { Swift.String($0) } ?? "",
+                                placement.depth.map { Swift.String(Swift.Int(clamping: $0)) } ?? "",
                             ],
                             link: (0, Census.Pages.address(worklist: repository))
                         )

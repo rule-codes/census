@@ -4,8 +4,6 @@
     public import Tagged
 
     extension Census.Refresh {
-        /// What a census holds of the fleet now: its reader's version, and the head of each repository its latest run
-        /// read with that version. A reader compares the fleet's pushed heads with it and reads only what differs.
         public struct Held: Swift.Hashable, Swift.Sendable {
             public let reader: Census.Revision.Facts.Version
             public let heads: [Census.Repository.ID: Swift.String]
@@ -18,8 +16,6 @@
     }
 
     extension Census.Refresh.Held {
-        /// The repositories of `pushed`, each with the head pushed now, that this census does not hold at that head,
-        /// sorted. Names are compared as GitHub compares them. Reading these and sending them makes the answer empty.
         public static func moved(among pushed: [Census.Repository.ID: Swift.String], beyond held: Self) -> [Census.Repository.ID] {
             var known: [Swift.String: Swift.String] = [:]
             for (repository, head) in held.heads { known[repository.underlying.lowercased()] = head }
@@ -30,7 +26,6 @@
                 .sorted { $0.underlying < $1.underlying }
         }
 
-        /// What `bytes` state: `{"reader": 3, "heads": {"owner/name": "<commit>"}}`; nil when they state no such thing.
         public init?(parsing bytes: [Swift.UInt8]) {
             let document: JSON
             do throws(JSON.Error) {
@@ -47,7 +42,6 @@
             self.init(reader: .init(reader), heads: heads)
         }
 
-        /// The heads `bytes` state alone: `{"owner/name": "<commit>"}`, as a listing of the fleet writes them.
         public static func heads(parsing bytes: [Swift.UInt8]) -> [Census.Repository.ID: Swift.String]? {
             let document: JSON
             do throws(JSON.Error) {
@@ -66,7 +60,6 @@
     }
 
     extension JSON {
-        /// What a census holds, as its reader fetches it.
         public init(_ held: Census.Refresh.Held) {
             self = .object([
                 ("reader", .number(held.reader.underlying)),

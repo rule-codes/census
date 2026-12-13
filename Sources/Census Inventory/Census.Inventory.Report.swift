@@ -1,4 +1,5 @@
 #if Inventory
+    import Cardinal
     public import Census
     import Git
     import IETF_RFC_3339
@@ -43,22 +44,24 @@
                 self.lines = all.filter { $0["package"].isNull }
                 self.package = package
             }
-
-            func state() throws(Census.Inventory.Error) -> Census.Check.State {
-                guard let state = Census.Check.State(rawValue: Swift.String(package["state"])), state.isVerdict else {
-                    throw .report("the package's state is not green, red or excepted")
-                }
-                return state
-            }
-
-            static func number(_ json: JSON) -> Swift.Int { Swift.Int(json) ?? 0 }
         }
+    }
+
+    extension Census.Inventory.Report {
+        static func state(of report: Self) throws(Census.Inventory.Error) -> Census.Check.State {
+            guard let state = Census.Check.State(rawValue: Swift.String(report.package["state"])), state.isVerdict else {
+                throw .report("the package's state is not green, red or excepted")
+            }
+            return state
+        }
+
+        static func number(_ json: JSON) -> Swift.Int { Swift.Int(json) ?? 0 }
     }
 
     extension Census.Coverage {
         public init(parsing bytes: [Swift.UInt8]) throws(Census.Inventory.Error) {
             let report = try Census.Inventory.Report(parsing: bytes)
-            let state = try report.state()
+            let state = try Census.Inventory.Report.state(of: report)
             let functions = report.lines.compactMap { line -> Census.Coverage.Function? in
                 let target = Swift.String(line["target"])
                 guard !target.isEmpty, let state = Census.Coverage.Function.State(rawValue: Swift.String(line["state"])) else { return nil }
@@ -69,8 +72,8 @@
                     target: target,
                     name: Swift.String(line["function"]),
                     file: Swift.String(line["file"]),
-                    line: Census.Inventory.Report.number(line["line"]),
-                    count: Census.Inventory.Report.number(line["count"]),
+                    line: .init(Census.Inventory.Report.number(line["line"])),
+                    count: Cardinal(UInt(max(0, Census.Inventory.Report.number(line["count"])))),
                     state: state
                 )
             }
@@ -81,8 +84,10 @@
                 run: report.run,
                 at: report.at,
                 state: state,
-                lines: Census.Inventory.Report.number(report.package["lines"]),
-                executedLines: Census.Inventory.Report.number(report.package["lines executed"]),
+                lines: .init(
+                    total: Cardinal(UInt(max(0, Census.Inventory.Report.number(report.package["lines"])))),
+                    executed: Cardinal(UInt(max(0, Census.Inventory.Report.number(report.package["lines executed"]))))
+                ),
                 passed: Swift.Bool(report.package["tests passed"]) ?? false,
                 functions: functions
             )
@@ -92,7 +97,7 @@
     extension Census.Conformances {
         public init(parsing bytes: [Swift.UInt8]) throws(Census.Inventory.Error) {
             let report = try Census.Inventory.Report(parsing: bytes)
-            let state = try report.state()
+            let state = try Census.Inventory.Report.state(of: report)
             let answers = report.lines.compactMap { line -> Census.Conformances.Answer? in
                 let target = Swift.String(line["target"])
                 let type = Swift.String(line["type"])
@@ -115,7 +120,7 @@
                 run: report.run,
                 at: report.at,
                 state: state,
-                types: Census.Inventory.Report.number(report.package["types"]),
+                types: Cardinal(UInt(max(0, Census.Inventory.Report.number(report.package["types"])))),
                 answers: answers
             )
         }

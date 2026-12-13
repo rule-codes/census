@@ -3,12 +3,10 @@
     public import Time
 
     extension Census {
-        /// The census's pages as HTML: each view draws one answer of ``Census/Pages`` and nothing else.
         public enum HTML {}
     }
 
     extension Census.HTML {
-        /// `instant` as a page shows it: its day and its minute in UTC, such as `2026-12-07 14:05 UTC`.
         public static func moment(_ instant: Time.Instant) -> Swift.String {
             let seconds = Swift.Int64(instant.seconds)
             let day = Census.Result.Day.day(seconds)

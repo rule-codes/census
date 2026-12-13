@@ -1,7 +1,6 @@
 public import Tagged
 
 extension Census {
-    /// A package the reader could not read, and why. It has no other fact.
     public struct Failure: Hashable, Sendable {
         public let package: Census.Package.ID
         public let reason: String

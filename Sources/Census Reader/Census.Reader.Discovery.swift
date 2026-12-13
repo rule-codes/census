@@ -3,12 +3,8 @@
     internal import File_System
 
     extension Census.Reader {
-        /// The packages and repositories under a root, found by walking real
-        /// directories only (symbolic links are not followed).
         public struct Discovery: Sendable {
-            /// Package directories, relative to the root ("." for the root).
             public var packages: [Swift.String] = []
-            /// Directories holding a `.git` directory or file, relative to the root.
             public var repositories: [Swift.String] = []
 
             public init(root: Swift.String, excluding excluded: [Swift.String]) {
@@ -18,7 +14,6 @@
                     let absolute = relative.isEmpty ? root : root + "/" + relative
                     guard let entries = Self.entries(at: absolute) else { continue }
                     let name = relative.isEmpty ? "." : relative
-                    // WHY: a `Package.swift` under a `Sources` directory is a source file of that name, not a manifest.
                     if entries.contains(where: { $0.name == "Package.swift" && $0.kind == .file }),
                         !relative.split(separator: "/").contains("Sources")
                     {
@@ -40,12 +35,10 @@
     }
 
     extension Census.Reader.Discovery {
-        /// Directories never descended into.
         public static let skipped: Swift.Set<Swift.String> = [
             ".build", ".swiftpm", "checkouts", "DerivedData", ".claude", "node_modules", ".git",
         ]
 
-        /// `text` as a path, or nil when it is none.
         static func path(_ text: Swift.String) -> File.Path? {
             do throws(File.Path.Error) {
                 return try File.Path(text)
@@ -73,9 +66,6 @@
             }
         }
 
-        /// The Swift files of the target at `target`, a directory relative to the package at `package`, relative to the
-        /// target's directory and sorted. A subdirectory holding its own `Package.swift` is another package and is left
-        /// out, unless it lies under a `Sources` directory of the package: there the file is a source file of that name.
         static func swiftFiles(in package: Swift.String, target: Swift.String) -> [Swift.String] {
             let directory = package + "/" + target
             var files: [Swift.String] = []

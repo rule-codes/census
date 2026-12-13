@@ -7,7 +7,6 @@
     import Time
 
     extension Census.HTML {
-        /// The sweeps kept, newest first, each linked to its own page; for one sweep also its jobs and lint totals.
         public struct Sweeps: Sendable {
             let summary: Swift.String
             let table: Table

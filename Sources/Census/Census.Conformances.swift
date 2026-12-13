@@ -1,3 +1,4 @@
+public import Cardinal
 public import Git
 public import Time
 
@@ -10,7 +11,7 @@ extension Census {
         public let run: String
         public let at: Time.Instant
         public let state: Census.Check.State
-        public let types: Int
+        public let types: Cardinal
         public let answers: [Answer]
 
         public init(
@@ -20,7 +21,7 @@ extension Census {
             run: String,
             at: Time.Instant,
             state: Census.Check.State,
-            types: Int,
+            types: Cardinal,
             answers: [Answer]
         ) {
             self.repository = repository
@@ -38,7 +39,7 @@ extension Census {
 extension Census.Conformances {
     public var findings: [Answer] { answers.filter { !$0.finding.isEmpty } }
 
-    public func count(_ finding: String) -> Int { answers.count { $0.finding == finding } }
+    public func count(_ finding: String) -> Cardinal { Cardinal(UInt(answers.count { $0.finding == finding })) }
 
     public var unknown: Int { answers.count { $0.state == "unknown" } }
 

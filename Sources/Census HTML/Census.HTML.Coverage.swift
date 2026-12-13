@@ -1,4 +1,5 @@
 #if HTML
+    import Cardinal
     public import Census
     import Git
     public import HTML
@@ -15,7 +16,7 @@
                 summary =
                     coverage.state.rawValue + ": " + Swift.String(coverage.executed) + " of "
                     + Swift.String(coverage.executed + coverage.never) + " functions executed, "
-                    + Swift.String(coverage.executedLines) + " of " + Swift.String(coverage.lines) + " lines; "
+                    + Swift.String(Swift.Int(clamping: coverage.lines.executed)) + " of " + Swift.String(Swift.Int(clamping: coverage.lines.total)) + " lines; "
                     + Swift.String(coverage.absent) + " public declarations absent on this platform"
                     + (coverage.passed ? "" : "; the tests failed") + ". Read by rule codes coverage from "
                     + coverage.repository.underlying + " at " + coverage.head.description
@@ -27,8 +28,8 @@
                         coverage.functions.filter { $0.state == state }.map { function in
                             Row(
                                 cells: [
-                                    function.target, function.name, function.state.rawValue, Swift.String(function.count),
-                                    function.file, function.state == .absent ? "" : Swift.String(function.line),
+                                    function.target, function.name, function.state.rawValue, Swift.String(Swift.Int(clamping: function.count)),
+                                    function.file, function.state == .absent ? "" : Swift.String(function.line.underlying),
                                 ],
                                 link: nil
                             )

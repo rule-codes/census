@@ -3,7 +3,6 @@
     import SQL_Macros
 
     extension Census_Schema {
-        /// Version 1: revisions, runs and their members, and every fact of a revision of a revision.
         enum Version1 {}
     }
 

@@ -11,10 +11,6 @@
     import Time
 
     extension Census.Revision.Facts {
-        /// An invented repository `<organization>/<name>` at `commit`, stating `class` when one is given, with one row
-        /// of every kind of fact, holding one package with a library named for each of
-        /// `products`, a regular target for each of `targets`, a test target, a dependency on each of `dependencies`
-        /// (as `owner/name`), and a public struct at each of `types` in its first target.
         public static func invented(
             organization: GitHub.Owner.Login,
             name: GitHub.Repository.Name,
@@ -43,9 +39,6 @@
             return facts
         }
 
-        /// Adds an invented package to the repository, with one row of every kind of fact: a library named for each of
-        /// `products`, a regular target for each of `targets`, a test target, a dependency on each of `dependencies`, and
-        /// a public struct at each of `types` in its first target. A nested package is held at its own path.
         public mutating func hold(
             _ held: Census.Package,
             dependencies: [GitHub.Repository.Slug] = [],
@@ -81,7 +74,6 @@
             references += types.map { .init(package: package, target: first, written: .init(chain: $0)) }
         }
 
-        /// Puts each target dependency on a product of `provider` behind a trait named for it: the edge it makes is gated.
         public mutating func gate(_ provider: Package::Package.Name) {
             requirements = requirements.map { dependency in
                 guard dependency.provider == provider else { return dependency }
@@ -99,8 +91,6 @@
     }
 
     extension Census.Revision.Facts {
-        /// An invented library `rule-codes/<name>` with `targets`, a library for each of `products` (by default one for
-        /// each target), and each target in `gated` wholly behind the traits it names, which the package declares.
         static func library(
             _ name: GitHub.Repository.Name,
             targets: [Package::Package.Target.Name],
@@ -123,8 +113,6 @@
             return facts
         }
 
-        /// An invented package `rule-codes/<name>` whose first target takes `product` of `provider`, asking it for
-        /// `traits`, and that depends on each repository of `above` in rule-codes as well.
         static func consumer(
             _ name: GitHub.Repository.Name,
             takes product: String,

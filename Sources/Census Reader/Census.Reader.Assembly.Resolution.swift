@@ -6,19 +6,14 @@
     internal import Tagged
 
     extension Census.Reader.Assembly {
-        /// Resolves the run's references against the types its targets declare. What it finds depends on every
-        /// repository read together, so it is the run's and no revision's.
         struct Resolution {
             let assembly: Census.Reader.Assembly
             let graph: Graph
-            /// Each declared path with the index of its declaring target, in the order the declarations are read.
             let declarations: [(path: Census.Declaration.Path, target: Swift.Int)]
         }
     }
 
     extension Census.Reader.Assembly.Resolution {
-        /// The resolved and the unresolved references of `written`: each reference with the index of its target, in
-        /// the order of the targets.
         func links(
             of written: [(target: Swift.Int, reference: Census.Reference)]
         ) -> (resolved: [Census.Reference.Resolved], unresolved: [Census.Reference.Unresolved]) {
@@ -47,8 +42,6 @@
                 }
                 let from = reference.from.components
                 let chain = reference.written.chain.components
-                // WHY: inside an extension the extended type's generic parameters
-                // are in scope too, though the extension does not declare them.
                 var generic = reference.isGeneric
                 if !generic, reference.written.module.isEmpty, let first = chain.first, !from.isEmpty {
                     generic = (1...from.count).contains { length in

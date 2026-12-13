@@ -4,8 +4,6 @@
     import Tagged
 
     extension Census.Store {
-        /// What makes a clean revision the same revision: its repository, its head, and the version of the reader
-        /// that read it.
         struct Key: Hashable {
             let repository: String
             let head: String

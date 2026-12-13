@@ -6,7 +6,6 @@
 
     @Suite
     struct `Census.Reader.Resolver Tests` {
-        // Targets: 0 Picture, 1 App (sees 0), 2 Other (declares Picture.Color too), 3 Coder.
         let resolver = Census.Reader.Resolver(
             declarations: [
                 (["Picture"], 0),

@@ -2,10 +2,8 @@ public import GitHub
 public import Tagged
 
 extension Census {
-    /// A repository of the fleet, as the inventory found it.
     public struct Repository: Hashable, Sendable {
         public let id: ID
-        /// Where it is published, when it has an origin.
         public let origin: GitHub.Repository.Slug?
         public let organization: GitHub.Owner.Login
 
@@ -18,6 +16,5 @@ extension Census {
 }
 
 extension Census.Repository {
-    /// A repository's path under the root the inventory walked, such as `rule-codes/alpha`.
     public typealias ID = Tagged<Census.Repository, String>
 }

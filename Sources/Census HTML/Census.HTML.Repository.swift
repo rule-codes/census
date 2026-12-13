@@ -4,8 +4,6 @@
     public import HTML
 
     extension Census.HTML {
-        /// The page of one repository: where it is held, when it is placed, its work list, then its latest checks and
-        /// lint counts, so a repository whose latest check is red reads as red here.
         public struct Repository: Sendable {
             let worklist: Worklist
             let checks: Checks

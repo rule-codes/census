@@ -3,7 +3,6 @@
     import Tagged
 
     extension Census.Inventory {
-        /// A table the census reads. Its raw value is the file's name without `.json`.
         public enum Table: Swift.String, CaseIterable, Hashable, Sendable {
             case repositories
             case packages

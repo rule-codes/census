@@ -6,8 +6,6 @@
     import Tagged
 
     extension Census.HTML {
-        /// The latest results of the harness: one row per repository and tool, each linked to the repository's page. A
-        /// kept change is a patch of its run, in the repository only once it was applied there.
         public struct Harness: Sendable {
             let summary: Swift.String
             let table: Table

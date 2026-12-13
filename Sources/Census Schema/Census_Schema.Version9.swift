@@ -3,7 +3,6 @@
     import SQL_Macros
 
     extension Census_Schema {
-        /// Version 9: the one line GitHub shows of a repository, kept with each revision as `description`.
         enum Version9 {}
     }
 

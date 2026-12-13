@@ -11,15 +11,6 @@
     import Version
 
     extension Census.Run.Reading {
-        /// An invented fleet in rule-codes that breaks no rule: three atoms, `alpha`, `alpha-beta` over it and `eta`, a
-        /// composition over the first two with a nested benchmark package, two more compositions, and a product of no
-        /// library's class. Each composition needs its class: `gamma` imports a platform framework where its own model
-        /// is declared, `mu` takes a package outside the fleet, and `eta-theta` takes `mu`. Its kinds are packages for a
-        /// reason: `alpha-beta` depends on an atom that depends on its parent, and `eta-theta`, a kind of an atom, on a
-        /// composition. `Alpha.Kappa` is a kind held in its parent's package. The product and the nested package do what
-        /// a rule forbids a library's root package: the rules do not ask them. It also holds what each rule must leave
-        /// alone: an internal type and a test target's type at a path another package declares, a `Test Support`
-        /// target, and a manifest that does not evaluate outside the libraries.
         public static var sound: Self {
             var alpha = Census.Laws.library(
                 .atom,
@@ -123,13 +114,6 @@
             )
         }
 
-        /// The sound fleet's first three repositories at later commits, and four more, breaking every rule at least once.
-        /// ``Unsound/findings`` lists what the rules must find in it with ``Unsound/placements``. `alpha`, `alpha-beta` and
-        /// `gamma` take each other round a cycle; `gamma` declares a path `alpha-beta` claims, and holds a manifest that
-        /// does not evaluate and one under `Tests` that is a fixture; `alpha-delta` is a kind that folds; `alpha-gamma`
-        /// is glue; `gamma` takes an atom alone, so it could be an atom; `zeta` depends on the private `secret`. It also
-        /// holds what the rules must leave alone: `alpha`, `alpha-beta`, `zeta` and `kappa` also break the one-package
-        /// rules that are `rule codes lint`'s (strata, products, secondary dependencies), which census does not ask.
         public static var unsound: Self {
             let commit = Git.Object.ID.invented(2)
             let alpha = Census.Laws.library(

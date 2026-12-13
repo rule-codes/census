@@ -7,7 +7,6 @@
     import Time
 
     extension Census.HTML {
-        /// The latest checks: one row per repository and kind, each linked to the repository's page.
         public struct Checks: Sendable {
             let summary: Swift.String
             let table: Table

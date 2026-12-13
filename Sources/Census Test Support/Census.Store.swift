@@ -6,8 +6,6 @@
     import Time
 
     extension Census.Store {
-        /// States each repository of `classes`, by `owner/name`, as a public repository of that class, as census's
-        /// inventory would before its runs are stored.
         public func state(classes: [(Swift.String, Census.Repository.Class)]) async throws(ISO.`9075`.Error) {
             let slugs = classes.compactMap { name, stated in GitHub.Repository.Slug(name).map { ($0, stated) } }
             _ = try await state(

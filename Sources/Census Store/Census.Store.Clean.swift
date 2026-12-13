@@ -13,7 +13,6 @@
 
     extension Census.Store {
 
-        /// A clean revision of a repository read, as ``ingest(_:into:on:)`` looks it up.
         @Selection
         struct Clean {
             let id: Int

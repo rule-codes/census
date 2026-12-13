@@ -6,8 +6,6 @@
     public import Tagged
 
     extension Census.Lint.Total {
-        /// The fleet's total of one tool, rule and severity after a sweep that linted, by the sweep's number; kept for
-        /// good.
         @Table("lintTotals")
         public struct Record: SQL::SQL.Table, Equatable, Sendable {
             public let sweep: Int
@@ -29,7 +27,6 @@
     }
 
     extension Census.Lint.Total {
-        /// The total a row holds; none when it names a tool or severity this build does not read.
         public init?(_ record: Record) {
             guard
                 let tool = Census.Lint.Tool(rawValue: record.tool),

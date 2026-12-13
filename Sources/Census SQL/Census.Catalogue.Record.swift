@@ -6,7 +6,6 @@
     public import Tagged
 
     extension Census.Catalogue {
-        /// One stored catalogue entry of a run, derived when the run or placements are written.
         @Table("runCatalogue")
         public struct Record: SQL::SQL.Table, Equatable, Sendable {
             public let run: Int
@@ -36,7 +35,6 @@
     }
 
     extension Census.Catalogue.Entry {
-        /// The catalogue entry a stored row holds; none when the row names a class this build does not know.
         public init?(_ record: Census.Catalogue.Record) {
             guard let stated = Census.Repository.Class(rawValue: record.class) else { return nil }
             func list(_ text: Swift.String) -> [Swift.String] {

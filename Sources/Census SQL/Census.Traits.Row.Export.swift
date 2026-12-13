@@ -4,7 +4,6 @@
     import SQL_Macros
 
     extension Census.Traits.Row {
-        /// A row of ``Census/Traits/exports(of:)``.
         @Selection
         public struct Export: SQL::SQL.Table, Equatable, Sendable {
             public let package: String

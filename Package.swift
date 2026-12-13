@@ -70,7 +70,7 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/ietf-rfc-9110", branch: "main"),
         .package(url: "https://github.com/rule-codes/github", branch: "main", traits: ["HTTPClient"]),
         .package(url: "https://github.com/rule-codes/http-client", branch: "main"),
-        .package(url: "https://github.com/rule-codes/http-router", branch: "main"),
+        .package(url: "https://github.com/rule-codes/http-router", branch: "main", traits: ["Interface"]),
         .package(url: "https://github.com/rule-codes/whatwg-url", branch: "main"),
     ],
     targets: [

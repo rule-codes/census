@@ -490,13 +490,13 @@
                             guard let repository = text(row["repository"]), let path = text(row["path"]) else {
                                 return failure("verdict \(index) names no repository and path")
                             }
-                            verdict = .init(namesake: .init(repository), path: .init(dotted: path), judgement: judgement, job: job, reason: reason)
+                            verdict = .init(namesake: .init(repository), path: .init(dotted: path), judgement: judgement, job: job.map { Census.Verdict.Job($0) }, reason: reason)
 
                         case .shape?:
                             guard let kind = Census.Declaration.Kind(rawValue: Swift.String(row["kind"])), let shape = text(row["shape"]) else {
                                 return failure("verdict \(index) names no kind and shape")
                             }
-                            verdict = .init(shape: kind, text: shape, judgement: judgement, job: job, reason: reason)
+                            verdict = .init(shape: kind, text: shape, judgement: judgement, job: job.map { Census.Verdict.Job($0) }, reason: reason)
 
                         case nil:
                             return failure("verdict \(index) names no report")

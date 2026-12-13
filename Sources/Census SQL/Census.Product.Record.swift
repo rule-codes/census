@@ -12,9 +12,7 @@
             public let revision: Int
             public let package: String
             public let name: String
-            /// `library`, `executable` or `plugin`.
             public let kind: String
-            /// How a library is linked: `automatic`, `static` or `dynamic`; none for any other kind.
             public let library: String?
             public let targets: String
 

@@ -3,7 +3,6 @@
     import Tagged
 
     extension Census.Laws {
-        /// One law a database broke.
         public struct Violation: Hashable, Sendable {
             public let law: String
             public let expected: String

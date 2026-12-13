@@ -3,7 +3,6 @@ public import Package
 public import Tagged
 
 extension Census.Reference {
-    /// A written reference no type of the run answers. Like a resolved one, it belongs to a run.
     public struct Unresolved: Hashable, Sendable {
         public let package: Census.Package.ID
         public let target: Package::Package.Target.Name

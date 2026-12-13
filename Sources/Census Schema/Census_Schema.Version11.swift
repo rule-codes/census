@@ -3,9 +3,6 @@
     import SQL_Macros
 
     extension Census_Schema {
-        /// Version 11: where each repository is held, `placements`: its owner, lowercased, and name, whether it is
-        /// public, whether it is archived, and the class it states. One row per repository, unique by owner and name; a
-        /// listing replaces the rows of each owner it names. It names no revision or run: pruning leaves it.
         enum Version11 {}
     }
 

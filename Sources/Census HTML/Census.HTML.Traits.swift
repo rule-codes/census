@@ -4,8 +4,6 @@
     import Tagged
 
     extension Census.HTML {
-        /// The trait sets of one repository's manifests: one row per manifest and dependency, with the traits it names,
-        /// what it has to name, and what it names without need.
         public struct Traits: Sendable {
             let summary: Swift.String
             let table: Table

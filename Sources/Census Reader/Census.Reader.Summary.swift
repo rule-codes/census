@@ -2,7 +2,6 @@
     public import Census
 
     extension Census.Reader {
-        /// What one run found, in counts.
         public struct Summary: Sendable {
             public var repositories = 0
             public var packages = 0

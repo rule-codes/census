@@ -6,7 +6,6 @@
     public import Time
 
     extension Census.Sweep {
-        /// A sweep's row, kept for good: its number, kind, run, times, toolchain and how many results it gave.
         @Table("sweeps")
         public struct Record: SQL::SQL.Table, Equatable, Sendable {
             public let id: Int
@@ -40,7 +39,6 @@
     }
 
     extension Census.Sweep.Held {
-        /// The sweep a row holds, without its jobs and totals; none when the row names a kind this build does not read.
         public init?(_ record: Census.Sweep.Record) {
             guard
                 let kind = Census.Check.Kind(rawValue: record.kind),

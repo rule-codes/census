@@ -4,7 +4,6 @@
     import SQL_Macros
 
     extension Census.Traits.Row {
-        /// A row of ``Census/Traits/requirements(of:)``.
         @Selection
         public struct Requirement: SQL::SQL.Table, Equatable, Sendable {
             public let package: String

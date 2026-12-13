@@ -2,28 +2,11 @@
     public import Census
 
     extension Census.Reader {
-        /// Resolves written type chains against declared types, as Swift's
-        /// lexical lookup does, by syntax and the target graph alone.
-        ///
-        /// The candidates are the declarations of the targets a referencing
-        /// target can see. The chain is tried relative to each enclosing scope,
-        /// innermost first; the first scope in which its first component names a
-        /// visible type, or a visible namespace (the extended type of an
-        /// extension that declares types, such as `Swift.String`), wins, and the
-        /// chain is then extended to its longest declared prefix. A typealias is
-        /// recorded, not followed. A `Module::` selector is dropped, and so is a
-        /// plain leading module name that names no visible type. Declared paths
-        /// that begin with such a module name are also known without it, so
-        /// `Swift.String.Coder`, `Swift::String.Coder` and `String.Coder` meet.
         public struct Resolver: Sendable {
             let index: [Swift.String: [Candidate]]
             let prefixes: [Swift.String: Swift.Set<Swift.Int>]
             let modules: Swift.Set<Swift.String>
 
-            /// - Parameters:
-            ///   - declarations: each declared path with its declaring target.
-            ///   - modules: the module names known: every target's module name,
-            ///     every imported module, `Swift`.
             public init(
                 declarations: [(path: Census.Declaration.Path, target: Swift.Int)],
                 modules: Swift.Set<Swift.String>
@@ -41,7 +24,6 @@
                     }
                     for key in keys {
                         let joined = key.joined(separator: ".")
-                        // WHY: one candidate per spelling and target, the first declared kept: two paths can read alike.
                         let known = index[joined]?.contains {
                             $0.target == candidate.target && $0.path.description == candidate.path.description
                         }
@@ -61,7 +43,6 @@
     }
 
     extension Census.Reader.Resolver {
-        /// Resolves `chain`, written inside `from`, for a target that sees `visible`.
         func resolve(
             chain written: [Swift.String],
             module: Swift.String = "",
@@ -109,7 +90,6 @@
             lhs.count < rhs.count ? lhs.contains(where: rhs.contains) : rhs.contains(where: lhs.contains)
         }
 
-        /// One candidate per declaring target, the first declared path kept.
         static func perTarget(_ candidates: [Census.Reader.Candidate]) -> [Census.Reader.Candidate] {
             var seen = Swift.Set<Swift.Int>()
             return candidates.filter { seen.insert($0.target).inserted }.sorted { $0.target < $1.target }

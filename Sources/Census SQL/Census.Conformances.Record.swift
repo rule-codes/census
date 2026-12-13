@@ -1,4 +1,5 @@
 #if SQL
+    import Cardinal
     public import Census
     import Git
     public import SQL
@@ -25,7 +26,7 @@
                 run = conformances.run
                 at = conformances.at
                 state = conformances.state.rawValue
-                types = conformances.types
+                types = Int(clamping: conformances.types)
             }
         }
     }

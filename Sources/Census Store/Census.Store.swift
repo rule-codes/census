@@ -2,8 +2,8 @@
     public import Cardinal
     public import Census
     import Census_Rules
-    import Census_SQL
     import Census_Schema
+    import Census_SQL
     import Git
     public import GitHub
     public import ISO_9075_Call_Level_Interface
@@ -299,7 +299,7 @@
             if kept < runs.count {
                 let oldest = runs[kept - 1]
                 try proceed()
-                try Census.Rules<Database>.pruneDerived(before: oldest, on: connection)
+                try Census.Rules<Database>.prune(before: Census.Run.ID(oldest), on: connection)
                 try proceed()
                 try #sql(
                     """
@@ -370,7 +370,7 @@
             carrying run: Census.Run.ID?,
             within fleet: Swift.Set<Census.Repository.ID>? = nil
         ) async throws(ISO.`9075`.Error) -> Census.Run.Ingestion {
-            try await database.write { connection throws(ISO.`9075`.Error) in
+            try await database.write { connection throws(ISO.`9075`.Error) -> Census.Run.Ingestion in
                 try Self.ingest(reading, carrying: run, within: fleet, on: connection)
             }
         }
@@ -436,7 +436,7 @@
             joining: Census.Run.Joining,
             within fleet: Swift.Set<Census.Repository.ID>? = nil
         ) async throws(ISO.`9075`.Error) -> Census.Run.Ingestion {
-            try await database.write { connection throws(ISO.`9075`.Error) in
+            try await database.write { connection throws(ISO.`9075`.Error) -> Census.Run.Ingestion in
                 try Self.ingest(reading, joining: joining, within: fleet, on: connection)
             }
         }
@@ -587,7 +587,7 @@
             kind: Census.Check.Kind? = nil,
             state: Census.Check.State? = nil
         ) async throws(ISO.`9075`.Error) -> [Census.Check] {
-            try await database.read { connection throws(ISO.`9075`.Error) in
+            try await database.read { connection throws(ISO.`9075`.Error) -> [Census.Check] in
                 try Self.checks(repository: repository, kind: kind, state: state, on: connection)
             }
         }
@@ -618,7 +618,7 @@
             repository: Census.Repository.ID? = nil,
             tool: Census.Lint.Tool? = nil
         ) async throws(ISO.`9075`.Error) -> [Census.Lint] {
-            try await database.read { connection throws(ISO.`9075`.Error) in
+            try await database.read { connection throws(ISO.`9075`.Error) -> [Census.Lint] in
                 try Self.lint(repository: repository, tool: tool, on: connection)
             }
         }
@@ -738,7 +738,7 @@
             repository: Census.Repository.ID? = nil,
             tool: Swift.String? = nil
         ) async throws(ISO.`9075`.Error) -> [Census.Harness.Result] {
-            try await database.read { connection throws(ISO.`9075`.Error) in
+            try await database.read { connection throws(ISO.`9075`.Error) -> [Census.Harness.Result] in
                 try Census.Harness.Result.Record.fetch.all(connection)
                     .filter { row in
                         (repository.map { row.repository == $0.underlying.lowercased() } ?? true) && (tool.map { row.tool == $0 } ?? true)
@@ -939,7 +939,7 @@
             sweep: Census.Sweep.ID? = nil,
             limit: Cardinal = 60
         ) async throws(ISO.`9075`.Error) -> [Census.Sweep.Held] {
-            try await database.read { connection throws(ISO.`9075`.Error) in
+            try await database.read { connection throws(ISO.`9075`.Error) -> [Census.Sweep.Held] in
                 if let sweep {
                     guard
                         let row = try Census.Sweep.Record.where({ $0.id.eq(sweep.underlying) }).fetch.one(connection),
@@ -968,7 +968,7 @@
             repository: Census.Repository.ID,
             kind: Census.Check.Kind? = nil
         ) async throws(ISO.`9075`.Error) -> [Census.Result] {
-            try await database.read { connection throws(ISO.`9075`.Error) in
+            try await database.read { connection throws(ISO.`9075`.Error) -> [Census.Result] in
                 let rows = try Census.Result.Record.where { $0.repository.eq(repository.underlying.lowercased()) }.fetch.all(connection)
                 var sweeps: [Swift.Int: Census.Sweep.Held] = [:]
                 for id in Swift.Set(rows.map(\.sweep)) {
@@ -985,7 +985,7 @@
         }
 
         public func signals(repository: Census.Repository.ID? = nil) async throws(ISO.`9075`.Error) -> [Census.Signal.Found] {
-            try await database.read { connection throws(ISO.`9075`.Error) in
+            try await database.read { connection throws(ISO.`9075`.Error) -> [Census.Signal.Found] in
                 let rows: [Census.Signal.Record] =
                     if let repository {
                         try Census.Signal.Record.where { $0.repository.eq(repository.underlying.lowercased()) }.fetch.all(connection)
@@ -1005,7 +1005,7 @@
             repository: Census.Repository.ID,
             kind: Census.Check.Kind? = nil
         ) async throws(ISO.`9075`.Error) -> [Census.Result.Day] {
-            try await database.read { connection throws(ISO.`9075`.Error) in
+            try await database.read { connection throws(ISO.`9075`.Error) -> [Census.Result.Day] in
                 try Census.Result.Day.Record.where { $0.repository.eq(repository.underlying.lowercased()) }
                     .fetch.all(connection)
                     .compactMap(Census.Result.Day.init)
@@ -1019,7 +1019,7 @@
             tool: Census.Lint.Tool? = nil,
             rule: Swift.String? = nil
         ) async throws(ISO.`9075`.Error) -> [Census.Lint.Count] {
-            try await database.read { connection throws(ISO.`9075`.Error) in
+            try await database.read { connection throws(ISO.`9075`.Error) -> [Census.Lint.Count] in
                 let rows: [Census.Lint.Count.Record] =
                     if let repository {
                         try Census.Lint.Count.Record.where { $0.repository.eq(repository.underlying.lowercased()) }.fetch.all(connection)
@@ -1081,7 +1081,7 @@
         }
 
         public func judge(_ verdicts: [Census.Verdict], at: Time.Instant) async throws(ISO.`9075`.Error) -> Cardinal {
-            try await database.write { connection throws(ISO.`9075`.Error) in
+            try await database.write { connection throws(ISO.`9075`.Error) -> Cardinal in
                 try Self.judge(verdicts, at: at, on: connection)
             }
         }
@@ -1110,7 +1110,7 @@
             placing placements: [Census.Placement] = [],
             at: Time.Instant
         ) async throws(ISO.`9075`.Error) -> Swift.Result<Cardinal, Census.Repository.Statement.Refusal> {
-            try await database.write { connection throws(ISO.`9075`.Error) in
+            try await database.write { connection throws(ISO.`9075`.Error) -> Swift.Result<Cardinal, Census.Repository.Statement.Refusal> in
                 try Self.state(statements, placing: placements, at: at, on: connection)
             }
         }
@@ -1161,7 +1161,7 @@
             on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
         ) throws(ISO.`9075`.Error) {
             try proceed()
-            try Census.Rules<Database>.clearDerived(on: connection)
+            try Census.Rules<Database>.clear(on: connection)
             if let latest = try Census.Rules<Database>.latest(on: connection) {
                 try proceed()
                 try Census.Rules<Database>.derive(run: latest, on: connection)
@@ -1189,7 +1189,7 @@
             owner: GitHub.Owner.Login? = nil,
             repository: Census.Repository.ID? = nil
         ) async throws(ISO.`9075`.Error) -> [Census.Placement] {
-            try await database.read { connection throws(ISO.`9075`.Error) in
+            try await database.read { connection throws(ISO.`9075`.Error) -> [Census.Placement] in
                 try Census.Placement.Record.fetch.all(connection)
                     .compactMap(Census.Placement.init)
                     .filter { placement in
@@ -1205,9 +1205,504 @@
         }
 
         public func placed() async throws(ISO.`9075`.Error) -> Int64? {
-            try await database.read { connection throws(ISO.`9075`.Error) in
+            try await database.read { connection throws(ISO.`9075`.Error) -> Int64? in
                 try Census.Placement.Record.select { $0.at.max() }.fetch.one(connection).flatMap { $0 }.map(\.seconds)
             }
+        }
+    }
+
+    extension Census.Store {
+        static func replaceAllocations(
+            of sweep: Census.Sweep,
+            on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
+        ) throws(ISO.`9075`.Error) {
+            var repositories = Swift.Set(sweep.gates.filter { $0.kind == .allocations }.map { $0.repository.underlying.lowercased() })
+            repositories.formUnion(sweep.counts.map { $0.repository.underlying.lowercased() })
+            repositories.formUnion(sweep.uncounted.map { $0.repository.underlying.lowercased() })
+            for repository in repositories.sorted() {
+                try proceed()
+                let counted = try Census.Allocation.Count.Record.where { $0.repository.eq(repository) }.select { $0.at.max() }
+                    .fetch.one(connection).flatMap { $0 }
+                let uncounted = try Census.Allocation.Uncounted.Record.where { $0.repository.eq(repository) }.select { $0.at.max() }
+                    .fetch.one(connection).flatMap { $0 }
+                let checked = try Census.Check.Record.where { $0.repository.eq(repository) && $0.kind.eq(Census.Check.Kind.allocations.rawValue) }
+                    .select { $0.at.max() }
+                    .fetch.one(connection).flatMap { $0 }
+                let latest = [counted, uncounted, checked].compactMap { $0 }.map(\.seconds).max()
+                if let latest, latest > sweep.at.seconds { continue }
+                try #sql(
+                    """
+                    DELETE FROM \(Census.Allocation.Count.Record.self) WHERE "repository" = \(bind: repository)
+                    """,
+                    as: Void.self
+                )
+                .execute(connection)
+                try #sql(
+                    """
+                    DELETE FROM \(Census.Allocation.Uncounted.Record.self) WHERE "repository" = \(bind: repository)
+                    """,
+                    as: Void.self
+                )
+                .execute(connection)
+                try insert(
+                    sweep.counts.filter { $0.repository.underlying.lowercased() == repository }.map(Census.Allocation.Count.Record.init),
+                    on: connection
+                )
+                try insert(
+                    sweep.uncounted.filter { $0.repository.underlying.lowercased() == repository }.map(Census.Allocation.Uncounted.Record.init),
+                    on: connection
+                )
+            }
+        }
+
+        static func replaceHops(
+            of sweep: Census.Sweep,
+            on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
+        ) throws(ISO.`9075`.Error) {
+            var repositories = Swift.Set(sweep.gates.filter { $0.kind == .hops }.map { $0.repository.underlying.lowercased() })
+            repositories.formUnion(sweep.hops.map { $0.repository.underlying.lowercased() })
+            for repository in repositories.sorted() {
+                try proceed()
+                let counted = try Census.Hop.Count.Record.where { $0.repository.eq(repository) }.select { $0.at.max() }
+                    .fetch.one(connection).flatMap { $0 }
+                let checked = try Census.Check.Record.where { $0.repository.eq(repository) && $0.kind.eq(Census.Check.Kind.hops.rawValue) }
+                    .select { $0.at.max() }
+                    .fetch.one(connection).flatMap { $0 }
+                let latest = [counted, checked].compactMap { $0 }.map(\.seconds).max()
+                if let latest, latest > sweep.at.seconds { continue }
+                try #sql(
+                    """
+                    DELETE FROM \(Census.Hop.Count.Record.self) WHERE "repository" = \(bind: repository)
+                    """,
+                    as: Void.self
+                )
+                .execute(connection)
+                try insert(
+                    sweep.hops.filter { $0.repository.underlying.lowercased() == repository }.map(Census.Hop.Count.Record.init),
+                    on: connection
+                )
+            }
+        }
+
+        public func allocations(repository: Census.Repository.ID? = nil) async throws(ISO.`9075`.Error) -> Census.Allocations {
+            try await database.read { connection throws(ISO.`9075`.Error) -> Census.Allocations in
+                let name = repository?.underlying.lowercased()
+                let countRows: [Census.Allocation.Count.Record]
+                let uncountedRows: [Census.Allocation.Uncounted.Record]
+                let hopRows: [Census.Hop.Count.Record]
+                if let name {
+                    countRows = try Census.Allocation.Count.Record.where { $0.repository.eq(name) }.fetch.all(connection)
+                    uncountedRows = try Census.Allocation.Uncounted.Record.where { $0.repository.eq(name) }.fetch.all(connection)
+                    hopRows = try Census.Hop.Count.Record.where { $0.repository.eq(name) }.fetch.all(connection)
+                } else {
+                    countRows = try Census.Allocation.Count.Record.fetch.all(connection)
+                    uncountedRows = try Census.Allocation.Uncounted.Record.fetch.all(connection)
+                    hopRows = try Census.Hop.Count.Record.fetch.all(connection)
+                }
+                let counts = countRows.compactMap(Census.Allocation.Count.init)
+                let uncounted = uncountedRows.compactMap(Census.Allocation.Uncounted.init)
+                func precedes(_ first: [Swift.String], _ second: [Swift.String]) -> Swift.Bool {
+                    for (a, b) in zip(first, second) where a != b { return a.utf8.lexicographicallyPrecedes(b.utf8) }
+                    return false
+                }
+                return Census.Allocations(
+                    counts: counts.sorted { precedes([$0.repository.underlying, $0.target, $0.call], [$1.repository.underlying, $1.target, $1.call]) },
+                    uncounted: uncounted.sorted {
+                        precedes([$0.repository.underlying, $0.reason, $0.target, $0.declaration], [$1.repository.underlying, $1.reason, $1.target, $1.declaration])
+                    },
+                    hops: hopRows.compactMap(Census.Hop.Count.init).sorted { $0.repository.underlying.utf8.lexicographicallyPrecedes($1.repository.underlying.utf8) }
+                )
+            }
+        }
+
+        public func readiness(of repositories: [Census.Repository.ID]) async throws(ISO.`9075`.Error) -> [Census.Readiness] {
+            try await database.read { connection throws(ISO.`9075`.Error) -> [Census.Readiness] in
+                var heads: [Swift.String: Git.Object.ID] = [:]
+                var texts: [Swift.String: Swift.String] = [:]
+                for (repository, head) in try Self.heads(on: connection) {
+                    if let id = Git.Object.ID(rawValue: head) {
+                        heads[repository.underlying.lowercased()] = id
+                        texts[repository.underlying.lowercased()] = head
+                    }
+                }
+                let asked = repositories.compactMap { texts[$0.underlying.lowercased()] }
+                var checks: [Swift.String: [Census.Check]] = [:]
+                var lint: [Swift.String: [Census.Lint]] = [:]
+                var start = asked.startIndex
+                while start < asked.endIndex {
+                    let end = min(start + Self.batch, asked.endIndex)
+                    let named = asked[start..<end].map { head -> ISO.`9075`.Fragment in "\(bind: head)" }.joined(separator: ", ")
+                    let checkRows = try #sql(
+                        """
+                        SELECT c."repository", c."head", c."kind", c."state", c."since", c."detail", c."run", c."at"
+                        FROM \(Census.Check.Record.self) c WHERE c."head" IN (\(named))
+                        """,
+                        as: Census.Check.Record.self
+                    )
+                    .fetch.all(connection)
+                    for check in checkRows.compactMap(Census.Check.init) {
+                        checks[check.repository.underlying.lowercased(), default: []].append(check)
+                    }
+                    let lintRows = try #sql(
+                        """
+                        SELECT l."repository", l."head", l."tool", l."measured", l."findings", l."notes", l."run", l."at"
+                        FROM \(Census.Lint.Record.self) l WHERE l."head" IN (\(named))
+                        """,
+                        as: Census.Lint.Record.self
+                    )
+                    .fetch.all(connection)
+                    for count in lintRows.compactMap(Census.Lint.init) {
+                        lint[count.repository.underlying.lowercased(), default: []].append(count)
+                    }
+                    start = end
+                }
+                return repositories.map { repository in
+                    let key = repository.underlying.lowercased()
+                    return Census.Readiness(repository: repository, head: heads[key], checks: checks[key] ?? [], lint: lint[key] ?? [])
+                }
+            }
+        }
+    }
+
+    extension Census.Store {
+        public func built(kind: Census.Check.Kind, limit: Cardinal = 60) async throws(ISO.`9075`.Error) -> [Census.Sweep.Built] {
+            try await database.read { connection throws(ISO.`9075`.Error) -> [Census.Sweep.Built] in
+                let sweeps = try Census.Sweep.Record.where { $0.kind.eq(kind.rawValue) }.fetch.all(connection)
+                    .compactMap(Census.Sweep.Held.init)
+                    .sorted { $0.id.underlying > $1.id.underlying }
+                    .prefix(Swift.Int(clamping: limit))
+                var built: [Census.Sweep.Built] = []
+                for sweep in sweeps {
+                    let rows = try Census.Result.Record.where { $0.sweep.eq(sweep.id.underlying) }.fetch.all(connection)
+                    built.append(.init(sweep: sweep, results: rows.compactMap { Census.Result($0, of: sweep) }))
+                }
+                return built
+            }
+        }
+    }
+
+    extension Census.Store {
+        public func candidacy(of repositories: [Census.Repository.ID]) async throws(ISO.`9075`.Error) -> [Census.Candidacy] {
+            try await database.read { connection throws(ISO.`9075`.Error) -> [Census.Candidacy] in
+                var heads: [Swift.String: Git.Object.ID] = [:]
+                var read: [Swift.String: Swift.String] = [:]
+                for (repository, head) in try Self.heads(on: connection) {
+                    guard let id = Git.Object.ID(rawValue: head) else { continue }
+                    heads[repository.underlying.lowercased()] = id
+                    read[repository.underlying.lowercased()] = head
+                }
+                let asked = repositories.compactMap { repository -> (name: Swift.String, head: Swift.String)? in
+                    let name = repository.underlying.lowercased()
+                    return read[name].map { (name, $0) }
+                }
+                let verdicts = Census.Check.State.allCases.filter(\.isVerdict)
+                    .map { state -> ISO.`9075`.Fragment in "\(bind: state.description)" }
+                    .joined(separator: ", ")
+                var checks: [Swift.String: [Census.Check]] = [:]
+                var lint: [Swift.String: [Census.Lint]] = [:]
+                var start = asked.startIndex
+                while start < asked.endIndex {
+                    try Self.proceed()
+                    let end = min(start + Self.batch, asked.endIndex)
+                    let named = asked[start..<end].map { each -> ISO.`9075`.Fragment in "\(bind: each.name)" }.joined(separator: ", ")
+                    let headed = asked[start..<end].map { each -> ISO.`9075`.Fragment in "\(bind: each.head)" }.joined(separator: ", ")
+                    let checkRows = try #sql(
+                        """
+                        SELECT c."repository", c."head", c."kind", c."state", c."since", c."detail", c."run", c."at"
+                        FROM \(Census.Check.Record.self) c
+                        WHERE c."repository" IN (\(named)) AND c."state" IN (\(verdicts)) AND c."at" = (
+                            SELECT MAX(l."at") FROM \(Census.Check.Record.self) l
+                            WHERE l."repository" = c."repository" AND l."kind" = c."kind" AND l."state" IN (\(verdicts))
+                        )
+                        UNION
+                        SELECT c."repository", c."head", c."kind", c."state", c."since", c."detail", c."run", c."at"
+                        FROM \(Census.Check.Record.self) c WHERE c."head" IN (\(headed))
+                        """,
+                        as: Census.Check.Record.self
+                    )
+                    .fetch.all(connection)
+                    for check in checkRows.compactMap(Census.Check.init) {
+                        checks[check.repository.underlying.lowercased(), default: []].append(check)
+                    }
+                    let lintRows = try #sql(
+                        """
+                        SELECT l."repository", l."head", l."tool", l."measured", l."findings", l."notes", l."run", l."at"
+                        FROM \(Census.Lint.Record.self) l WHERE l."head" IN (\(headed))
+                        """,
+                        as: Census.Lint.Record.self
+                    )
+                    .fetch.all(connection)
+                    for count in lintRows.compactMap(Census.Lint.init) {
+                        lint[count.repository.underlying.lowercased(), default: []].append(count)
+                    }
+                    start = end
+                }
+                return repositories.map { repository in
+                    let key = repository.underlying.lowercased()
+                    return Census.Candidacy(repository: repository, head: heads[key], checks: checks[key] ?? [], lint: lint[key] ?? [])
+                }
+            }
+        }
+
+        public func request(_ requests: [Census.Check.Request]) async throws(ISO.`9075`.Error) -> Cardinal {
+            let rows = requests.map(Census.Check.Request.Record.init)
+            return try await database.write { connection throws(ISO.`9075`.Error) -> Cardinal in
+                let held = Swift.Set(try Census.Check.Request.Record.fetch.all(connection).map { "\($0.repository)\u{0}\($0.head)\u{0}\($0.kind)" })
+                var seen = held
+                let new = rows.filter { seen.insert("\($0.repository)\u{0}\($0.head)\u{0}\($0.kind)").inserted }
+                try Self.insert(new, on: connection)
+                return Cardinal(Swift.UInt(new.count))
+            }
+        }
+
+        public func requests() async throws(ISO.`9075`.Error) -> [Census.Check.Request] {
+            try await database.read { connection throws(ISO.`9075`.Error) in
+                try Census.Check.Request.Record.fetch.all(connection).compactMap(Census.Check.Request.init).sorted { $0.at.seconds < $1.at.seconds }
+            }
+        }
+    }
+
+    extension Census.Store {
+        public func record(_ coverage: Census.Coverage) async throws(ISO.`9075`.Error) -> Cardinal {
+            try await database.write { connection throws(ISO.`9075`.Error) in try Self.record(coverage, on: connection) }
+        }
+
+        public static func record(
+            _ coverage: Census.Coverage,
+            on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
+        ) throws(ISO.`9075`.Error) -> Cardinal {
+            let held = Census.Coverage.Record(coverage)
+            let repository = held.repository
+            let later = try Census.Coverage.Record.where { $0.repository.eq(repository) && $0.at.gt(held.at) }.fetch.count(connection)
+            guard later == 0 else { return 0 }
+            try Census.Coverage.Record.where { $0.repository.eq(repository) }.delete().execute(connection)
+            try Census.Coverage.Function.Record.where { $0.repository.eq(repository) }.delete().execute(connection)
+            try Census.Coverage.Record.insert { held }.execute(connection)
+            let rows = coverage.functions.enumerated().map {
+                Census.Coverage.Function.Record($0.element, of: coverage.repository, at: Cardinal(UInt($0.offset)))
+            }
+            var start = rows.startIndex
+            while start < rows.endIndex {
+                let end = min(start + batch, rows.endIndex)
+                try Census.Coverage.Function.Record.insert { Swift.Array(rows[start..<end]) }.execute(connection)
+                start = end
+            }
+            return Cardinal(UInt(rows.count))
+        }
+
+        public func coverage(repository: Census.Repository.ID) async throws(ISO.`9075`.Error) -> Census.Coverage? {
+            try await database.read { connection throws(ISO.`9075`.Error) -> Census.Coverage? in
+                try Self.coverage(repository: repository, on: connection)
+            }
+        }
+
+        public static func coverage(
+            repository: Census.Repository.ID,
+            on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
+        ) throws(ISO.`9075`.Error) -> Census.Coverage? {
+            let key = repository.underlying.lowercased()
+            let rows = try Census.Coverage.Record.where { $0.repository.eq(key) }.fetch.all(connection)
+            guard let held = rows.first, let head = Git.Object.ID(rawValue: held.head),
+                let state = Census.Check.State(rawValue: held.state)
+            else { return nil }
+            let functions = try Census.Coverage.Function.Record.where { $0.repository.eq(key) }
+                .order(by: \.ordinal)
+                .fetch.all(connection)
+                .compactMap(Census.Coverage.Function.init)
+            return Census.Coverage(
+                repository: repository,
+                head: head,
+                platform: held.platform,
+                run: held.run,
+                at: held.at,
+                state: state,
+                lines: .init(total: Cardinal(UInt(max(0, held.lines))), executed: Cardinal(UInt(max(0, held.executedLines)))),
+                passed: held.passed,
+                functions: functions
+            )
+        }
+    }
+
+    extension Census.Store {
+        public func record(_ conformances: Census.Conformances) async throws(ISO.`9075`.Error) -> Cardinal {
+            try await database.write { connection throws(ISO.`9075`.Error) in try Self.record(conformances, on: connection) }
+        }
+
+        public static func record(
+            _ conformances: Census.Conformances,
+            on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
+        ) throws(ISO.`9075`.Error) -> Cardinal {
+            let held = Census.Conformances.Record(conformances)
+            let repository = held.repository
+            let later = try Census.Conformances.Record.where { $0.repository.eq(repository) && $0.at.gt(held.at) }.fetch.count(connection)
+            guard later == 0 else { return 0 }
+            try Census.Conformances.Record.where { $0.repository.eq(repository) }.delete().execute(connection)
+            try Census.Conformances.Answer.Record.where { $0.repository.eq(repository) }.delete().execute(connection)
+            try Census.Conformances.Record.insert { held }.execute(connection)
+            let rows = conformances.answers.enumerated().map {
+                Census.Conformances.Answer.Record($0.element, of: conformances.repository, at: Cardinal(UInt($0.offset)))
+            }
+            var start = rows.startIndex
+            while start < rows.endIndex {
+                let end = min(start + batch, rows.endIndex)
+                try Census.Conformances.Answer.Record.insert { Swift.Array(rows[start..<end]) }.execute(connection)
+                start = end
+            }
+            return Cardinal(UInt(rows.count))
+        }
+
+        public func conformances(repository: Census.Repository.ID) async throws(ISO.`9075`.Error) -> Census.Conformances? {
+            try await database.read { connection throws(ISO.`9075`.Error) -> Census.Conformances? in
+                try Self.conformances(repository: repository, on: connection)
+            }
+        }
+
+        public static func conformances(
+            repository: Census.Repository.ID,
+            on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
+        ) throws(ISO.`9075`.Error) -> Census.Conformances? {
+            let key = repository.underlying.lowercased()
+            let rows = try Census.Conformances.Record.where { $0.repository.eq(key) }.fetch.all(connection)
+            guard let held = rows.first, let head = Git.Object.ID(rawValue: held.head),
+                let state = Census.Check.State(rawValue: held.state)
+            else { return nil }
+            let answers = try Census.Conformances.Answer.Record.where { $0.repository.eq(key) }
+                .order(by: \.ordinal)
+                .fetch.all(connection)
+                .map(Census.Conformances.Answer.init)
+            return Census.Conformances(
+                repository: repository,
+                head: head,
+                platform: held.platform,
+                run: held.run,
+                at: held.at,
+                state: state,
+                types: Cardinal(UInt(max(0, held.types))),
+                answers: answers
+            )
+        }
+    }
+
+    extension Census.Store {
+        public func record(_ unused: Census.Unused) async throws(ISO.`9075`.Error) -> Cardinal {
+            try await database.write { connection throws(ISO.`9075`.Error) in try Self.record(unused, on: connection) }
+        }
+
+        public static func record(
+            _ unused: Census.Unused,
+            on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
+        ) throws(ISO.`9075`.Error) -> Cardinal {
+            let held = Census.Unused.Record(unused)
+            let repository = held.repository
+            let later = try Census.Unused.Record.where { $0.repository.eq(repository) && $0.at.gt(held.at) }.fetch.count(connection)
+            guard later == 0 else { return 0 }
+            try Census.Unused.Record.where { $0.repository.eq(repository) }.delete().execute(connection)
+            try Census.Unused.Symbol.Record.where { $0.repository.eq(repository) }.delete().execute(connection)
+            try Census.Unused.Record.insert { held }.execute(connection)
+            let rows = unused.symbols.enumerated().map {
+                Census.Unused.Symbol.Record($0.element, of: unused.repository, at: Cardinal(UInt($0.offset)))
+            }
+            var start = rows.startIndex
+            while start < rows.endIndex {
+                let end = min(start + batch, rows.endIndex)
+                try Census.Unused.Symbol.Record.insert { Swift.Array(rows[start..<end]) }.execute(connection)
+                start = end
+            }
+            return Cardinal(UInt(rows.count))
+        }
+
+        public func unused(repository: Census.Repository.ID) async throws(ISO.`9075`.Error) -> Census.Unused? {
+            try await database.read { connection throws(ISO.`9075`.Error) -> Census.Unused? in
+                try Self.unused(repository: repository, on: connection)
+            }
+        }
+
+        public static func unused(
+            repository: Census.Repository.ID,
+            on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
+        ) throws(ISO.`9075`.Error) -> Census.Unused? {
+            let key = repository.underlying.lowercased()
+            let rows = try Census.Unused.Record.where { $0.repository.eq(key) }.fetch.all(connection)
+            guard let held = rows.first, let head = Git.Object.ID(rawValue: held.head) else { return nil }
+            let symbols = try Census.Unused.Symbol.Record.where { $0.repository.eq(key) }
+                .order(by: \.ordinal)
+                .fetch.all(connection)
+                .map(Census.Unused.Symbol.init)
+            return Census.Unused(
+                repository: repository,
+                head: head,
+                platform: held.platform,
+                run: held.run,
+                at: held.at,
+                dependents: held.dependents.isEmpty ? [] : held.dependents.split(separator: "\n").map(Swift.String.init),
+                symbols: symbols
+            )
+        }
+    }
+
+    extension Census.Store {
+
+        static func track(
+            _ tracked: [Tracked],
+            at: Time.Instant,
+            on connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable
+        ) throws(ISO.`9075`.Error) {
+            for revision in tracked {
+                try proceed()
+                var held: [Swift.String: Census.Declaration.Layout] = [:]
+                for row in try Census.Declaration.Layout.where({ $0.repository.eq(revision.repository) }).fetch.all(connection) {
+                    held[key(row.package, row.path, row.requirements)] = row
+                }
+                var kept: [Swift.String: Census.Declaration.Layout] = [:]
+                for declaration in revision.declarations {
+                    let named = key(declaration.package, declaration.path, declaration.requirements)
+                    guard kept[named] == nil else { continue }
+                    kept[named] = next(held[named], declaration, repository: revision.repository, head: revision.head, at: at)
+                }
+                try #sql(
+                    """
+                    DELETE FROM \(Census.Declaration.Layout.self) WHERE "repository" = \(bind: revision.repository)
+                    """,
+                    as: Void.self
+                )
+                .execute(connection)
+                try insert(kept.values.sorted { $0.path.utf8.lexicographicallyPrecedes($1.path.utf8) }, on: connection)
+            }
+        }
+
+        static func key(_ package: Swift.String, _ path: Swift.String, _ requirements: Swift.String) -> Swift.String {
+            "\(package)\u{0}\(path)\u{0}\(requirements)"
+        }
+
+        static func next(
+            _ held: Census.Declaration.Layout?,
+            _ declaration: Census.Declaration.Record,
+            repository: Swift.String,
+            head: Swift.String,
+            at: Time.Instant
+        ) -> Census.Declaration.Layout {
+            func layout(_ layout: Swift.String, frozen: Swift.Bool, heads: Swift.Int, since: Time.Instant) -> Census.Declaration.Layout {
+                .init(
+                    repository: repository,
+                    package: declaration.package,
+                    path: declaration.path,
+                    requirements: declaration.requirements,
+                    layout: layout,
+                    isFrozen: frozen,
+                    head: head,
+                    heads: Cardinal(UInt(max(0, heads))),
+                    since: since
+                )
+            }
+            guard let held else { return layout(declaration.layout, frozen: declaration.isFrozen, heads: 1, since: at) }
+            if held.layout == declaration.layout {
+                let heads = held.head == head ? held.heads : held.heads + 1
+                return layout(held.layout, frozen: declaration.isFrozen, heads: heads, since: held.since)
+            }
+            if held.isFrozen && declaration.isFrozen {
+                return layout(held.layout, frozen: true, heads: held.heads, since: held.since)
+            }
+            return layout(declaration.layout, frozen: declaration.isFrozen, heads: 1, since: at)
         }
     }
 #endif

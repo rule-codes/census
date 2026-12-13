@@ -6,8 +6,6 @@
     import Tagged
 
     extension Census.HTML {
-        /// Whether each repository is ready for its tag: one row per repository with the head asked and what is
-        /// missing, each linked to the repository's page.
         public struct Ready: Sendable {
             let summary: Swift.String
             let table: Table

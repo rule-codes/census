@@ -2,6 +2,7 @@
     public import Census
     public import GitHub
     import GitHub_Webhook
+    public import IETF_RFC_9110
 
     extension Census.Refresh {
         public enum Hook {}
@@ -22,6 +23,64 @@
         public static func pushed(_ body: [Swift.UInt8]) -> GitHub.Repository.Slug? {
             guard let push = GitHub.Webhook.Push(body), !push.private, push.isDefault else { return nil }
             return push.repository
+        }
+    }
+
+    extension Census.Refresh.Hook {
+        public static let readings = "/hooks/census"
+
+        public static let reading = IETF.RFC.`9110`.MediaType("application", "vnd.census.reading+json")
+
+        public static let sweeps = "/hooks/census/sweeps"
+
+        public static let sweep = IETF.RFC.`9110`.MediaType("application", "vnd.census.sweep+json")
+
+        public static let plans = "/hooks/census/sweeps/plans"
+
+        public static let plan = IETF.RFC.`9110`.MediaType("application", "vnd.census.plan+json")
+
+        public static let harnesses = "/hooks/census/harness"
+
+        public static let harness = IETF.RFC.`9110`.MediaType("application", "vnd.census.harness+json")
+
+        public static let placements = "/hooks/census/placement"
+
+        public static let placement = IETF.RFC.`9110`.MediaType("application", "vnd.census.placement+json")
+
+        public static let interfaces = "/hooks/census/interface"
+
+        public static let interface = IETF.RFC.`9110`.MediaType("application", "vnd.census.interface+json")
+
+        public static let coverages = "/hooks/census/coverage"
+
+        public static let coverage = IETF.RFC.`9110`.MediaType("application", "vnd.census.coverage+json")
+
+        public static let conformances = "/hooks/census/conformances"
+
+        public static let conformance = IETF.RFC.`9110`.MediaType("application", "vnd.census.conformances+json")
+
+        public static let unused = "/hooks/census/unused"
+
+        public static let usage = IETF.RFC.`9110`.MediaType("application", "vnd.census.unused+json")
+
+        public static func limit(_ type: IETF.RFC.`9110`.MediaType?) -> Swift.Int? {
+            if type?.type == reading.type && type?.subtype == reading.subtype { return 32 << 20 }
+            if type?.type == sweep.type && type?.subtype == sweep.subtype { return 32 << 20 }
+            if type?.type == interface.type && type?.subtype == interface.subtype { return 32 << 20 }
+            if type?.type == coverage.type && type?.subtype == coverage.subtype { return 32 << 20 }
+            if type?.type == conformance.type && type?.subtype == conformance.subtype { return 32 << 20 }
+            if type?.type == usage.type && type?.subtype == usage.subtype { return 32 << 20 }
+            if type?.type == plan.type && type?.subtype == plan.subtype { return 8 << 20 }
+            if type?.type == harness.type && type?.subtype == harness.subtype { return 8 << 20 }
+            if type?.type == placement.type && type?.subtype == placement.subtype { return 8 << 20 }
+            return nil
+        }
+
+        // swift-linter:disable:next raw concept
+        // REASON: the path of a request's target, a URL's path, not a file's.
+        public static func serves(_ path: Swift.String) -> Swift.Bool {
+            path == readings || path == sweeps || path == plans || path == harnesses || path == placements || path == interfaces
+                || path == coverages || path == conformances || path == unused
         }
     }
 #endif

@@ -4,20 +4,11 @@ import Tagged
 import Time
 
 extension Census {
-    /// What the sweeps' results say is wrong with a repository on one kind of build, beside what the fleet rules find
-    /// in a run (census#8): each is an item of the work list.
     public enum Signal: String, CaseIterable, Hashable, Sendable {
-        /// Its latest result is red, or not built because a dependency does not compile.
         case red
-        /// Its latest result is red because its tests did not end in time.
         case timeout
-        /// Its latest green result's tests took longer than ``Census/Signal/limit`` seconds.
         case budget = "test budget"
-        /// Its latest green result's tests took at least ``Census/Signal/factor`` times the median of its green
-        /// results of the ``Census/Signal/window`` before it, and at least ``Census/Signal/floor`` seconds more.
         case slowdown
-        /// One of its heads has both a green result and a red one from a failing test or a test that did not end,
-        /// within the results kept.
         case occasional = "now and then"
     }
 }
@@ -27,21 +18,13 @@ extension Census.Signal: CustomStringConvertible {
 }
 
 extension Census.Signal {
-    /// The seconds a repository's tests may take: the architecture's limit. A time from a composed run is a signal,
-    /// not the measure of record.
     public static let limit: Int = 10
-    /// How many times its usual test time a slowdown takes.
     public static let factor: Int = 2
-    /// How many seconds more than its usual test time a slowdown takes, so that noise in short runs is no slowdown.
     public static let floor: Int = 30
-    /// The seconds before the latest result whose green results make the usual test time: seven days.
     public static let window: Int64 = 7 * 24 * 60 * 60
 }
 
 extension Census.Signal {
-    /// The signals of `results`, the results kept of one repository on one kind of build, in any order. The latest
-    /// result says whether it is red, timed out, over its budget or slower; all of them whether a head failed now and
-    /// then. A result that is not run says nothing.
     public static func found(in results: [Census.Result]) -> [Found] {
         let ordered = results.filter { $0.state != .notrun }.sorted { $0.at < $1.at }
         guard let latest = ordered.last else { return [] }

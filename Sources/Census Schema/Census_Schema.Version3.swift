@@ -3,11 +3,6 @@
     import SQL_Macros
 
     extension Census_Schema {
-        /// Version 3: what the sweeps found, `checks` and `lint`. Each row is one repository at one head on one kind of
-        /// build, or for one lint tool, unique by that key, so a record sent twice writes nothing new. A repository is
-        /// stored lowercased. A check's `since` is when its present state began. Neither table names a revision or a
-        /// run: pruning the runs leaves them. The index on the key's repository and kind (or tool) with `at` finds the
-        /// latest row of each repository.
         enum Version3 {}
     }
 

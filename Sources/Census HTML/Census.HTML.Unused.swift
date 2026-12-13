@@ -13,7 +13,7 @@
 
             public init(_ unused: Census.Unused) {
                 summary =
-                    Swift.String(unused.unusedNames.count) + " of " + Swift.String(unused.names.count) + " public names ("
+                    Swift.String(unused.names.unused.count) + " of " + Swift.String(unused.names.all.count) + " public names ("
                     + Swift.String(unused.unused.count) + " of " + Swift.String(unused.symbols.count)
                     + " symbols) are used by no other repository of the fleet; " + Swift.String(unused.dependents.count)
                     + (unused.dependents.count == 1 ? " dependent" : " dependents")

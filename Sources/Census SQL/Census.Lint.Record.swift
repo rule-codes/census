@@ -8,9 +8,6 @@
     public import Time
 
     extension Census.Lint {
-        /// A lint count's row, unique by repository, head and tool. Its repository is lowercased, as GitHub compares
-        /// names, so a read compares it by plain equality and its indexes serve. It names no revision and no run of the
-        /// census, so pruning the runs leaves it.
         @Table("lint")
         public struct Record: SQL::SQL.Table, Equatable, Sendable {
             public let repository: String
@@ -36,8 +33,6 @@
     }
 
     extension Census.Lint {
-        /// The count a row holds; none when the row names a head or tool this build does not read, or a negative
-        /// count.
         public init?(_ record: Record) {
             guard
                 let head = Git.Object.ID(rawValue: record.head),
@@ -59,9 +54,6 @@
     }
 
     extension Census.Lint.Record {
-        /// The latest count of each repository for each tool, as rows in no order: for each repository and tool the row
-        /// of the latest `at`, then kept when it is of `repository`, compared as GitHub compares names, and of `tool`,
-        /// each when given. A text `ORDER BY` follows the database's collation, so the caller orders.
         public static func latest(repository: Census.Repository.ID?, tool: Census.Lint.Tool?) -> SQL.Expression<Self> {
             var filters: [ISO.`9075`.Fragment] = []
             if let repository { filters.append("c.\"repository\" = \(bind: repository.underlying.lowercased())") }

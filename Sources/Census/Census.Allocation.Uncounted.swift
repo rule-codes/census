@@ -2,8 +2,6 @@ public import Git
 public import Time
 
 extension Census.Allocation {
-    /// A public declaration of a library target that the count did not count, at one head, and why: a word such as
-    /// `generic`, `refused` (the compiler refused its call) or `stopped` (its call stopped the run).
     public struct Uncounted: Hashable, Sendable {
         public let repository: Census.Repository.ID
         public let head: Git.Object.ID

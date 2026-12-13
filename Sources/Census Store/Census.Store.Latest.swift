@@ -13,7 +13,6 @@
 
     extension Census.Store {
 
-        /// How many revisions have `run` as the latest run that holds them.
         @Selection
         struct Latest {
             let run: Int

@@ -6,7 +6,6 @@
     import Tagged
 
     extension Census.HTML {
-        /// The latest lint counts: one row per repository and tool, each linked to the repository's page.
         public struct Lint: Sendable {
             let summary: Swift.String
             let table: Table

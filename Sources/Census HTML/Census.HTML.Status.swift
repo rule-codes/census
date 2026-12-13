@@ -6,7 +6,6 @@
     import HTML_CSS
 
     extension Census.HTML {
-        /// How the catalogue's libraries stand: one row per kind of check, and where the work that is left is listed.
         public struct Status: Sendable {
             let status: Census.Status
             let table: Table
@@ -32,7 +31,6 @@
     }
 
     extension Census.HTML.Status {
-        /// A count as a page shows it.
         static func number(_ count: Cardinal) -> Swift.String {
             Swift.String(Swift.Int(clamping: count))
         }

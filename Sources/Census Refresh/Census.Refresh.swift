@@ -1,5 +1,5 @@
 #if Refresh
-    import Byte
+    public import Byte
     public import Cardinal
     public import Census
     import Census_Inventory
@@ -8,12 +8,12 @@
     import GitHub_HTTP_Client
     import HTTP
     import HTTP_Client
+    import IETF_RFC_3986
+    public import IETF_RFC_9110
+    public import ISO_9075_Call_Level_Interface
+    import JSON
     import Operation
     import Operation_Walk
-    public import ISO_9075_Call_Level_Interface
-    import IETF_RFC_3986
-    import IETF_RFC_9110
-    import JSON
     import Tagged
     public import Time
 
@@ -438,7 +438,7 @@
             holding revisions: Cardinal,
             on database: Database
         ) async throws(ISO.`9075`.Error) -> Census.Run.Ingestion {
-            try await database.write { connection throws(ISO.`9075`.Error) in
+            try await database.write { connection throws(ISO.`9075`.Error) -> Census.Run.Ingestion in
                 let ingestion = try Census.Store<Database>.ingest(reading, joining: joining, within: fleet, on: connection)
                 try Census.Store<Database>.prune(keeping: kept, holding: revisions, on: connection)
                 return ingestion
@@ -519,6 +519,105 @@
             }
             say("census: the \(plan.kind) sweep \(plan.run) plans \(plan.parts.count) parts of \(plan.parts.flatMap(\.repositories).count) repositories")
             return plan
+        }
+    }
+
+    extension Census.Refresh {
+        public typealias Request = IETF.RFC.`9110`.Message.Request<[Byte]>
+        public typealias Answer = IETF.RFC.`9110`.Message.Response<[Byte]>
+
+        public func answer(
+            _ request: Request,
+            readers secret: Swift.String?,
+            onIngested: (@Sendable () -> Void)? = nil
+        ) async -> Answer? {
+            let path = request.target.reference.map { Swift.String($0.prefix { $0 != "?" }) } ?? ""
+            guard Hook.serves(path) else { return nil }
+            do throws(Failure) {
+                if path == Hook.readings, request.method == .get {
+                    return Self.json(.ok, JSON(try await self.held()))
+                }
+                guard let secret else { return Answer(status: .notFound, headers: [], content: []) }
+                guard request.method == .post else { return Answer(status: .methodNotAllowed, headers: [], content: []) }
+                let body = (request.content ?? []).map(\.bitPattern)
+                let signature = request.headers[IETF.RFC.`9110`.Field.Name(unchecked: Hook.signature)].first?.text ?? ""
+                guard Hook.verifies(signature, body: body, secret: secret) else {
+                    return Answer(status: .unauthorized, headers: [], content: [])
+                }
+                switch path {
+                case Hook.readings:
+                    let ingestion = try await self.received(body)
+                    onIngested?()
+                    return Self.json(.created, JSON(ingestion))
+
+                case Hook.sweeps:
+                    let recorded = try await self.swept(body)
+                    return Self.json(
+                        .created,
+                        .object([
+                            ("checks", .number(Swift.Int(clamping: recorded.checks))),
+                            ("lint", .number(Swift.Int(clamping: recorded.lint))),
+                        ])
+                    )
+
+                case Hook.plans:
+                    let plan = try await self.planned(body)
+                    onIngested?()
+                    return Self.json(
+                        .created,
+                        .object([
+                            ("parts", .number(plan.parts.count)),
+                            ("repositories", .number(plan.parts.flatMap(\.repositories).count)),
+                        ])
+                    )
+
+                case Hook.harnesses:
+                    let written = try await self.harnessed(body)
+                    return Self.json(.created, .object([("results", .number(Swift.Int(clamping: written)))]))
+
+                case Hook.interfaces:
+                    let written = try await self.interfaced(body)
+                    return Self.json(.created, .object([("symbols", .number(Swift.Int(clamping: written)))]))
+
+                case Hook.coverages:
+                    let written = try await self.covered(body)
+                    return Self.json(.created, .object([("functions", .number(Swift.Int(clamping: written)))]))
+
+                case Hook.conformances:
+                    let written = try await self.conformed(body)
+                    return Self.json(.created, .object([("answers", .number(Swift.Int(clamping: written)))]))
+
+                case Hook.unused:
+                    let written = try await self.unused(body)
+                    return Self.json(.created, .object([("symbols", .number(Swift.Int(clamping: written)))]))
+
+                case Hook.placements:
+                    let written = try await self.placed(body)
+                    return Self.json(.created, .object([("placed", .number(Swift.Int(clamping: written)))]))
+
+                default:
+                    return Answer(status: .notFound, headers: [], content: [])
+                }
+            } catch {
+                switch error {
+                case .document(let reason):
+                    return Self.json(.badRequest, .object([("error", .string(reason))]))
+
+                case .refused(let reason):
+                    return Self.json(.init(422), .object([("error", .string(reason))]))
+
+                case .listing, .start, .database:
+                    return Self.json(.serviceUnavailable, .object([("error", .string("the census could not be written just now"))]))
+                }
+            }
+        }
+
+        static func json(_ status: IETF.RFC.`9110`.Status, _ json: JSON) -> Answer {
+            Answer(
+                status: status,
+                headers: [IETF.RFC.`9110`.Field(name: .contentType, value: IETF.RFC.`9110`.Field.Value(unchecked: "application/json"))],
+                content: [Byte](utf8: json.serialize())
+            )
         }
     }
 #endif

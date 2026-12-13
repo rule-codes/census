@@ -3,8 +3,6 @@ public import Tagged
 public import Time
 
 extension Census.Sweep {
-    /// A sweep as the census keeps it for good: when it ran, on what, whether it was whole, and how many results it
-    /// gave; with its jobs while they are kept (90 days), and the fleet's lint totals by rule after it.
     public struct Held: Hashable, Sendable {
         public let id: ID
         public let kind: Census.Check.Kind
@@ -15,7 +13,6 @@ extension Census.Sweep {
         public let rule: String
         public let swift: String
         public let image: String
-        /// How many results it gave, and how many of them were green and red.
         public let results: Cardinal
         public let green: Cardinal
         public let red: Cardinal
@@ -57,16 +54,13 @@ extension Census.Sweep {
 }
 
 extension Census.Sweep {
-    /// A stored sweep's number, counted up from 1 in the order sweeps were recorded.
     public typealias ID = Tagged<Census.Sweep, Int>
 }
 
 extension Census.Sweep.Held {
-    /// The seconds its jobs held runners, and waited for them, summed; none without jobs.
     public var ran: Int64? { jobs.isEmpty ? nil : jobs.compactMap(\.ran).reduce(0, +) }
     public var waited: Int64? { jobs.isEmpty ? nil : jobs.compactMap(\.waited).reduce(0, +) }
 
-    /// The same sweep with `jobs` and `totals`.
     public func with(jobs: [Census.Sweep.Job], totals: [Census.Lint.Total]) -> Self {
         .init(
             id: id,

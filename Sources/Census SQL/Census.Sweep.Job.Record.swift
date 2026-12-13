@@ -7,7 +7,6 @@
     public import Time
 
     extension Census.Sweep.Job {
-        /// A job's row, by its sweep's number, kept 90 days.
         @Table("sweepJobs")
         public struct Record: SQL::SQL.Table, Equatable, Sendable {
             public let sweep: Int
@@ -47,7 +46,6 @@
     }
 
     extension Census.Sweep.Job {
-        /// The job a row holds.
         public init(_ record: Record) {
             func cardinal(_ value: Int?) -> Cardinal? { value.flatMap { UInt(exactly: $0) }.map(Cardinal.init) }
             self.init(

@@ -9,15 +9,11 @@
     internal import Time
 
     extension Census.Reader {
-        /// Turns what was read into a reading: each revision with the facts of its packages, and the run's references
-        /// resolved across them.
         struct Assembly {
             var root: Swift.String
-            /// The repositories, in the order of their paths, each with no fact yet.
             var revisions: [Census.Revision.Facts]
             var manifests: [Manifest]
             var sources: [Sources]
-            /// `(index into sources, file relative to the target directory, facts)`.
             var files: [(Swift.Int, Swift.String, Facts?)]
             var failures: [(path: Swift.String, reason: Swift.String)]
         }
@@ -43,7 +39,6 @@
                 guard let home = repositories[manifest.repository] else { throw .unversioned(manifest.path) }
                 homes.append(home)
             }
-            /// The revision that holds the facts of the target at `index`.
             func home(_ index: Swift.Int) -> Swift.Int { homes[sources[index].package] }
 
             for (manifest, home) in zip(manifests, homes) {
@@ -64,7 +59,6 @@
             for (target, _, read) in files {
                 counts[target].files += 1
                 counts[target].lines += read?.lines ?? 0
-                // WHY: a file that could not be read may hold anything, so the target is not gated.
                 gates[target].append(read?.gate ?? .open)
                 conditions[target].formUnion(read?.conditions ?? [])
             }
@@ -86,7 +80,6 @@
                 facts[home(index)].requirements += dependencies(of: index, in: graph)
             }
 
-            // WHY: imports, uses and references are counted per target; the rows of a target follow each other.
             var imports = [[Census.Import: Swift.Int]](repeating: [:], count: sources.count)
             var uses = [[Swift.String: Cardinal]](repeating: [:], count: sources.count)
             var references = [[Census.Reference: Swift.Int]](repeating: [:], count: sources.count)
@@ -108,7 +101,6 @@
                 }
             }
 
-            // WHY: declarations and members come file by file in the order of package, target and file.
             let ordered = files.sorted { left, right in
                 (manifests[sources[left.0].package].path, sources[left.0].name, left.1)
                     < (manifests[sources[right.0].package].path, sources[right.0].name, right.1)
@@ -149,7 +141,6 @@
             )
         }
 
-        /// The package of the target at `index`.
         func package(_ index: Swift.Int) -> Census.Package.ID {
             .init(manifests[sources[index].package].path)
         }
@@ -224,16 +215,12 @@
             }
         }
 
-        /// The order of a target's import rows: by module, then by how the import is spelled.
         static func precedes(_ lhs: Census.Import, _ rhs: Census.Import) -> Swift.Bool {
             let left = (lhs.module, lhs.access?.rawValue ?? "", lhs.attributes.joined(separator: ","), lhs.condition, lhs.isExported ? 1 : 0)
             let right = (rhs.module, rhs.access?.rawValue ?? "", rhs.attributes.joined(separator: ","), rhs.condition, rhs.isExported ? 1 : 0)
             return left < right
         }
 
-        /// The order of a target's reference rows: as each row reads, then by the components themselves. Two
-        /// references can read alike and differ: a name in backticks may hold dots, so `["A.B"]` and `["A", "B"]` both
-        /// read `A.B`.
         static func precedes(_ lhs: Census.Reference, _ rhs: Census.Reference) -> Swift.Bool {
             let left = (lhs.from.description, lhs.member, lhs.written.description, lhs.position, lhs.isGeneric ? 1 : 0)
             let right = (rhs.from.description, rhs.member, rhs.written.description, rhs.position, rhs.isGeneric ? 1 : 0)
@@ -255,8 +242,6 @@
             return index
         }
 
-        /// For each package, the package under the root each declared
-        /// dependency names, keyed by lowercased identity.
         func dependencyPackages() -> [[Swift.String: Swift.Int]] {
             var byPath: [Swift.String: Swift.Int] = [:]
             for (offset, manifest) in manifests.enumerated() { byPath[manifest.path] = offset }
@@ -316,8 +301,6 @@
             return Swift.String(path.dropFirst(root.count + 1))
         }
 
-        /// The name a target is imported by: every character that is not a
-        /// letter, digit or underscore becomes an underscore.
         static func moduleName(_ target: Swift.String) -> Swift.String {
             var name = Swift.String(
                 target.map { $0.isLetter || $0.isNumber || $0 == "_" ? $0 : "_" }

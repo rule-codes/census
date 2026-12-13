@@ -6,9 +6,6 @@
     public import Time
 
     extension Census.Sweep {
-        /// An invented sweep of `kind` that finished `at` seconds after the Unix epoch: a check per repository and
-        /// head in `checks`, in its state, and a count per repository, head and tool in `lint`. Its run's address
-        /// names `at`.
         public static func invented(
             _ kind: Census.Check.Kind = .linux,
             at seconds: Int64,

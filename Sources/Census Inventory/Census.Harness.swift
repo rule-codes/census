@@ -9,11 +9,6 @@
     import Time
 
     extension Census.Harness {
-        /// The run the record in `bytes` holds: a JSON object with its `tool`, its `run`'s address, the commit of
-        /// `rule`, the RFC 3339 time it `started`, and its `repositories`. A repository is named by its bare name in
-        /// `organization`, with the `sha` the tool ran on, its `verdict`, `reason`, and the findings `before` and
-        /// `after`; one with no name, no commit or no verdict is left out. A missing `tool` or `run`, and a `started`
-        /// that is no RFC 3339 time, are errors.
         public init(parsing bytes: [Swift.UInt8], organization: GitHub.Owner.Login) throws(Census.Inventory.Error) {
             let record: JSON
             do throws(JSON.Error) {

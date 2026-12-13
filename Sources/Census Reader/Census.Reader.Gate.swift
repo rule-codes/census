@@ -3,14 +3,9 @@
     internal import SwiftSyntax
 
     extension Census.Reader {
-        /// How a file's content is wrapped in conditional compilation: the same reading as the lint rule
-        /// `unnamed product trait` makes, until rule-codes/rule#49 gives both one definition.
         enum Gate: Sendable, Equatable {
-            /// The file holds nothing but imports.
             case none
-            /// Every statement but an import is an `#if` whose first condition names these identifiers.
             case gated(Swift.Set<Swift.String>)
-            /// Some of the file's content is outside any `#if`.
             case open
         }
     }
@@ -35,8 +30,6 @@
             self = content ? .gated(identifiers) : .none
         }
 
-        /// The gate of a target whose files have `gates`, of the traits `declared`: the identifiers every gated file
-        /// names that are declared traits. None when a file is open or no file is gated.
         static func traits(of gates: [Self], declared: Swift.Set<Swift.String>) -> [Swift.String] {
             var common: Swift.Set<Swift.String>?
             for gate in gates {

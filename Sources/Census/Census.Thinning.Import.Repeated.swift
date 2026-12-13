@@ -1,12 +1,11 @@
 public import Cardinal
 public import Tagged
 
-extension Census.Thinning {
-    /// A low-level framework or low-depth library module imported directly across multiple downstream repositories.
-    public struct RepeatedImport: Hashable, Sendable {
+extension Census.Thinning.Import {
+    public struct Repeated: Hashable, Sendable {
         public let module: String
         public let kind: Kind
-        public let depth: Int?
+        public let depth: Cardinal?
         public let repositories: [Census.Repository.ID]
         public let targets: Cardinal
         public let files: Cardinal
@@ -14,7 +13,7 @@ extension Census.Thinning {
         public init(
             module: String,
             kind: Kind,
-            depth: Int?,
+            depth: Cardinal?,
             repositories: [Census.Repository.ID],
             targets: Cardinal,
             files: Cardinal

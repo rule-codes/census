@@ -5,7 +5,6 @@
     import Tagged
 
     extension Census.HTML {
-        /// Findings: one row per finding, rule by rule, with links to each rule's findings alone.
         public struct Findings: Sendable {
             let rules: [Link]
             let table: Table

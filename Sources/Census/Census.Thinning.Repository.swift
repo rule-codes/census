@@ -1,32 +1,24 @@
-public import Cardinal
 public import Tagged
 
 extension Census.Thinning {
-    /// A downstream repository whose top layer (leaf, host or instance) is heavy enough to consider thinning upstream.
     public struct Repository: Hashable, Sendable {
         public let repository: Census.Repository.ID
         public let `class`: Census.Repository.Class
-        public let rootLines: Cardinal
-        public let leafLines: Cardinal
-        public let rootTargets: Cardinal
-        public let leafTargets: Cardinal
+        public let root: Census.Thinning.Size
+        public let leaf: Census.Thinning.Size
         public let signal: String
 
         public init(
             repository: Census.Repository.ID,
             class stated: Census.Repository.Class,
-            rootLines: Cardinal,
-            leafLines: Cardinal,
-            rootTargets: Cardinal,
-            leafTargets: Cardinal,
+            root: Census.Thinning.Size,
+            leaf: Census.Thinning.Size,
             signal: String
         ) {
             self.repository = repository
             self.class = stated
-            self.rootLines = rootLines
-            self.leafLines = leafLines
-            self.rootTargets = rootTargets
-            self.leafTargets = leafTargets
+            self.root = root
+            self.leaf = leaf
             self.signal = signal
         }
     }

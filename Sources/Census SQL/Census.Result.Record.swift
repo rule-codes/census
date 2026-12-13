@@ -7,9 +7,6 @@
     public import Tagged
 
     extension Census.Result {
-        /// A result's row, unique by repository and sweep, kept 14 days. Its repository is lowercased, as GitHub
-        /// compares names. Its kind, run and time are its sweep's; its detail is kept only when it is not green, and
-        /// its reason is empty when it has none.
         @Table("results")
         public struct Record: SQL::SQL.Table, Equatable, Sendable {
             public let sweep: Int
@@ -37,7 +34,6 @@
     }
 
     extension Census.Result {
-        /// The result a row of `sweep` holds; none when the row names a head or state this build does not read.
         public init?(_ record: Record, of sweep: Census.Sweep.Held) {
             func cardinal(_ value: Int?) -> Cardinal? { value.flatMap { UInt(exactly: $0) }.map(Cardinal.init) }
             guard

@@ -1,4 +1,5 @@
 #if HTML
+    import Cardinal
     public import Census
     import Census_API
     public import HTML
@@ -20,7 +21,7 @@
                     heads: ["Repository", "Type", "Kind", "Heads", "Layout"],
                     rows: settled.map { entry in
                         Row(
-                            cells: [entry.repository.underlying, entry.path.description, entry.kind.rawValue, Swift.String(entry.heads), entry.layout],
+                            cells: [entry.repository.underlying, entry.path.description, entry.kind.rawValue, Swift.String(Swift.Int(clamping: entry.heads)), entry.layout],
                             link: (0, Census.Pages.address(settled: entry.repository))
                         )
                     },

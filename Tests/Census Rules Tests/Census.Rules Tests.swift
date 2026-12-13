@@ -43,7 +43,7 @@
             let firstEntry = try #require(derivedCatalogue.entries.first)
             #expect(try await rules.entry(of: firstEntry.repository, in: ingestion.run) == firstEntry)
             try await database.write { connection in
-                try Census.Rules<SQLite.Database>.clearDerived(on: connection)
+                try Census.Rules<SQLite.Database>.clear(on: connection)
             }
             let liveCatalogue = try await rules.catalogue(in: ingestion.run)
             let liveWork = try await rules.work(in: ingestion.run)
@@ -157,7 +157,7 @@
                 return try await rules.settled(in: try await store.ingest(reading).run)
             }
             for commit in 1..<Census.Settled.heads { #expect(try await settled(commit) == []) }
-            let point = Census.Settled(repository: "rule-codes/point", path: "Point", kind: .struct, layout: "x: Double, y: Double", heads: Census.Settled.heads)
+            let point = Census.Settled(repository: "rule-codes/point", path: "Point", kind: .struct, layout: "x: Double, y: Double", heads: Cardinal(UInt(Census.Settled.heads)))
             #expect(try await settled(Census.Settled.heads) == [point])
             #expect(try await settled(Census.Settled.heads + 1, stays: true) == [])
             #expect(try await settled(Census.Settled.heads + 2, frozen: true) == [])

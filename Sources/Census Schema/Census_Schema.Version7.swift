@@ -3,8 +3,6 @@
     import SQL_Macros
 
     extension Census_Schema {
-        /// Version 7: the signals of rule-codes/census#8, what the results kept say of each repository and kind of build,
-        /// derived again each time a sweep of that kind is recorded.
         enum Version7 {}
     }
 

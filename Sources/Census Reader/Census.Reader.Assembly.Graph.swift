@@ -3,7 +3,6 @@
     internal import Package_Manager
 
     extension Census.Reader.Assembly {
-        /// The target graph across packages, for visibility.
         struct Graph {
             let manifests: [Census.Reader.Manifest]
             let sources: [Census.Reader.Sources]
@@ -17,7 +16,6 @@
             targetIndex[package][name]
         }
 
-        /// The targets a product of `package` lists.
         func product(_ name: Swift.String, in package: Swift.Int) -> [Swift.Int] {
             guard let product = manifests[package].evaluation.products.first(where: { $0.name.underlying == name })
             else { return [] }
@@ -52,8 +50,6 @@
             return result
         }
 
-        /// The target itself and every target it reaches through target
-        /// and product dependencies, conditions ignored.
         func visible(from target: Swift.Int) -> Swift.Set<Swift.Int> {
             var seen: Swift.Set<Swift.Int> = [target]
             var stack = [target]

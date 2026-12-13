@@ -3,7 +3,6 @@
     public import Census
 
     extension Census.Tally {
-        /// What a store holds after it ingested `reading` alone: of the declarations, the public ones.
         public init(_ reading: Census.Run.Reading) {
             var packages = 0
             var dependencies = 0

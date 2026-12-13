@@ -5,10 +5,10 @@ extension Census {
         public let report: Report
         public let key: String
         public let judgement: Judgement
-        public let job: Int?
+        public let job: Census.Verdict.Job?
         public let reason: String
 
-        public init(report: Report, key: String, judgement: Judgement, job: Int? = nil, reason: String) {
+        public init(report: Report, key: String, judgement: Judgement, job: Census.Verdict.Job? = nil, reason: String) {
             self.report = report
             self.key = key
             self.judgement = judgement
@@ -19,11 +19,15 @@ extension Census {
 }
 
 extension Census.Verdict {
-    public init(namesake repository: Census.Repository.ID, path: Census.Declaration.Path, judgement: Judgement, job: Int? = nil, reason: String) {
+    public typealias Job = Tagged<Census.Verdict, Int>
+}
+
+extension Census.Verdict {
+    public init(namesake repository: Census.Repository.ID, path: Census.Declaration.Path, judgement: Judgement, job: Census.Verdict.Job? = nil, reason: String) {
         self.init(report: .namesake, key: Self.key(namesake: repository, path: path), judgement: judgement, job: job, reason: reason)
     }
 
-    public init(shape kind: Census.Declaration.Kind, text: String, judgement: Judgement, job: Int? = nil, reason: String) {
+    public init(shape kind: Census.Declaration.Kind, text: String, judgement: Judgement, job: Census.Verdict.Job? = nil, reason: String) {
         self.init(report: .shape, key: Self.key(shape: kind, text: text), judgement: judgement, job: job, reason: reason)
     }
 

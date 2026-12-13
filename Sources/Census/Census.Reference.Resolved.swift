@@ -3,19 +3,13 @@ public import Package
 public import Tagged
 
 extension Census.Reference {
-    /// A written reference resolved to a declared type, lexically, against the types of the target and of every
-    /// target it reaches through its dependencies. It depends on other repositories' commits, so it belongs to a run
-    /// and is no fact of a revision.
     public struct Resolved: Hashable, Sendable {
         public let package: Census.Package.ID
         public let target: Package::Package.Target.Name
         public let from: Census.Declaration.Path
         public let position: Census.Reference.Position
-        /// The declared type it resolves to.
         public let type: Census.Declaration.Path
-        /// The target that declares that type, and its package.
         public let declaring: Declaring
-        /// Whether more than one target it sees declares a type it could name.
         public let isAmbiguous: Bool
         public var count: Cardinal
 

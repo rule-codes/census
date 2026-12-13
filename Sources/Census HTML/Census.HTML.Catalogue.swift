@@ -6,8 +6,6 @@
     import Tagged
 
     extension Census.HTML {
-        /// The catalogue: how many libraries there are, a form that finds one by name, the classes as links, and one
-        /// table per class of the libraries shown, each with its depth.
         public struct Catalogue: Sendable {
             let shown: Census.Catalogue
             let whole: Census.Catalogue
@@ -16,7 +14,6 @@
             let platform: Census.Catalogue.Platform?
             let order: Census.Catalogue.Order
 
-            /// `shown` is what was asked, of `class`, `name` and `platform`; `whole` every library, which the counts are of.
             public init(
                 _ shown: Census.Catalogue,
                 of whole: Census.Catalogue,
@@ -36,7 +33,6 @@
     }
 
     extension Census.HTML.Catalogue {
-        /// The classes a library states, in the catalogue's order: the class, its title and what it holds.
         static let places: [(class: Census.Repository.Class, title: Swift.String, holds: Swift.String)] = [
             (.atom, "Atoms", "Small types that state one idea each, built from atoms alone."),
             (
@@ -51,12 +47,10 @@
             (.preRuleCodes, "On their way", "Libraries on their way to rule.codes."),
         ]
 
-        /// The title of `class`.
         static func title(of stated: Census.Repository.Class) -> Swift.String {
             places.first { $0.class == stated }?.title ?? stated.description
         }
 
-        /// The orders a reader may choose, with their labels.
         static let orders: [(order: Census.Catalogue.Order, label: Swift.String)] = [
             (.name, "Name"),
             (.used, "Most used"),
@@ -64,7 +58,6 @@
             (.products, "Products"),
         ]
 
-        /// The target platforms a reader may filter by, with their labels.
         static let platforms: [(platform: Census.Catalogue.Platform, label: Swift.String)] = [
             (.apple, "Apple"),
             (.linux, "Linux"),
@@ -72,12 +65,10 @@
             (.embedded, "Embedded"),
         ]
 
-        /// How many libraries of every name target `platform`.
         func count(for platform: Census.Catalogue.Platform) -> Swift.Int {
             whole.entries.count { $0.supports(platform) }
         }
 
-        /// The libraries shown of `class`, as a table.
         func table(of stated: Census.Repository.Class) -> Census.HTML.Table {
             Census.HTML.Table(
                 heads: ["Package", "What it is", "Depth", "Products", "Depends on", "Used by"],
@@ -94,7 +85,6 @@
             )
         }
 
-        /// How many libraries of every name are of `class`.
         func count(of stated: Census.Repository.Class) -> Swift.Int {
             whole.entries.count { $0.class == stated }
         }

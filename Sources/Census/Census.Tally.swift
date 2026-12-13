@@ -1,7 +1,6 @@
 public import Cardinal
 
 extension Census {
-    /// How many rows of each kind a store holds, over every revision.
     public struct Tally: Hashable, Sendable {
         public let revisions: Cardinal
         public let packages: Cardinal

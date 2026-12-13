@@ -6,8 +6,6 @@
     import Tagged
 
     extension Census.HTML {
-        /// Top-layer thinning opportunities: top-heavy downstream repositories (leaves, hosts, instances) and low-level
-        /// modules imported repeatedly across downstream repositories.
         public struct Thinning: Sendable {
             let summary: Swift.String
             let repositories: Table
@@ -24,10 +22,10 @@
                             cells: [
                                 entry.repository.underlying,
                                 entry.class.rawValue,
-                                Swift.String(Swift.Int(clamping: entry.rootLines)),
-                                Swift.String(Swift.Int(clamping: entry.leafLines)),
-                                Swift.String(Swift.Int(clamping: entry.rootTargets)),
-                                Swift.String(Swift.Int(clamping: entry.leafTargets)),
+                                Swift.String(Swift.Int(clamping: entry.root.lines)),
+                                Swift.String(Swift.Int(clamping: entry.leaf.lines)),
+                                Swift.String(Swift.Int(clamping: entry.root.targets)),
+                                Swift.String(Swift.Int(clamping: entry.leaf.targets)),
                                 entry.signal,
                             ],
                             link: (0, Census.Pages.address(worklist: entry.repository))
@@ -41,7 +39,7 @@
                             cells: [
                                 entry.module,
                                 entry.kind.rawValue,
-                                entry.depth.map(Swift.String.init) ?? "",
+                                entry.depth.map { Swift.String(Swift.Int(clamping: $0)) } ?? "",
                                 entry.repositories.map(\.underlying).joined(separator: ", "),
                                 Swift.String(Swift.Int(clamping: entry.targets)),
                                 Swift.String(Swift.Int(clamping: entry.files)),

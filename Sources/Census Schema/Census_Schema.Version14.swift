@@ -3,8 +3,6 @@
     import SQL_Macros
 
     extension Census_Schema {
-        /// Version 14: each placement keeps the repository's GitHub description so placement syncs update catalogue
-        /// descriptions without re-reading revisions.
         enum Version14 {}
     }
 

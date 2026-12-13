@@ -3,7 +3,6 @@ public import Package
 public import Tagged
 
 extension Census.Member {
-    /// How often a target uses a member name: `x.name` or `.name`, a call under `name(a:_:)`. By syntax alone.
     public struct Use: Hashable, Sendable {
         public let package: Census.Package.ID
         public let target: Package::Package.Target.Name

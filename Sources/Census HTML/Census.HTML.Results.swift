@@ -8,7 +8,6 @@
     import Time
 
     extension Census.HTML {
-        /// The results of one repository, newest first, then its days.
         public struct Results: Sendable {
             let summary: Swift.String
             let table: Table

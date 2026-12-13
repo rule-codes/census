@@ -4,7 +4,6 @@
     import HTML_CSS
 
     extension Census.HTML {
-        /// A table of rows as text: one head per column, and in each row at most one cell that is a link.
         public struct Table: Swift.Sendable {
             let heads: [Swift.String]
             let rows: [Row]

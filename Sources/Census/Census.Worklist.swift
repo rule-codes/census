@@ -1,9 +1,6 @@
 public import Tagged
 
 extension Census {
-    /// What there is to do in a fleet: a view over a run's findings and the sweeps' signals, package by package,
-    /// lowest package first. Nothing in it is found a second time: each item is a finding or a signal with what is
-    /// done about it.
     public struct Worklist: Hashable, Sendable {
         public let items: [Item]
 
@@ -14,14 +11,6 @@ extension Census {
 }
 
 extension Census.Worklist {
-    /// The work list `findings` and `signals` make. A repository that is not built because a dependency fails is no
-    /// item of its own when that dependency is red on the same kind of build, and reds of one kind of build with the
-    /// same first error are one item, on the lowest of their packages, naming the others.
-    ///
-    /// The items stand by package, lowest first by `depths`, then packages without a depth; packages of one depth
-    /// by name. A package's items stand by rule in the order the rules are declared, then by signal in the order the
-    /// signals are declared, then by detail. Text is compared by its UTF-8 bytes, as ``Census/Rule/ordered(_:)``
-    /// does. A package without a depth of its own stands at the depth of its repository's root package.
     public init(
         _ findings: [Census.Finding],
         signals: [Census.Signal.Found] = [],
@@ -59,8 +48,6 @@ extension Census.Worklist {
         self.init(items: sorted)
     }
 
-    /// The items `signals` make: a repository not built for a dependency that is red on the same kind of build is
-    /// left out, and reds of one kind with one detail are one item on the lowest of their packages.
     static func items(of signals: [Census.Signal.Found], depth: (Census.Package.ID) -> Int?) -> [Item] {
         func name(_ repository: Census.Repository.ID) -> String {
             String(repository.underlying.split(separator: "/").last ?? "").lowercased()

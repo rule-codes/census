@@ -1,4 +1,5 @@
 #if HTML
+    import Cardinal
     public import Census
     import Git
     public import HTML
@@ -13,9 +14,9 @@
 
             public init(_ conformances: Census.Conformances) {
                 summary =
-                    conformances.state.rawValue + ": " + Swift.String(conformances.types) + " types; "
-                    + Swift.String(conformances.count("possible and missing")) + " possible and missing, "
-                    + Swift.String(conformances.count("declared and inferred")) + " declared and inferred, "
+                    conformances.state.rawValue + ": " + Swift.String(Swift.Int(clamping: conformances.types)) + " types; "
+                    + Swift.String(Swift.Int(clamping: conformances.count("possible and missing"))) + " possible and missing, "
+                    + Swift.String(Swift.Int(clamping: conformances.count("declared and inferred"))) + " declared and inferred, "
                     + Swift.String(conformances.unknown) + " not asked, " + Swift.String(conformances.absent)
                     + " absent on this platform. Read by rule codes conformances from " + conformances.repository.underlying
                     + " at " + conformances.head.description

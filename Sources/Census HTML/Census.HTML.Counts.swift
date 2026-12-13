@@ -6,9 +6,6 @@
     import Tagged
 
     extension Census.HTML {
-        /// The allocation counts: one row per repository with its calls counted, held and over and its declarations not
-        /// counted; then the declarations not counted by repository and reason; then every call counted; then the hop
-        /// count of each repository.
         public struct Counts: Sendable {
             let summary: Swift.String
             let repositories: Table

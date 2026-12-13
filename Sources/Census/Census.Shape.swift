@@ -17,28 +17,6 @@ extension Census {
 }
 
 extension Census.Shape {
-    public struct Bearer: Hashable, Sendable {
-        public let repository: Census.Repository.ID
-        public let path: Census.Declaration.Path
-
-        public init(repository: Census.Repository.ID, path: Census.Declaration.Path) {
-            self.repository = repository
-            self.path = path
-        }
-    }
-
-    public struct Report: Hashable, Sendable {
-        public let shapes: [Census.Shape]
-        public let unread: [Census.Repository.ID]
-
-        public init(shapes: [Census.Shape], unread: [Census.Repository.ID]) {
-            self.shapes = shapes
-            self.unread = unread
-        }
-    }
-}
-
-extension Census.Shape {
     public static func text(of declaration: Census.Declaration, members: [Census.Member]) -> String {
         let own = members.filter { !$0.isStatic && !$0.isInExtension }
         switch declaration.kind {
@@ -81,35 +59,6 @@ extension Census.Shape {
         }
         flush()
         return result
-    }
-
-    public struct Row: Hashable, Sendable {
-        public let kind: Census.Declaration.Kind
-        public let text: String
-        public let bearer: Bearer
-
-        public init(kind: Census.Declaration.Kind, text: String, bearer: Bearer) {
-            self.kind = kind
-            self.text = text
-            self.bearer = bearer
-        }
-    }
-
-    public struct Rows: Hashable, Sendable {
-        public let rows: [Row]
-        public let unread: [Census.Repository.ID]
-
-        public init(rows: [Row], unread: [Census.Repository.ID]) {
-            self.rows = rows
-            self.unread = unread
-        }
-
-        public func report(hiding hidden: (Census.Repository.ID) -> Bool, repository: Census.Repository.ID? = nil) -> Report {
-            .init(
-                shapes: Census.Shape.filtered(Census.Shape.grouped(rows, hiding: hidden), repository: repository),
-                unread: unread.filter { !hidden($0) }.sorted { $0.underlying.utf8.lexicographicallyPrecedes($1.underlying.utf8) }
-            )
-        }
     }
 
     public static func grouped(

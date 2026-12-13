@@ -1,3 +1,4 @@
+public import Cardinal
 public import Git
 public import Time
 
@@ -10,8 +11,7 @@ extension Census {
         public let run: String
         public let at: Time.Instant
         public let state: Census.Check.State
-        public let lines: Int
-        public let executedLines: Int
+        public let lines: Lines
         public let passed: Bool
         public let functions: [Function]
 
@@ -22,8 +22,7 @@ extension Census {
             run: String,
             at: Time.Instant,
             state: Census.Check.State,
-            lines: Int,
-            executedLines: Int,
+            lines: Lines,
             passed: Bool,
             functions: [Function]
         ) {
@@ -34,7 +33,6 @@ extension Census {
             self.at = at
             self.state = state
             self.lines = lines
-            self.executedLines = executedLines
             self.passed = passed
             self.functions = functions
         }

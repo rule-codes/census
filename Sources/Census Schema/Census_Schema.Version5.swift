@@ -3,8 +3,6 @@
     import SQL_Macros
 
     extension Census_Schema {
-        /// Version 5: the harness of rule-codes/rule#41. `harnessResults` keeps the latest result of each repository and
-        /// tool: whether the tool's change was kept, why, and the findings before and after it.
         enum Version5 {}
     }
 

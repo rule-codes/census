@@ -8,8 +8,6 @@
     public import Time
 
     extension Census.Lint.Count {
-        /// A rule's count in the latest lint of a repository and tool, unique by repository, tool, rule and severity.
-        /// Its repository is lowercased.
         @Table("lintRules")
         public struct Record: SQL::SQL.Table, Equatable, Sendable {
             public let repository: String
@@ -35,7 +33,6 @@
     }
 
     extension Census.Lint.Count {
-        /// The count a row holds; none when the row names a head, tool or severity this build does not read.
         public init?(_ record: Record) {
             guard
                 let head = Git.Object.ID(rawValue: record.head),

@@ -8,7 +8,6 @@
     public import Time
 
     extension Census.Allocation.Count {
-        /// A counted call of the latest allocation count of a repository. Its repository is lowercased.
         @Table("allocationCounts")
         public struct Record: SQL::SQL.Table, Equatable, Sendable {
             public let repository: String
@@ -36,7 +35,6 @@
     }
 
     extension Census.Allocation.Count {
-        /// The count a row holds; none when its head is no commit or a number is negative.
         public init?(_ record: Record) {
             guard
                 let head = Git.Object.ID(rawValue: record.head),

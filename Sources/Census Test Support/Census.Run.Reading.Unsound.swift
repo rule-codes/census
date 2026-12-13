@@ -5,13 +5,10 @@
     import Tagged
 
     extension Census.Run.Reading {
-        /// What the rules find in ``Census/Run/Reading/unsound``, and its kind packages.
         public enum Unsound {}
     }
 
     extension Census.Run.Reading.Unsound {
-        /// What the rules find in ``Census/Run/Reading/unsound`` with ``placements``, in the order the rules and their
-        /// answers give.
         public static var findings: [Census.Finding] {
             let findings: [Census.Finding] = [
                 .init(rule: .packageCycle, package: Census.Laws.package("alpha"), detail: Census.Laws.package("alpha-beta").underlying),
@@ -31,7 +28,6 @@
             return Census.Rule.allCases.flatMap { rule in Census.Rule.ordered(findings.filter { $0.rule == rule }) }
         }
 
-        /// The kind packages of ``Census/Run/Reading/unsound`` and where each stands.
         public static var kinds: [Census.Kind] {
             [
                 .init(package: Census.Laws.package("alpha-beta"), parent: Census.Laws.package("alpha"), standing: .cycle),
@@ -39,8 +35,6 @@
             ]
         }
 
-        /// Where the repositories of ``Census/Run/Reading/unsound`` are held: its libraries public, and the repository
-        /// `rule-codes/secret`, which `zeta` depends on, private. Each states the class the fleet reads it with.
         public static var placements: [Census.Placement] {
             func stated(_ words: String) -> Census.Repository.Class? {
                 Census.Run.Reading.unsound.revisions.first { $0.revision.repository.id.underlying == Census.Laws.slug(words).description }?.class

@@ -3,9 +3,6 @@
     import SQL_Macros
 
     extension Census_Schema {
-        /// Version 8: the allocation counts of the gate `allocations`. `allocationCounts` keeps each public call of the
-        /// latest count of each repository, and `allocationUncounted` each declaration that count did not count, with
-        /// its reason.
         enum Version8 {}
     }
 

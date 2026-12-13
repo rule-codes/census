@@ -1,7 +1,6 @@
 public import Tagged
 
 extension Census {
-    /// A placed library: its revision, its root package, and the class its repository states.
     public struct Node: Hashable, Sendable {
         public let revision: Census.Revision.ID
         public let package: Census.Package.ID

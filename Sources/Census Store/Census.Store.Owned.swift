@@ -13,7 +13,6 @@
 
     extension Census.Store {
 
-        /// A revision of a run, with its repository.
         @Selection
         struct Owned {
             let revision: Int

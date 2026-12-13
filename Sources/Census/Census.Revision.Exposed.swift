@@ -2,7 +2,6 @@ public import Package
 public import Tagged
 
 extension Census.Revision {
-    /// A target of a package, as ``exposed`` names one.
     public struct Exposed: Hashable, Sendable {
         public let package: Census.Package.ID
         public let target: Package::Package.Target.Name

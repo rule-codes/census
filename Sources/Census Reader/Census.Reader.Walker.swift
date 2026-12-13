@@ -5,12 +5,6 @@
     internal import SwiftSyntax
 
     extension Census.Reader {
-        /// Reads one Swift source file into `Facts`, by syntax alone.
-        ///
-        /// Types are named by their dotted path, resolved through syntactic
-        /// nesting and through the extended type of an enclosing extension.
-        /// Types declared inside a function, accessor or closure body are local
-        /// and left out. Every `#if` clause is read.
         public enum Walker {}
     }
 

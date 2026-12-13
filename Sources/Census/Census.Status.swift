@@ -1,8 +1,6 @@
 public import Cardinal
 
 extension Census {
-    /// How the catalogue's libraries stand at their latest checks: how many there are, what each platform found, and
-    /// how many items the work list holds.
     public struct Status: Hashable, Sendable {
         public let packages: Cardinal
         public let platforms: [Platform]
@@ -17,8 +15,6 @@ extension Census {
 }
 
 extension Census.Status {
-    /// The status that `checks` give, the latest of each repository on each kind: one platform per kind that holds a
-    /// check, in the order of the kinds.
     public init(packages: Cardinal, checks: [Census.Check], work: Cardinal) {
         self.init(
             packages: packages,

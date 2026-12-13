@@ -3,7 +3,6 @@
     internal import SwiftSyntax
 
     extension Census.Reader.Walker {
-        /// What the head of one member declaration says, as written.
         struct Signature {
             var kind: Census.Member.Kind
             var name: Swift.String
@@ -20,7 +19,6 @@
     }
 
     extension Census.Reader.Walker.Signature {
-        /// An operator's parameters carry no labels: `==(_:_:)`.
         init(_ node: FunctionDeclSyntax) {
             let list = node.signature.parameterClause.parameters
             let labels =
@@ -48,7 +46,6 @@
             effects(node.signature.effectSpecifiers)
         }
 
-        /// A subscript parameter has a label only when it writes two names.
         init(_ node: SubscriptDeclSyntax) {
             let list = node.parameterClause.parameters
             let labels = list.map { $0.secondName == nil ? "_" : $0.firstName.text }
@@ -62,8 +59,6 @@
             stored = false
         }
 
-        /// One binding of a `var` or `let`. A binding without a type takes the
-        /// one written on a later binding, as in `let a, b: Int`.
         init(_ binding: PatternBindingSyntax, in node: VariableDeclSyntax) {
             let name =
                 binding.pattern.as(IdentifierPatternSyntax.self).map { Self.strip($0.identifier.text) }
@@ -101,27 +96,22 @@
             Census.Reader.Walker.Visitor.strip(text)
         }
 
-        /// `(a:_:)` for the labels `a` and `_`.
         static func labels(_ labels: [Swift.String]) -> Swift.String {
             "(" + labels.map { strip($0) + ":" }.joined() + ")"
         }
 
-        /// A type as written, each run of whitespace as one space.
         static func written(_ type: TypeSyntax) -> Swift.String {
             spaced(type.trimmedDescription)
         }
 
-        /// `text` with each run of whitespace as one space.
         static func spaced(_ text: Swift.String) -> Swift.String {
             text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
         }
 
-        /// The name each parameter has inside the body: its second name, or its first when it writes one.
         static func names(_ list: FunctionParameterListSyntax) -> [Swift.String] {
             list.map { strip(($0.secondName ?? $0.firstName).text) }
         }
 
-        /// The default value of each parameter as written; empty for one without.
         static func defaults(_ list: FunctionParameterListSyntax) -> [Swift.String] {
             list.map { $0.defaultValue.map { spaced($0.value.trimmedDescription) } ?? "" }
         }
@@ -138,8 +128,6 @@
             }
         }
 
-        /// A binding without accessors, or with observers only, is stored; a
-        /// getter carries the effects and may be `mutating`.
         mutating func accessors(_ block: AccessorBlockSyntax?) {
             guard let block else {
                 self.stored = true

@@ -27,8 +27,8 @@
                 run = coverage.run
                 at = coverage.at
                 state = coverage.state.rawValue
-                lines = coverage.lines
-                executedLines = coverage.executedLines
+                lines = Int(clamping: coverage.lines.total)
+                executedLines = Int(clamping: coverage.lines.executed)
                 passed = coverage.passed
             }
         }

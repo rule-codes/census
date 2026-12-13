@@ -7,7 +7,6 @@
     public import Time
 
     extension Census.Allocation.Uncounted {
-        /// A declaration the latest allocation count of a repository did not count. Its repository is lowercased.
         @Table("allocationUncounted")
         public struct Record: SQL::SQL.Table, Equatable, Sendable {
             public let repository: String
@@ -31,7 +30,6 @@
     }
 
     extension Census.Allocation.Uncounted {
-        /// The declaration a row holds; none when its head is no commit.
         public init?(_ record: Record) {
             guard let head = Git.Object.ID(rawValue: record.head) else { return nil }
             self.init(

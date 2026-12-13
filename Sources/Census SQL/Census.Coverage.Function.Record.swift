@@ -24,8 +24,8 @@
                 target = function.target
                 name = function.name
                 file = function.file
-                line = function.line
-                count = function.count
+                line = function.line.underlying
+                count = Int(clamping: function.count)
                 state = function.state.rawValue
             }
         }
@@ -34,7 +34,7 @@
     extension Census.Coverage.Function {
         public init?(_ record: Record) {
             guard let state = State(rawValue: record.state) else { return nil }
-            self.init(target: record.target, name: record.name, file: record.file, line: record.line, count: record.count, state: state)
+            self.init(target: record.target, name: record.name, file: record.file, line: .init(record.line), count: Cardinal(UInt(max(0, record.count))), state: state)
         }
     }
 #endif

@@ -3,7 +3,6 @@
     internal import SwiftSyntax
 
     extension Census.Reader {
-        /// The identifiers that the conditions of a file's `#if` clauses name, at any depth.
         final class Conditions: SyntaxVisitor {
             var identifiers: Swift.Set<Swift.String> = []
 

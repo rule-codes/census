@@ -2,7 +2,6 @@
     internal import Census
 
     extension Census.Reader.Assembly.Resolution {
-        /// A reference and one type it resolves to, by the indices of the two targets.
         struct Link: Hashable {
             var target: Swift.Int
             var from: Census.Declaration.Path

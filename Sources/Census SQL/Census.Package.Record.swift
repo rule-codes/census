@@ -12,7 +12,6 @@
             public let package: String
             public let name: String
             public let isNested: Bool
-            /// Whether it lies under a `Tests` directory of its repository, which no rule judges.
             public let isFixture: Bool
             public let tools: String
 

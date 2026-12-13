@@ -3,17 +3,14 @@ public import Package
 public import Tagged
 
 extension Census {
-    /// A module a target imports, once per spelling of the import.
     public struct Import: Hashable, Sendable {
         public let package: Census.Package.ID
         public let target: Package::Package.Target.Name
         public let module: String
-        /// The access level the import writes; none when it writes none.
         public let access: Census.Access?
         public let isExported: Bool
         public let attributes: [String]
         public let condition: String
-        /// How many files of the target spell it so.
         public var files: Cardinal
 
         public init(
@@ -39,11 +36,6 @@ extension Census {
 }
 
 extension Census.Import {
-    /// The frameworks that only Apple's platforms have: every framework of the macOS, iOS, tvOS, watchOS and visionOS
-    /// SDKs and of Mac Catalyst, as Xcode 27.2 ships them, but `Foundation`, which every platform has, and the two
-    /// modules `MachO` and `os`, which are no frameworks and which only Apple's platforms have. A platform's C library
-    /// (`Darwin`, `Glibc`) and what every toolchain ships (`Dispatch`, `Synchronization`, `Testing`) are none. The names are held here and
-    /// read from no SDK, so a run answers the same on a machine that has none.
     public static let frameworks: Set<String> = [
         "ARKit",
         "AVFAudio",
@@ -464,7 +456,5 @@ extension Census.Import {
         "vmnet",
     ]
 
-    /// Whether the import names a framework that only some platforms have. The module is compared whole: an import
-    /// of a framework's submodule is not seen.
     public var isFramework: Bool { Self.frameworks.contains(module) }
 }

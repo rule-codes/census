@@ -3,13 +3,6 @@
     import SQL_Macros
 
     extension Census_Schema {
-        /// Version 4: every sweep (census#9). `sweeps` keeps one row per sweep for good, numbered as recorded;
-        /// `sweepJobs` its jobs and parts with their times, 90 days; `results` every result of a sweep per
-        /// repository, 14 days, by the sweep's number; `resultDays` one summary per repository, kind and day, 90
-        /// days. `lint` is made again with whether the tool measured the repository and its notes, and filled from
-        /// its version 3 rows, which were all measured. `lintRules` keeps the count of each rule and severity of the
-        /// latest lint of each repository and tool (census#7), and `lintTotals` the fleet's totals after each sweep
-        /// that linted, for good.
         enum Version4 {}
     }
 

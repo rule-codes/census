@@ -3,11 +3,6 @@
     import SQL_Macros
 
     extension Census_Schema {
-        /// Version 2: only what a rule reads. The tables no rule, page or command reads go (`typeReferences`,
-        /// `memberUses`, `extensions`), and so does `products.concept`. `members` becomes a count on its target, of the
-        /// public members the glue rule asks for, and `declarations` keeps a revision's public declarations with the
-        /// columns the rules join on. `targets` and `declarations` are made again and filled from their version 1 rows,
-        /// because an added `NOT NULL` column is written differently on SQLite and PostgreSQL.
         enum Version2 {}
     }
 

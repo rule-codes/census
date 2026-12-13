@@ -16,9 +16,7 @@
             public let location: String
             public let requirement: String
             public let traits: String
-            /// The origin its location names, lowercased, which a fleet rule joins to the run's repositories.
             public let repository: String?
-            /// The traits of the declaring package under which it asks for one of its traits, as a JSON array.
             public let conditions: String
 
             public init(_ dependency: Census.Dependency, revision: Census.Revision.ID) {

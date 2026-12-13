@@ -3,16 +3,10 @@
     public import Census
 
     extension Census.Reader {
-        /// What one run reads, where it writes, and how wide it fans out.
         public struct Configuration: Sendable {
-            /// An absolute directory.
             public var root: Swift.String
-            /// The directory the tables are written into; created when missing.
             public var output: Swift.String
-            /// Path prefixes relative to the root that are not walked.
             public var excluded: [Swift.String]
-            /// How many manifests are evaluated, and files parsed, at once. Each is a child process or a parse, so the
-            /// caller gives the width its machine has.
             public var fanout: Async.Fanout
 
             public init(

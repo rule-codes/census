@@ -1,4 +1,5 @@
 #if SQL
+    public import Cardinal
     public import Census
     public import SQL
     import SQL_Macros
@@ -26,7 +27,7 @@
                 layout: String,
                 isFrozen: Bool,
                 head: String,
-                heads: Int,
+                heads: Cardinal,
                 since: Time.Instant
             ) {
                 self.repository = repository
@@ -36,7 +37,7 @@
                 self.layout = layout
                 self.isFrozen = isFrozen
                 self.head = head
-                self.heads = heads
+                self.heads = Int(clamping: heads)
                 self.since = since
             }
         }

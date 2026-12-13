@@ -12,7 +12,6 @@
             public let target: String
             public let kind: String
             public let name: String
-            /// The package a product comes from, as the manifest names it; none for a target or a name alone.
             public let provider: String?
             public let platforms: String
             public let traits: String

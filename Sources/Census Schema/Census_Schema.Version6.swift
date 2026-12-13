@@ -3,9 +3,6 @@
     import SQL_Macros
 
     extension Census_Schema {
-        /// Version 6: what the trait rules of rule-codes/census#12 read. `targets` keeps the traits that gate every file
-        /// of a target and the traits its `#if` conditions name; `packageDependencies` keeps the traits under which a
-        /// dependency asks for one of its traits.
         enum Version6 {}
     }
 

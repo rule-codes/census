@@ -3,9 +3,6 @@ public import Git
 public import Time
 
 extension Census.Hop {
-    /// How many Swift functions of a repository's package, in a release build at one head, can change executor (a call
-    /// that reaches `swift_task_switch`), start a task and change no executor, reach code the count cannot see, and do
-    /// neither. A switch to the executor a task is already on makes no hop, so `switches` is an upper bound.
     public struct Count: Hashable, Sendable {
         public let repository: Census.Repository.ID
         public let head: Git.Object.ID
@@ -14,9 +11,7 @@ extension Census.Hop {
         public let spawns: Cardinal
         public let unknown: Cardinal
         public let neither: Cardinal
-        /// The address of the workflow run that counted it.
         public let run: String
-        /// When the sweep that counted it finished.
         public let at: Time.Instant
 
         public init(

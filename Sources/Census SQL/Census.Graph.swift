@@ -5,7 +5,6 @@
     public import Tagged
 
     extension Census.Graph {
-        /// Every placed library of `run`, with its root package's path, which is its repository's, and its class.
         public static func nodes(of run: Census.Run.ID) -> Census.Node.Statement {
             #sql(
                 """
@@ -16,8 +15,6 @@
             )
         }
 
-        /// Every edge of `run` between root packages, each once, with whether one target dependency that makes it names
-        /// no trait condition.
         public static func edges(of run: Census.Run.ID) -> Census.Edge.Statement {
             #sql(
                 """
@@ -31,10 +28,6 @@
             )
         }
 
-        /// Every kind of `run` with its parent, each once: a library of another class than `standard` that is no glue
-        /// package, whose root package declares a public type, typealias or macro whose concept is the one its name
-        /// claims, and that takes, gated or not, the library whose name claims the concept of the path around that
-        /// declaration. A standard is a specification, 1:1 with its document, and never a kind of its authority.
         public static func candidates(of run: Census.Run.ID) -> Census.Candidate.Statement {
             #sql(
                 """

@@ -6,7 +6,6 @@
     import Time
 
     extension Census.HTML {
-        /// The runs stored, newest first, each linked to its work list.
         public struct Runs: Sendable {
             let summary: Swift.String
             let table: Table

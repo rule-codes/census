@@ -274,7 +274,7 @@
             #expect(coverage.state == .red)
             #expect(coverage.functions.map(\.state) == [.executed, .never, .absent])
             #expect(coverage.functions.map(\.name) == ["Alpha.run()", "Alpha.stop()", "Alpha.metal"])
-            #expect((coverage.lines, coverage.executedLines, coverage.passed) == (12, 8, true))
+            #expect((coverage.lines.total, coverage.lines.executed, coverage.passed) == (12, 8, true))
             #expect(JSON(coverage)["never executed"] == .number(1))
             await #expect(throws: Census.Refresh.Failure.self) { try await refresh.covered(Self.report("rule-codes/hidden", Self.coverage)) }
             await #expect(throws: Census.Refresh.Failure.self) { try await refresh.covered(Self.report("rule-codes/alpha", "")) }
@@ -290,7 +290,7 @@
             #expect(conformances.types == 2)
             #expect(conformances.findings.map(\.conformance) == ["Sendable", "Hashable"])
             #expect(conformances.unknown == 1)
-            #expect(conformances.answers.last?.conformance == "")
+            #expect(conformances.answers.last?.conformance.isEmpty == true)
             await #expect(throws: Census.Refresh.Failure.self) { try await refresh.conformed(Self.report("rule-codes/hidden", Self.conformances)) }
         }
 
@@ -302,7 +302,7 @@
             let unused = try #require(try await Census.Store(database).unused(repository: "rule-codes/alpha"))
             #expect(unused.dependents == ["rule-codes/beta"])
             #expect(unused.unused.map(\.name) == ["Alpha.stop()"])
-            #expect(unused.unusedNames == ["stop"])
+            #expect(unused.names.unused == ["stop"])
             await #expect(throws: Census.Refresh.Failure.self) { try await refresh.unused(Self.report("rule-codes/hidden", Self.unused)) }
         }
 

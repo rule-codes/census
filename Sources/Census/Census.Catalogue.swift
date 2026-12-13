@@ -1,8 +1,6 @@
 public import Tagged
 
 extension Census {
-    /// The fleet as a reader of its packages sees it: every placed library of one run, by class in the order of
-    /// ``Census/Repository/Class/libraries`` and then by name.
     public struct Catalogue: Hashable, Sendable {
         public let entries: [Entry]
 
@@ -18,9 +16,6 @@ extension Census {
 }
 
 extension Census.Catalogue {
-    /// The catalogue of `graph`: one entry per placed library, with its depth, the libraries its root package takes
-    /// with no trait condition, those that take it so, the library products `products` holds for it, the description
-    /// `descriptions` holds for it, and the platform metadata `platforms` and `embeddedTargets` hold for it.
     public init(
         _ graph: Census.Graph,
         products: [Census.Package.ID: [String]] = [:],
@@ -65,8 +60,6 @@ extension Census.Catalogue {
 }
 
 extension Census.Catalogue {
-    /// The catalogue without the repositories `hidden` says to leave out: neither as an entry nor in another entry's
-    /// lists.
     public func without(_ hidden: (Census.Repository.ID) -> Bool) -> Self {
         Self(
             entries.filter { !hidden($0.repository) }.map { entry in
@@ -85,8 +78,6 @@ extension Census.Catalogue {
         )
     }
 
-    /// The entries of `class`, when one is given, targeting `platform`, when one is given, and whose name, description
-    /// or products hold `name`, when one is given, compared without case.
     public func filtered(class: Census.Repository.Class? = nil, name: String? = nil, platform: Platform? = nil) -> Self {
         let asked = name.map { $0.lowercased() }.flatMap { $0.isEmpty ? nil : $0 }
         return Self(
@@ -104,7 +95,6 @@ extension Census.Catalogue {
         )
     }
 
-    /// The entries of `stated`, ordered by `order` (with name as tie-breaker).
     public func entries(of stated: Census.Repository.Class, orderedBy order: Order = .name) -> [Entry] {
         let matching = entries.filter { $0.class == stated }
         switch order {
@@ -134,7 +124,6 @@ extension Census.Catalogue {
         }
     }
 
-    /// The entry of `repository`, compared as GitHub compares names; none when the catalogue holds none.
     public func entry(of repository: Census.Repository.ID) -> Entry? {
         entries.first { $0.repository.underlying.lowercased() == repository.underlying.lowercased() }
     }

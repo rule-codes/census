@@ -18,7 +18,7 @@
                 report = verdict.report.rawValue
                 key = verdict.key
                 self.verdict = verdict.judgement.rawValue
-                job = verdict.job
+                job = verdict.job?.underlying
                 reason = verdict.reason
                 self.at = at
             }
@@ -28,7 +28,7 @@
     extension Census.Verdict {
         public init?(_ record: Record) {
             guard let report = Report(rawValue: record.report), let judgement = Judgement(rawValue: record.verdict) else { return nil }
-            self.init(report: report, key: record.key, judgement: judgement, job: record.job, reason: record.reason)
+            self.init(report: report, key: record.key, judgement: judgement, job: record.job.map { Census.Verdict.Job($0) }, reason: record.reason)
         }
     }
 #endif

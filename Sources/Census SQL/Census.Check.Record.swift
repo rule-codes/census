@@ -7,9 +7,6 @@
     public import Time
 
     extension Census.Check {
-        /// A check's row, unique by repository, head and kind. Its repository is lowercased, as GitHub compares names,
-        /// so a read compares it by plain equality and its indexes serve. It names no revision and no run of the census,
-        /// so pruning the runs leaves it.
         @Table("checks")
         public struct Record: SQL::SQL.Table, Equatable, Sendable {
             public let repository: String
@@ -35,7 +32,6 @@
     }
 
     extension Census.Check {
-        /// The check a row holds; none when the row names a head, kind or state this build does not read.
         public init?(_ record: Record) {
             guard
                 let head = Git.Object.ID(rawValue: record.head),
@@ -56,9 +52,6 @@
     }
 
     extension Census.Check.Record {
-        /// The latest check of each repository on each kind, as rows in no order: for each repository and kind the row
-        /// of the latest `at`, then kept when it is of `repository`, compared as GitHub compares names, of `kind` and
-        /// in `state`, each when given. A text `ORDER BY` follows the database's collation, so the caller orders.
         public static func latest(
             repository: Census.Repository.ID?,
             kind: Census.Check.Kind?,

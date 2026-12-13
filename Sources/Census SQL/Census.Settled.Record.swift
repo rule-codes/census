@@ -1,4 +1,5 @@
 #if SQL
+    import Cardinal
     public import Census
     public import SQL
     import SQL_Macros
@@ -49,7 +50,7 @@
                 path: Census.Declaration.Path(dotted: record.path),
                 kind: kind,
                 layout: record.layout,
-                heads: record.heads
+                heads: Cardinal(UInt(max(0, record.heads)))
             )
         }
     }

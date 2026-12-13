@@ -3,10 +3,6 @@
     import SQL_Macros
 
     extension Census_Schema {
-        /// Version 13: census's inventory holds what a repository's `.github/metadata.yaml` held, which goes. Each
-        /// placement gains the family of its README, its platforms, its Embedded target, a fork's upstream and the version
-        /// it matches, and how its CI runs. A revision's class is the inventory's, so no revision keeps why a metadata
-        /// file could not be read.
         enum Version13 {}
     }
 

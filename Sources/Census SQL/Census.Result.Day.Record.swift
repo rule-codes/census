@@ -6,7 +6,6 @@
     import Tagged
 
     extension Census.Result.Day {
-        /// A day's row, unique by repository, kind and day, kept 90 days. Its repository is lowercased.
         @Table("resultDays")
         public struct Record: SQL::SQL.Table, Equatable, Sendable {
             public let repository: String
@@ -34,7 +33,6 @@
     }
 
     extension Census.Result.Day {
-        /// The day a row holds; none when the row names a kind this build does not read.
         public init?(_ record: Record) {
             func cardinal(_ value: Int?) -> Cardinal? { value.flatMap { UInt(exactly: $0) }.map(Cardinal.init) }
             guard

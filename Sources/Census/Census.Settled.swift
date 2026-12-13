@@ -1,3 +1,4 @@
+public import Cardinal
 public import Tagged
 
 extension Census {
@@ -7,9 +8,9 @@ extension Census {
         public let path: Census.Declaration.Path
         public let kind: Census.Declaration.Kind
         public let layout: String
-        public let heads: Int
+        public let heads: Cardinal
 
-        public init(repository: Census.Repository.ID, path: Census.Declaration.Path, kind: Census.Declaration.Kind, layout: String, heads: Int) {
+        public init(repository: Census.Repository.ID, path: Census.Declaration.Path, kind: Census.Declaration.Kind, layout: String, heads: Cardinal) {
             self.repository = repository
             self.path = path
             self.kind = kind

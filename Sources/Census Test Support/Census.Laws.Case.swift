@@ -57,7 +57,7 @@
             on database: Database
         ) async throws(ISO.`9075`.Error) -> [Violation] {
             let (reading, rules, placements) = (`case`.reading, `case`.rules, `case`.placements)
-            let (findings, packages, kinds) = try await database.withRollback { connection throws(ISO.`9075`.Error) in
+            let (findings, packages, kinds) = try await database.withRollback { connection throws(ISO.`9075`.Error) -> ([Census.Finding], Cardinal, [Census.Kind]) in
                 let ingestion = try Census.Store<Database>.ingest(reading, on: connection)
                 if !placements.isEmpty {
                     let owners = placements.map(\.repository.owner).reduce(into: [GitHub.Owner.Login]()) { owners, owner in

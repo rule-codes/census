@@ -1,6 +1,4 @@
 extension Census.Repository.Statement {
-    /// Why census's inventory did not take statements: it holds none of these repositories, and nothing said where
-    /// they are held.
     public struct Refusal: Swift.Error, Hashable, Sendable {
         public let unplaced: [String]
 

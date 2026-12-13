@@ -8,14 +8,14 @@ extension Census {
         public let repository: Census.Repository.ID
         public let head: Git.Object.ID?
         public let missing: [String]
+        public let isReady: Bool
 
         public init(repository: Census.Repository.ID, head: Git.Object.ID?, missing: [String]) {
             self.repository = repository
             self.head = head
             self.missing = missing
+            self.isReady = head != nil && missing.isEmpty
         }
-
-        public var isReady: Bool { head != nil && missing.isEmpty }
     }
 }
 
