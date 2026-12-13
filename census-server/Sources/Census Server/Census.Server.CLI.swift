@@ -21,6 +21,7 @@ extension Census.Server {
         case place(Place)
         case latest(Latest)
         case fork(Fork)
+        case settings(Settings)
 
         public static var configuration: Command::Command.Configuration {
             .init(
@@ -123,6 +124,12 @@ extension Census.Server {
                         map: Self.fork
                     )
                     Command::Command.Subcommand.Case(
+                        "settings",
+                        help: .init(abstract: "Read back from GitHub the settings of one slice of a sweep's repositories, as the lines of the check settings."),
+                        initial: { .init() },
+                        map: Self.settings
+                    )
+                    Command::Command.Subcommand.Case(
                         "interface",
                         help: .init(abstract: "Write the public interface of a checkout, read from the symbol graph the compiler writes."),
                         initial: { .init() },
@@ -217,6 +224,10 @@ extension Census.Server {
             case .fork(var command):
                 try await command.run()
                 self = .fork(command)
+
+            case .settings(var command):
+                try await command.run()
+                self = .settings(command)
             }
         }
     }
