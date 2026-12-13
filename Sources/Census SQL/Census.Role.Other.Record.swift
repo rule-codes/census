@@ -15,29 +15,32 @@
     }
 
     extension Census.Role.Other {
-        public static func statement(of run: Census.Run.ID) -> SQL.Expression<Record> {
-            #sql(
-                """
-                WITH \(Census.Rule.placed(in: run)), \(Census.Rule.downstream(in: run)),
-                "declarers" AS MATERIALIZED (
-                    SELECT p."id" AS "id", p."repository" AS "repository" FROM "placed" p
-                    UNION ALL
-                    SELECT d."id" AS "id", d."repository" AS "repository" FROM "downstream" d
-                )
-                SELECT DISTINCT h."repository" AS "holder", r."repository" AS "repository", y."path" AS "path", y."kind" AS "kind"
-                FROM "placed" h
-                JOIN \(Census.Declaration.Record.self) y
-                    ON y."concept" = h."concept" AND y."enclosing" = '' AND y."revision" <> h."id"
-                JOIN "declarers" r ON r."id" = y."revision"
-                JOIN \(Census.Package.Record.self) o
-                    ON o."revision" = y."revision" AND o."package" = y."package" AND NOT o."isFixture"
-                JOIN \(Census.Target.Record.self) g
-                    ON g."revision" = y."revision" AND g."package" = y."package" AND g."name" = y."target"
-                WHERE h."concept" <> '' AND y."kind" <> \(bind: Census.Declaration.Kind.macro.rawValue)
-                    AND g."kind" = 'regular' AND NOT \(Census.Rule.suffix(#"g."name""#, " Test Support"))
-                """,
-                as: Record.self
-            )
+        public static func statement(of run: Census.Run.ID) -> some SQL::SQL.Statement<Record> {
+            let libraries = Census.Repository.Class.libraries.map { Swift.String?.some($0.description) }
+            let declaring = (Census.Repository.Class.libraries + Census.Repository.Class.downstream)
+                .map { Swift.String?.some($0.description) }
+            let macro = Census.Declaration.Kind.macro.rawValue
+            let holders = Census.Revision.Record.all.as(Census.Rule.Holder.self)
+                .where { h in h.class.in(libraries) && h.concept.neq("") }
+                .where { h in h.id.in(Census.Run.Member.revisions(in: run)) }
+            let declared = holders.join(Census.Declaration.Record.all) { h, y in
+                let named: some SQL::SQL.Query.Expression<Bool> = y.concept.eq(h.concept) && y.enclosing.eq("")
+                return named && y.revision.neq(h.id)
+            }
+            let revised = declared.join(Census.Revision.Record.all) { _, y, r in r.id.eq(y.revision) && r.class.in(declaring) }
+            let members = revised.where { _, _, r in r.id.in(Census.Run.Member.revisions(in: run)) }
+            let packaged = members.join(Census.Package.Record.all) { _, y, _, o in
+                let same: some SQL::SQL.Query.Expression<Bool> = o.revision.eq(y.revision) && o.package.eq(y.package)
+                return same && !o.isFixture
+            }
+            let targeted = packaged.join(Census.Target.Record.all) { _, y, _, _, g in
+                let same: some SQL::SQL.Query.Expression<Bool> = g.revision.eq(y.revision) && g.package.eq(y.package)
+                return same && g.name.eq(y.target)
+            }
+            let kept = targeted.where { _, y, _, _, g in y.kind.neq(macro) && Census.Target.Record.regular(g) }
+            return kept.distinct().select { h, y, r, _, _ in
+                Record.Columns(holder: h.repository, repository: r.repository, path: y.path, kind: y.kind)
+            }
         }
     }
 

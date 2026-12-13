@@ -243,23 +243,27 @@
         }
 
         static func privateDependency(in run: Census.Run.ID) -> Census.Finding.Statement {
-            #sql(
-                """
-                SELECT DISTINCT \(bind: Census.Rule.privateDependency.rawValue) AS "rule", d."package" AS "package",
-                    d."repository" AS "detail"
-                FROM \(Census.Dependency.Record.self) d
-                JOIN \(Census.Run.Member.self) m ON m."revision" = d."revision" AND m."run" = \(bind: run.underlying)
-                JOIN \(Census.Package.Record.self) o
-                    ON o."revision" = d."revision" AND o."package" = d."package" AND NOT o."isFixture"
-                JOIN \(Census.Placement.Record.self) s
-                    ON s."owner" || '/' || LOWER(s."name") = m."origin"
-                    AND s."visibility" = \(bind: GitHub.Repository.Visibility.public.rawValue)
-                JOIN \(Census.Placement.Record.self) t
-                    ON t."owner" || '/' || LOWER(t."name") = d."repository"
-                    AND t."visibility" <> \(bind: GitHub.Repository.Visibility.public.rawValue)
-                """,
-                as: Census.Finding.Record.self
-            )
+            let rule = Census.Rule.privateDependency.rawValue
+            let visible = GitHub.Repository.Visibility.public.rawValue
+            let members = Census.Dependency.Record
+                .join(Census.Run.Member.all) { d, m in m.revision.eq(d.revision) && m.run.eq(run.underlying) }
+            let packaged = members.join(Census.Package.Record.all) { d, _, o in
+                let same: some SQL::SQL.Query.Expression<Bool> = o.revision.eq(d.revision) && o.package.eq(d.package)
+                return same && !o.isFixture
+            }
+            let held = packaged.join(Census.Placement.Record.all.as(Holder.self)) { _, m, _, s in
+                let slug: some SQL::SQL.Query.Expression<Swift.String> = s.owner + "/" + s.name.lower()
+                return m.origin.eq(slug) && s.visibility.eq(visible)
+            }
+            let taken = held.join(Census.Placement.Record.all.as(Held.self)) { d, _, _, _, t in
+                let slug: some SQL::SQL.Query.Expression<Swift.String> = t.owner + "/" + t.name.lower()
+                return d.repository.eq(slug) && t.visibility.neq(visible)
+            }
+            let rows = taken.distinct().select { d, _, _, _, _ in
+                let detail: some SQL::SQL.Query.Expression<Swift.String> = d.repository ?? ""
+                return Census.Finding.Record.Columns(rule: rule, package: d.package, detail: detail)
+            }
+            return SQL.Expression(rows)
         }
 
         static func downstream(in run: Census.Run.ID) -> ISO.`9075`.Fragment {
@@ -277,39 +281,39 @@
         }
 
         static func upstreamFork(in run: Census.Run.ID) -> Census.Finding.Statement {
-            #sql(
-                """
-                SELECT DISTINCT \(bind: Census.Rule.upstreamFork.rawValue) AS "rule", d."package" AS "package",
-                    d."repository" || ' -> ' || f."owner" || '/' || f."name" AS "detail"
-                FROM \(Census.Dependency.Record.self) d
-                JOIN \(Census.Run.Member.self) m ON m."revision" = d."revision" AND m."run" = \(bind: run.underlying)
-                JOIN \(Census.Revision.Record.self) r ON r."id" = d."revision"
-                JOIN \(Census.Package.Record.self) o
-                    ON o."revision" = d."revision" AND o."package" = d."package" AND NOT o."isFixture"
-                JOIN \(Census.Placement.Record.self) f
-                    ON f."class" = \(bind: Census.Repository.Class.fork.rawValue)
-                    AND NOT f."archived"
-                    AND f."upstream" IS NOT NULL
-                    AND REPLACE(LOWER(f."upstream"), '.git', '') = 'https://github.com/' || d."repository"
-                WHERE d."repository" IS NOT NULL
-                    AND (r."class" IS NULL OR r."class" <> \(bind: Census.Repository.Class.fork.rawValue))
-                UNION
-                SELECT DISTINCT \(bind: Census.Rule.upstreamFork.rawValue) AS "rule", d."package" AS "package",
-                    f."owner" || '/' || f."name" || ' (the fork itself)' AS "detail"
-                FROM \(Census.Dependency.Record.self) d
-                JOIN \(Census.Run.Member.self) m ON m."revision" = d."revision" AND m."run" = \(bind: run.underlying)
-                JOIN \(Census.Revision.Record.self) r ON r."id" = d."revision"
-                JOIN \(Census.Package.Record.self) o
-                    ON o."revision" = d."revision" AND o."package" = d."package" AND NOT o."isFixture"
-                JOIN \(Census.Placement.Record.self) f
-                    ON f."class" = \(bind: Census.Repository.Class.fork.rawValue)
-                    AND NOT f."archived"
-                    AND LOWER(f."owner" || '/' || f."name") = LOWER(d."repository")
-                WHERE d."repository" IS NOT NULL
-                    AND (r."class" IS NULL OR r."class" <> \(bind: Census.Repository.Class.fork.rawValue))
-                """,
-                as: Census.Finding.Record.self
-            )
+            let rule = Census.Rule.upstreamFork.rawValue
+            let fork = Census.Repository.Class.fork.rawValue
+            let members = Census.Dependency.Record
+                .join(Census.Run.Member.all) { d, m in m.revision.eq(d.revision) && m.run.eq(run.underlying) }
+            let revised = members.join(Census.Revision.Record.all) { d, _, r in r.id.eq(d.revision) }
+            let packaged = revised.join(Census.Package.Record.all) { d, _, _, o in
+                let same: some SQL::SQL.Query.Expression<Bool> = o.revision.eq(d.revision) && o.package.eq(d.package)
+                return same && !o.isFixture
+            }
+            let unforked = packaged.where { d, _, r, _ in
+                let other: some SQL::SQL.Query.Expression<Bool> = r.class.is(nil) || r.class.neq(fork)
+                return d.repository.isNot(nil) && other
+            }
+            let upstream = unforked.join(Census.Placement.Record.all) { d, _, _, _, f in
+                let forked: some SQL::SQL.Query.Expression<Bool> = f.class.eq(fork) && !f.archived
+                let stated: some SQL::SQL.Query.Expression<Swift.String> = (f.upstream ?? "").lower().replace(".git", "")
+                let taken: some SQL::SQL.Query.Expression<Swift.String> = "https://github.com/" + (d.repository ?? "")
+                return forked && f.upstream.isNot(nil) && stated.eq(taken)
+            }
+            let fromUpstream = upstream.distinct().select { d, _, _, _, f in
+                let detail: some SQL::SQL.Query.Expression<Swift.String> = (d.repository ?? "") + " -> " + f.owner + "/" + f.name
+                return Census.Finding.Record.Columns(rule: rule, package: d.package, detail: detail)
+            }
+            let itself = unforked.join(Census.Placement.Record.all) { d, _, _, _, f in
+                let forked: some SQL::SQL.Query.Expression<Bool> = f.class.eq(fork) && !f.archived
+                let slug: some SQL::SQL.Query.Expression<Swift.String> = (f.owner + "/" + f.name).lower()
+                return forked && d.repository.lower().eq(slug)
+            }
+            let fromFork = itself.distinct().select { d, _, _, _, f in
+                let detail: some SQL::SQL.Query.Expression<Swift.String> = f.owner + "/" + f.name + " (the fork itself)"
+                return Census.Finding.Record.Columns(rule: rule, package: d.package, detail: detail)
+            }
+            return SQL.Expression(fromUpstream.union(fromFork))
         }
 
         static func staleFork(in run: Census.Run.ID) -> Census.Finding.Statement {
