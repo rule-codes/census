@@ -81,15 +81,15 @@ import Time
             #expect(worklist.items.count == findings.count)
             #expect(
                 worklist.items.prefix(5).map { JSON($0).serialize() } == [
-                    #"{"rule":"package cycle","package":"rule-codes/alpha","action":"break the cycle: a package cycle is allowed only for glue behind a trait","detail":"rule-codes/alpha-beta"}"#,
-                    #"{"rule":"package cycle","package":"rule-codes/alpha-beta","action":"break the cycle: a package cycle is allowed only for glue behind a trait","detail":"rule-codes/alpha"}"#,
-                    #"{"rule":"package cycle","package":"rule-codes/gamma","action":"break the cycle: a package cycle is allowed only for glue behind a trait","detail":"rule-codes/alpha"}"#,
-                    #"{"rule":"duplicate path","package":"rule-codes/gamma","action":"nest the type under a path the package owns, or use the owner's","detail":"Alpha.Beta"}"#,
-                    #"{"rule":"class placement","package":"rule-codes/gamma","action":"state the class it can have: it needs nothing beyond that class","detail":"atom"}"#,
+                    #"{"rule":"package cycle","package":"stack/alpha","action":"break the cycle: a package cycle is allowed only for glue behind a trait","detail":"stack/alpha-beta"}"#,
+                    #"{"rule":"package cycle","package":"stack/alpha-beta","action":"break the cycle: a package cycle is allowed only for glue behind a trait","detail":"stack/alpha"}"#,
+                    #"{"rule":"package cycle","package":"stack/gamma","action":"break the cycle: a package cycle is allowed only for glue behind a trait","detail":"stack/alpha"}"#,
+                    #"{"rule":"duplicate path","package":"stack/gamma","action":"nest the type under a path the package owns, or use the owner's","detail":"Alpha.Beta"}"#,
+                    #"{"rule":"class placement","package":"stack/gamma","action":"state the class it can have: it needs nothing beyond that class","detail":"atom"}"#,
                 ]
             )
-            #expect(kinds.map { JSON($0).serialize() }.last == #"{"package":"rule-codes/alpha-delta","parent":"rule-codes/alpha","standing":"fold","round":1}"#)
-            #expect(kinds.map { JSON($0).serialize() }.first == #"{"package":"rule-codes/alpha-beta","parent":"rule-codes/alpha","standing":"cycle"}"#)
+            #expect(kinds.map { JSON($0).serialize() }.last == #"{"package":"stack/alpha-delta","parent":"stack/alpha","standing":"fold","round":1}"#)
+            #expect(kinds.map { JSON($0).serialize() }.first == #"{"package":"stack/alpha-beta","parent":"stack/alpha","standing":"cycle"}"#)
             let summary = Census.Server.CLI.Worklist.summary(of: worklist, findings: findings, kinds: kinds)
             #expect(summary.first == "package cycle: 3 findings, 3 packages, 2 details")
             #expect(summary.suffix(2) == ["kinds: 2 packages: 1 fold, 1 cycle, 0 class", "8 items in 6 packages"])
@@ -106,7 +106,7 @@ import Time
                 revision: .init(repository: first.revision.repository, commit: first.revision.commit, dirty: true),
                 packages: first.packages
             )
-            await #expect(throws: Census.Server.Error.dirty(["rule-codes/alpha"])) { try await session.ingest(reading) }
+            await #expect(throws: Census.Server.Error.dirty(["stack/alpha"])) { try await session.ingest(reading) }
             #expect(try await session.runs() == [])
             #expect(try await session.tally() == Census.Tally())
             await session.close()

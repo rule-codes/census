@@ -82,8 +82,8 @@
             #expect(Int(record["lint"]["findings"]) == 7)
             #expect(Int(record["lint"]["package_failed"]) == 1)
 
-            let sweep = try Census.Sweep(parsing: Array(record.serialize().utf8), organization: "rule-codes")
-            #expect(sweep.results.map(\.repository) == ["rule-codes/alpha", "rule-codes/beta"])
+            let sweep = try Census.Sweep(parsing: Array(record.serialize().utf8), organization: "stack")
+            #expect(sweep.results.map(\.repository) == ["stack/alpha", "stack/beta"])
             #expect(sweep.rule == "000000000000000000000000000000000000000e")
             #expect(sweep.jobs.first { $0.part == "linux-1" }?.started != nil)
             #expect(sweep.lint.filter(\.measured).map(\.findings) == [5, 2, 0])
@@ -110,7 +110,7 @@
             work.settings = [try line("red", "tags not protected")]
             let record = JSON(record: work)
             #expect(record["settings"].array?.map { String($0["detail"]) } == ["tags not protected"])
-            let sweep = try Census.Sweep(parsing: Array(record.serialize().utf8), organization: "rule-codes")
+            let sweep = try Census.Sweep(parsing: Array(record.serialize().utf8), organization: "stack")
             #expect(sweep.gates.map(\.kind) == [.interface, .coverage, .conformances, .settings])
             #expect(sweep.gates.map(\.state) == [.green, .red, .excepted, .red])
             #expect(sweep.gates.map(\.detail) == ["41 symbols", "3 of 40 functions never ran", "no public value type", "tags not protected"])
@@ -129,9 +129,9 @@
             let record = JSON(record: work)
             #expect(record["readme"].array?.map { String($0["name"]) } == ["alpha", "beta"])
             #expect(String(record["readme"].array?.last?["README-PROTOCOL-LAW"] ?? .null) == "not measured")
-            let sweep = try Census.Sweep(parsing: Array(record.serialize().utf8), organization: "rule-codes")
+            let sweep = try Census.Sweep(parsing: Array(record.serialize().utf8), organization: "stack")
             #expect(sweep.gates.map(\.kind) == [.readme, .readme])
-            #expect(sweep.gates.map(\.repository) == ["rule-codes/alpha", "rule-codes/beta"])
+            #expect(sweep.gates.map(\.repository) == ["stack/alpha", "stack/beta"])
             #expect(sweep.gates.map(\.state) == [.green, .red])
             #expect(sweep.gates.map(\.detail) == ["", "3 findings"])
         }

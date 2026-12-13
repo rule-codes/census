@@ -18,7 +18,7 @@
                 name: "census",
                 version: version,
                 instructions: """
-                    census holds facts about the rule-codes fleet of Swift packages and asks the fleet rules of them. \
+                    census holds facts about a fleet of Swift packages and asks the fleet rules of them. \
                     census_worklist is what there is to do, package by package, and for one repository also its latest \
                     checks and lint counts; census_findings what each rule finds; census_runs the runs stored. Every \
                     answer of these is the latest run unless a run number is given. census_checks is the latest check \
@@ -66,7 +66,7 @@
         static func tools(_ pages: Census.Pages) -> [MCP.Server.Tool] {
             let run: (Swift.String, JSON) = ("run", .object([("type", "integer"), ("description", "The run asked; the latest when not given.")]))
             let repository: (Swift.String, JSON) = (
-                "repository", .object([("type", "string"), ("description", "owner/name of one repository, such as rule-codes/buffer; every repository when not given.")])
+                "repository", .object([("type", "string"), ("description", "owner/name of one repository; every repository when not given.")])
             )
             let kind: (Swift.String, JSON) = (
                 "kind",
@@ -90,7 +90,7 @@
                 ])
             )
             let needed: (Swift.String, JSON) = (
-                "repository", .object([("type", "string"), ("description", "owner/name of the repository, such as rule-codes/buffer.")])
+                "repository", .object([("type", "string"), ("description", "owner/name of the repository.")])
             )
             let sweep: (Swift.String, JSON) = (
                 "sweep", .object([("type", "integer"), ("description", "One sweep's number: that sweep with its jobs and lint totals.")])
@@ -313,7 +313,7 @@
                 Self.tool(
                     "census_namesakes",
                     "Each public nested type whose last name has the concept of an atom that its package does not take, by atom: where an atom may be reused. A question, never a verdict: X.Y may stand beside Y where they differ in meaning.",
-                    [run, ("atom", .object([("type", "string"), ("description", "owner/name of one atom, such as rule-codes/pair; every atom when not given.")]))]
+                    [run, ("atom", .object([("type", "string"), ("description", "owner/name of one atom; every atom when not given.")]))]
                 ) { arguments throws(Refusal) in
                     .namesakes(.init(run: try Self.run(arguments), atom: Self.text(arguments["atom"]).map { Census.Repository.ID($0) }))
                 },
@@ -351,7 +351,7 @@
                 "census_placement",
                 "census's inventory of each repository, by owner and then by name, the one place a repository's data is kept: its owner, whether it is public, whether it is archived, its class (null when none is stated), and, where stated, its README's family (readme), platforms, embedded-target, a fork's upstream, the version it matches, its upstream's newest version, how many tests of its upstream its latest test run ran and how many passed (upstream-tests, upstream-passing) and the accepted differences its README lists (differences), the organization it belongs in (organization), and how its CI runs (ci); and its depth in the latest run when it is a library the run places.",
                 [
-                    ("owner", .object([("type", "string"), ("description", "One organization or account, such as rule-codes; every owner when not given.")])),
+                    ("owner", .object([("type", "string"), ("description", "One organization or account; every owner when not given.")])),
                     ("repository", .object([("type", "string"), ("description", "owner/name of one repository; every repository when not given.")])),
                 ]
             ) { arguments throws(Refusal) in
@@ -382,7 +382,7 @@
                 (
                     "properties",
                     .object([
-                        ("repository", .object([("type", "string"), ("description", "owner/name, such as rule-codes/buffer.")])),
+                        ("repository", .object([("type", "string"), ("description", "owner/name of the repository.")])),
                         ("class", .object([("type", "string"), ("enum", .array(Census.Repository.Class.allCases.map { .string($0.description) }))])),
                         ("readme", .object([("type", "string"), ("description", "The README's family, a letter such as E.")])),
                         ("platforms", .object([("type", "array"), ("items", word), ("description", "Such as apple, linux, windows, embedded; none is every platform.")])),
@@ -396,7 +396,7 @@
                             "organization",
                             .object([
                                 ("type", "string"),
-                                ("description", "The organization it belongs in, such as rule-codes, rule-forks, rule-interfaces or rule-products; its owner is where it is held now."),
+                                ("description", "The organization it belongs in, one of the fleet's organizations; its owner is where it is held now."),
                             ])
                         ),
                         (
@@ -495,7 +495,7 @@
                                 ("description", "duplicate: it repeats a type the fleet holds, and a job removes it; different: it differs in meaning and stays."),
                             ])
                         ),
-                        ("job", .object([("type", "integer"), ("description", "For a duplicate: the number of the job in rule.codes' coordination that removes it.")])),
+                        ("job", .object([("type", "integer"), ("description", "For a duplicate: the number of the job in the coordination that removes it.")])),
                         ("reason", .object([("type", "string"), ("description", "Why, in one sentence.")])),
                     ])
                 ),

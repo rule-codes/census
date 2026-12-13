@@ -16,34 +16,34 @@ import Testing
 
     @Test func `a name without the prefix claims what the name with it claims`() {
         let pairs: [(Census.Repository.ID, Census.Repository.ID)] = [
-            ("invented/swift-alpha", "rule-codes/alpha"),
-            ("invented/swift-alpha-beta", "rule-codes/alpha-beta"),
-            ("invented/swift-authority-abc-1234", "rule-codes/authority-abc-1234"),
-            ("invented/swift-authority-12345", "rule-codes/authority-12345"),
-            ("invented/swift-authority-systems-64", "rule-codes/authority-systems-64"),
+            ("invented/swift-alpha", "stack/alpha"),
+            ("invented/swift-alpha-beta", "stack/alpha-beta"),
+            ("invented/swift-authority-abc-1234", "stack/authority-abc-1234"),
+            ("invented/swift-authority-12345", "stack/authority-12345"),
+            ("invented/swift-authority-systems-64", "stack/authority-systems-64"),
         ]
         for (present, moved) in pairs { #expect(Package.Concept(present) == Package.Concept(moved)) }
-        #expect(Package.Concept("rule-codes/alpha" as Census.Repository.ID).text == "alpha")
-        #expect(Package.Concept("rule-codes/authority-abc-1234" as Census.Repository.ID).text == "authorityabc1234")
+        #expect(Package.Concept("stack/alpha" as Census.Repository.ID).text == "alpha")
+        #expect(Package.Concept("stack/authority-abc-1234" as Census.Repository.ID).text == "authorityabc1234")
     }
 
     @Test func `a name without the prefix claims a path as the name with it does, and a standard's starts with its authority`() {
         func claims(_ repository: Census.Repository.ID, _ path: Census.Declaration.Path) -> Bool {
             path.isClaimed(by: repository)
         }
-        #expect(claims("rule-codes/x", "X"))
-        #expect(claims("rule-codes/x", "X.Y"))
-        #expect(claims("rule-codes/x-y", "X.Y.Z"))
-        #expect(!claims("rule-codes/x-y", "X"))
-        #expect(!claims("rule-codes/x-standard", "X"))
-        #expect(claims("rule-codes/x-standard", "X.Standard"))
-        #expect(claims("rule-codes/authority-abc-1234", "Authority.ABC.1234"))
-        #expect(claims("rule-codes/authority-abc-1234", "Authority.ABC.1234.Message"))
-        #expect(!claims("rule-codes/abc-1234", "Authority.ABC.1234"))
-        #expect(claims("rule-codes/authority-12345", "Authority.12345"))
-        #expect(claims("rule-codes/authority-systems-64", "Authority.Systems.64"))
-        #expect(!claims("rule-codes/systems-64", "Authority.Systems.64"))
-        #expect(!claims("rule-codes/x", "Alpha.X"))
+        #expect(claims("stack/x", "X"))
+        #expect(claims("stack/x", "X.Y"))
+        #expect(claims("stack/x-y", "X.Y.Z"))
+        #expect(!claims("stack/x-y", "X"))
+        #expect(!claims("stack/x-standard", "X"))
+        #expect(claims("stack/x-standard", "X.Standard"))
+        #expect(claims("stack/authority-abc-1234", "Authority.ABC.1234"))
+        #expect(claims("stack/authority-abc-1234", "Authority.ABC.1234.Message"))
+        #expect(!claims("stack/abc-1234", "Authority.ABC.1234"))
+        #expect(claims("stack/authority-12345", "Authority.12345"))
+        #expect(claims("stack/authority-systems-64", "Authority.Systems.64"))
+        #expect(!claims("stack/systems-64", "Authority.Systems.64"))
+        #expect(!claims("stack/x", "Alpha.X"))
     }
 
     @Test func `a repository's name claims a path when its leading components have the name's concept`() {

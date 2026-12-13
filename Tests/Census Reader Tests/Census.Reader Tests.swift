@@ -184,7 +184,7 @@
         static func moved(under root: File.Directory) throws -> [Git.Object.ID] {
             [
                 try repository(
-                    .init(owner: "rule-codes", name: "alpha"),
+                    .init(owner: "stack", name: "alpha"),
                     holding: [
                         (
                             "Package.swift",
@@ -195,7 +195,7 @@
                             let package = Package(
                                 name: "alpha",
                                 products: [.library(name: "Alpha", targets: ["Alpha"])],
-                                dependencies: [.package(url: "https://github.com/rule-codes/beta.git", branch: "main")],
+                                dependencies: [.package(url: "https://github.com/stack/beta.git", branch: "main")],
                                 targets: [
                                     .target(name: "Alpha", dependencies: [.target(name: "Alpha Core"), .product(name: "Beta", package: "beta")]),
                                     .target(name: "Alpha Core"),
@@ -210,7 +210,7 @@
                     under: root
                 ),
                 try repository(
-                    .init(owner: "rule-codes", name: "beta"),
+                    .init(owner: "stack", name: "beta"),
                     holding: [
                         (
                             "Package.swift",
@@ -233,7 +233,7 @@
             ]
         }
 
-        @Test func `a checkout of rule-codes is read with each repository's own class and a name without the prefix, and judged`() async throws {
+        @Test func `a checkout of stack is read with each repository's own class and a name without the prefix, and judged`() async throws {
             try await File.Directory.temporary { scratch in
                 let root = File.Directory(try Self.path("\(scratch.path.string)/fleet"))
                 let commits = try Self.moved(under: root)
@@ -243,14 +243,14 @@
                     at: .init(secondsSinceUnixEpoch: 0)
                 )
 
-                #expect(reading.revisions.map(\.revision.repository.id) == ["rule-codes/alpha", "rule-codes/beta"])
+                #expect(reading.revisions.map(\.revision.repository.id) == ["stack/alpha", "stack/beta"])
                 #expect(reading.revisions.map(\.revision.commit) == commits)
-                #expect(reading.revisions.map(\.revision.repository.organization) == ["rule-codes", "rule-codes"])
+                #expect(reading.revisions.map(\.revision.repository.organization) == ["stack", "stack"])
                 #expect(reading.revisions.allSatisfy { $0.class == nil })
-                #expect(reading.revisions[0].packages == [.init(id: "rule-codes/alpha", name: "alpha", tools: .init(major: 6, minor: 4, patch: 0))])
+                #expect(reading.revisions[0].packages == [.init(id: "stack/alpha", name: "alpha", tools: .init(major: 6, minor: 4, patch: 0))])
                 #expect(reading.revisions[0].dependencies.map(\.identity) == ["beta"])
                 #expect(reading.revisions[0].requirements.map(\.provider) == [nil, "beta"])
-                #expect(reading.resolved.map(\.declaring) == [.init(package: "rule-codes/beta", target: "Beta")])
+                #expect(reading.resolved.map(\.declaring) == [.init(package: "stack/beta", target: "Beta")])
                 #expect(reading.unresolved == [])
                 #expect(summary.repositories == 2)
                 #expect(summary.packages == 2)
@@ -259,11 +259,11 @@
                 let database = try SQLite.Database()
                 let store = Census.Store(database)
                 try await store.install()
-                try await store.state(classes: [("rule-codes/alpha", .atom), ("rule-codes/beta", .composition)])
+                try await store.state(classes: [("stack/alpha", .atom), ("stack/beta", .composition)])
                 #expect(try await store.ingest(reading) == .init(run: 1, stored: 2, known: 0))
                 #expect(
                     try await Census.Rules(database).findings() == [
-                        .init(rule: .classPlacement, package: "rule-codes/beta", detail: "atom")
+                        .init(rule: .classPlacement, package: "stack/beta", detail: "atom")
                     ]
                 )
             }

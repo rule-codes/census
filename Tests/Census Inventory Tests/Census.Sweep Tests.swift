@@ -38,7 +38,7 @@
             """#
 
         static func parsed(_ text: String) throws(Census.Inventory.Error) -> Census.Sweep {
-            try Census.Sweep(parsing: Array(text.utf8), organization: "rule-codes")
+            try Census.Sweep(parsing: Array(text.utf8), organization: "stack")
         }
 
         @Test func `a record holds its checks and its measured lint counts`() throws {
@@ -47,17 +47,17 @@
             #expect(sweep.kind == .linux)
             #expect(sweep.run == "https://invented.example/runs/7")
             #expect(sweep.at == at)
-            #expect(sweep.checks.map(\.repository) == ["rule-codes/alpha", "rule-codes/beta", "rule-codes/gamma", "rule-codes/delta", "rule-codes/zeta"])
+            #expect(sweep.checks.map(\.repository) == ["stack/alpha", "stack/beta", "stack/gamma", "stack/delta", "stack/zeta"])
             #expect(sweep.checks.map(\.state) == [.green, .red, .excepted, .notrun, .notbuilt])
             #expect(sweep.checks.allSatisfy { $0.since == at })
             #expect(sweep.checks.first?.detail == "its tests pass")
             #expect(sweep.checks.allSatisfy { $0.kind == .linux && $0.at == at && $0.run == sweep.run })
             let measured = sweep.lint.filter(\.measured)
-            #expect(measured.map(\.repository) == ["rule-codes/alpha", "rule-codes/alpha", "rule-codes/alpha"])
+            #expect(measured.map(\.repository) == ["stack/alpha", "stack/alpha", "stack/alpha"])
             #expect(measured.map(\.tool) == [.swiftLinter, .swiftFormat, .swiftlint])
             #expect(measured.map(\.findings) == [5, 2, 0])
             #expect(measured.first?.head == Git.Object.ID(rawValue: "000000000000000000000000000000000000000a"))
-            #expect(sweep.lint.filter { !$0.measured }.map(\.repository) == ["rule-codes/beta", "rule-codes/beta", "rule-codes/beta"])
+            #expect(sweep.lint.filter { !$0.measured }.map(\.repository) == ["stack/beta", "stack/beta", "stack/beta"])
             #expect(sweep.results.map(\.reason) == [nil, .compile, nil, .time, .dependency])
             #expect(sweep.jobs.isEmpty)
         }
@@ -168,7 +168,7 @@
             #expect(sweep.counts.map(\.call) == ["Alpha.init()", "Alpha.grow(_:)"])
             #expect(sweep.counts.map(\.held) == [true, false])
             #expect(sweep.counts.map(\.count) == [0, 3])
-            #expect(sweep.counts.allSatisfy { $0.repository == "rule-codes/alpha" && $0.target == "Alpha" })
+            #expect(sweep.counts.allSatisfy { $0.repository == "stack/alpha" && $0.target == "Alpha" })
             #expect(sweep.uncounted.map(\.declaration) == ["Alpha.map(_:)"])
             #expect(sweep.uncounted.map(\.reason) == ["generic"])
         }
@@ -188,7 +188,7 @@
             )
             #expect(sweep.gates.map(\.kind) == [.hops, .hops])
             #expect(sweep.gates.map(\.state) == [.green, .notrun])
-            #expect(sweep.hops.map(\.repository) == ["rule-codes/alpha"])
+            #expect(sweep.hops.map(\.repository) == ["stack/alpha"])
             #expect(sweep.hops.map(\.switches) == [3])
             #expect(sweep.hops.map(\.neither) == [3])
         }

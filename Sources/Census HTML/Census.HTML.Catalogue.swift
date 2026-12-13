@@ -44,7 +44,7 @@
                 "Atoms and standards joined into things you use: a server, a store, a renderer."
             ),
             (.extensions, "Extensions", "An extension of one framework that depends on no package."),
-            (.preRuleCodes, "On their way", "Libraries on their way to rule.codes."),
+            (.preInstitute, "On their way", "Libraries on their way into the fleet."),
         ]
 
         static func title(of stated: Census.Repository.Class) -> Swift.String {

@@ -113,7 +113,7 @@
             gated: [Package::Package.Target.Name: [String]]
         ) -> Self {
             var facts = Self.invented(
-                organization: "rule-codes",
+                organization: "stack",
                 name: name,
                 products: products ?? targets.map { .init($0.underlying) },
                 targets: targets,
@@ -136,9 +136,9 @@
             above: [GitHub.Repository.Name] = []
         ) -> Self {
             var facts = Self.invented(
-                organization: "rule-codes",
+                organization: "stack",
                 name: name,
-                dependencies: above.map { .init(owner: "rule-codes", name: $0) },
+                dependencies: above.map { .init(owner: "stack", name: $0) },
                 products: [.init(name.underlying)],
                 targets: [.init(name.underlying)],
                 types: []
@@ -146,7 +146,7 @@
             let package = facts.packages[0].id
             let identity = provider.packages[0].name.underlying
             facts.dependencies.append(
-                .init(package: package, identity: .init(identity), location: "https://github.com/rule-codes/\(identity).git", traits: traits)
+                .init(package: package, identity: .init(identity), location: "https://github.com/stack/\(identity).git", traits: traits)
             )
             facts.requirements.append(.init(package: package, target: .init(name.underlying), name: product, provider: .init(identity)))
             return facts

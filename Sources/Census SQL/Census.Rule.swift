@@ -413,7 +413,7 @@
             let rule = Census.Rule.productBoundary.rawValue
             let libraries = Census.Repository.Class.libraries.map { Swift.String?.some($0.description) }
             let tops = (Census.Repository.Class.downstream + [.house]).map(\.description)
-            let rulecodes = [Census.Repository.Class.atom, .standard, .composition, .extensions].map(\.description)
+            let stack = [Census.Repository.Class.atom, .standard, .composition, .extensions].map(\.description)
             let product = Census.Repository.Class.product.rawValue
             let host = Census.Repository.Class.host.rawValue
             let statute = Census.Repository.Class.statute.rawValue
@@ -453,17 +453,20 @@
                         e.repository + " (statute depends on " + e.class + ")"
                     return Census.Finding.Record.Columns(rule: rule, package: e.package, detail: detail)
                 }
-            let coenttb =
+            let outside =
                 Edge
-                .where { e in e.from.eq(statute) && e.class.in(rulecodes) }
-                .where { e in
-                    let origin: some SQL::SQL.Query.Expression<Swift.String> = e.origin ?? ""
-                    return origin.lower().like("coenttb/%")
+                .join(Census.Placement.Record.all) { e, p in
+                    let origin: some SQL::SQL.Query.Expression<Swift.String> = (e.origin ?? "").lower()
+                    let slug: some SQL::SQL.Query.Expression<Swift.String> = (p.owner + "/" + p.name).lower()
+                    let stated: some SQL::SQL.Query.Expression<Swift.String> = (p.organization ?? "").lower()
+                    let elsewhere: some SQL::SQL.Query.Expression<Bool> = p.organization.isNot(nil) && stated.neq(p.owner.lower())
+                    return origin.eq(slug) && elsewhere
                 }
+                .where { e, _ in e.from.eq(statute) && e.class.in(stack) }
                 .distinct()
-                .select { e in
+                .select { e, _ in
                     let detail: some SQL::SQL.Query.Expression<Swift.String> =
-                        e.repository + " (statute depends on a coenttb library)"
+                        e.repository + " (statute depends on a library held outside its organization)"
                     return Census.Finding.Record.Columns(rule: rule, package: e.package, detail: detail)
                 }
             let internals =
@@ -481,7 +484,7 @@
                     known(in: run).materialized()
                     edges(in: run).materialized()
                 } query: {
-                    library.union(products).union(hosts).union(statutes).union(coenttb).union(internals)
+                    library.union(products).union(hosts).union(statutes).union(outside).union(internals)
                 }
             )
         }

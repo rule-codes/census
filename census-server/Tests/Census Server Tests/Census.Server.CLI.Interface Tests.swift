@@ -34,7 +34,7 @@ import Testing
         )
         let record = Census.Server.CLI.Interface.record(
             [graph],
-            repository: "rule-codes/box",
+            repository: "stack/box",
             head: "000000000000000000000000000000000000000a",
             platform: "linux",
             run: "https://invented.example/runs/1",

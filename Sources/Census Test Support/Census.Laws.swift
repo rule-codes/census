@@ -170,9 +170,9 @@
                 if actual != expected { violations.append(.init(law: law, expected: "\(expected)", actual: "\(actual)")) }
             }
             func at(_ seconds: Int64) -> Time.Instant { .init(secondsSinceUnixEpoch: seconds) }
-            let alpha: Census.Repository.ID = "rule-codes/alpha"
-            let beta: Census.Repository.ID = "rule-codes/beta"
-            let gamma: Census.Repository.ID = "rule-codes/gamma"
+            let alpha: Census.Repository.ID = "stack/alpha"
+            let beta: Census.Repository.ID = "stack/beta"
+            let gamma: Census.Repository.ID = "stack/gamma"
             let first = Git.Object.ID.invented(101)
             let second = Git.Object.ID.invented(102)
             expect("an empty store has no checks", try await store.checks(), [])
@@ -225,20 +225,20 @@
             let wednesday = Census.Sweep.invented(at: 3_000, checks: [(alpha, second, .green)])
             _ = try await store.record(wednesday)
             expect("a state asks the latest check: alpha is green again", try await store.checks(state: .red).map(\.repository), [beta])
-            expect("the latest check of a repository is of its latest sweep", try await store.checks(repository: "Rule-Codes/Alpha"), wednesday.checks)
-            let shouting = Census.Sweep.invented(at: 3_100, checks: [("Rule-Codes/ALPHA", second, .red)])
+            expect("the latest check of a repository is of its latest sweep", try await store.checks(repository: "Stack/Alpha"), wednesday.checks)
+            let shouting = Census.Sweep.invented(at: 3_100, checks: [("Stack/ALPHA", second, .red)])
             _ = try await store.record(shouting)
             expect(
                 "a repository is one whatever its case",
                 try await store.checks(repository: alpha).map { "\($0.repository.underlying) \($0.state.description)" },
-                ["rule-codes/alpha red"]
+                ["stack/alpha red"]
             )
             let macos = Census.Sweep.invented(.macos, at: 2_500, checks: [(alpha, first, .red)])
             _ = try await store.record(macos)
             expect(
                 "each kind has its latest check, ordered by repository and then by kind",
                 try await store.checks().map { "\($0.repository.underlying) \($0.kind.description)" },
-                ["rule-codes/alpha linux", "rule-codes/alpha macos", "rule-codes/beta linux", "rule-codes/gamma linux"]
+                ["stack/alpha linux", "stack/alpha macos", "stack/beta linux", "stack/gamma linux"]
             )
             expect("a kind asks its own checks", try await store.checks(kind: .macos), macos.checks)
             return violations
@@ -255,8 +255,8 @@
             }
             let day: Int64 = 86_400
             let start: Int64 = 1_000 * day
-            let iota: Census.Repository.ID = "rule-codes/iota"
-            let kappa: Census.Repository.ID = "rule-codes/kappa"
+            let iota: Census.Repository.ID = "stack/iota"
+            let kappa: Census.Repository.ID = "stack/kappa"
             let head = Git.Object.ID.invented(201)
             func sweep(
                 at seconds: Int64,
@@ -428,7 +428,7 @@
             func expect<Value: Equatable>(_ law: String, _ actual: Value, _ expected: Value) {
                 if actual != expected { violations.append(.init(law: law, expected: "\(expected)", actual: "\(actual)")) }
             }
-            let lambda: Census.Repository.ID = "rule-codes/lambda"
+            let lambda: Census.Repository.ID = "stack/lambda"
             let head = Git.Object.ID.invented(301)
             func sweep(at seconds: Int64, state: Census.Check.State, calls: [(String, Cardinal, Cardinal)], uncounted: [(String, String)]) -> Census.Sweep {
                 let at = Time.Instant(secondsSinceUnixEpoch: seconds)
@@ -498,7 +498,7 @@
             func expect<Value: Equatable>(_ law: String, _ actual: Value, _ expected: Value) {
                 if actual != expected { violations.append(.init(law: law, expected: "\(expected)", actual: "\(actual)")) }
             }
-            let mu: Census.Repository.ID = "rule-codes/mu"
+            let mu: Census.Repository.ID = "stack/mu"
             let head = Git.Object.ID.invented(302)
             func sweep(at seconds: Int64, switches: Cardinal) -> Census.Sweep {
                 let at = Time.Instant(secondsSinceUnixEpoch: seconds)
@@ -566,9 +566,9 @@
             if let error = await failure(installing: store.install) {
                 return [.init(law: "the schema installs", expected: "no error", actual: "\(error)")]
             }
-            let alpha: Census.Repository.ID = "rule-codes/alpha"
-            let beta: Census.Repository.ID = "rule-codes/beta"
-            let gamma: Census.Repository.ID = "rule-codes/gamma"
+            let alpha: Census.Repository.ID = "stack/alpha"
+            let beta: Census.Repository.ID = "stack/beta"
+            let gamma: Census.Repository.ID = "stack/gamma"
             let first = Census.Sweep.Plan(
                 kind: .linux,
                 run: "https://invented.example/runs/10000",
@@ -685,7 +685,7 @@
     }
 
     extension Census.Laws {
-        public static let organization: GitHub.Owner.Login = "rule-codes"
+        public static let organization: GitHub.Owner.Login = "stack"
 
         public static func slug(_ words: String) -> GitHub.Repository.Slug {
             .init(owner: organization, name: .init(words))
@@ -723,7 +723,7 @@
         public static func interface<Database: ISO.`9075`.Database>(
             on database: Database
         ) async throws(ISO.`9075`.Error) -> [Violation] {
-            let repository: Census.Repository.ID = "rule-codes/Box"
+            let repository: Census.Repository.ID = "stack/Box"
             func read(_ head: UInt, at seconds: Swift.Int64, _ symbols: [Census.Interface.Symbol]) -> Census.Interface {
                 .init(
                     repository: repository,
@@ -747,13 +747,13 @@
             let earlier = read(0xc, at: 1_794_000_000, [box])
             let found = try await database.withRollback { connection throws(ISO.`9075`.Error) -> [Census.Interface?] in
                 _ = try Census.Query.Interfacing(first).run(connection)
-                let held = try Census.Query.Interface(repository: "rule-codes/box").run(connection)
+                let held = try Census.Query.Interface(repository: "stack/box").run(connection)
                 _ = try Census.Query.Interfacing(later).run(connection)
                 _ = try Census.Query.Interfacing(earlier).run(connection)
                 return [held, try Census.Query.Interface(repository: repository).run(connection)]
             }
             let asked = Census.Interface(
-                repository: "rule-codes/box",
+                repository: "stack/box",
                 head: first.head,
                 platform: first.platform,
                 run: first.run,
@@ -820,8 +820,8 @@
                 return try Census.Query.Namesakes(of: ingestion.run).run(connection)
             }
             let expected: [Census.Namesake] = [
-                .init(atom: "rule-codes/pair", repository: "acme/books", path: "Books.Shelf.Pair", kind: .struct),
-                .init(atom: "rule-codes/pair", repository: "rule-codes/eigen", path: "Eigen.Pair", kind: .struct, sharesShape: true),
+                .init(atom: "stack/pair", repository: "acme/books", path: "Books.Shelf.Pair", kind: .struct),
+                .init(atom: "stack/pair", repository: "stack/eigen", path: "Eigen.Pair", kind: .struct, sharesShape: true),
             ]
             let law =
                 "a namesake is a public nested type named for an atom its package does not take; a support name, a standard's type and a type of a package that takes the atom are none; it shares the atom's shape when a type of the atom has its kind and shape"
@@ -833,7 +833,7 @@
         public static func reports<Database: ISO.`9075`.Database>(
             on database: Database
         ) async throws(ISO.`9075`.Error) -> [Violation] {
-            let repository: Census.Repository.ID = "rule-codes/Box"
+            let repository: Census.Repository.ID = "stack/Box"
             let heads = ["a", "b", "c"].compactMap { Git.Object.ID(rawValue: Swift.String(repeating: $0, count: 40)) }
             guard heads.count == 3 else { return [.init(law: "an invented head is a head", expected: "3 heads", actual: "\(heads.count)")] }
             func head(_ letter: Swift.String) -> Git.Object.ID { heads[["a", "b", "c"].firstIndex(of: letter) ?? 0] }
@@ -876,9 +876,9 @@
                     platform: "linux",
                     run: "https://invented.example/runs/\(seconds)",
                     at: at(seconds),
-                    dependents: ["rule-codes/crate", "rule-codes/shelf"],
+                    dependents: ["stack/crate", "stack/shelf"],
                     symbols: [
-                        .init(module: "Box", name: "Box", kind: "struct", word: "Box", dependents: ["rule-codes/crate"]),
+                        .init(module: "Box", name: "Box", kind: "struct", word: "Box", dependents: ["stack/crate"]),
                         .init(module: "Box", name: "Box.flatten()", kind: "method", word: "flatten"),
                     ]
                 )
@@ -893,15 +893,15 @@
                     _ = try Census.Query.Covering(coverage).run(connection)
                     _ = try Census.Query.Conforming(conformances).run(connection)
                     _ = try Census.Query.Unusing(unused).run(connection)
-                    seen.0.append(try Census.Query.Coverage(repository: "rule-codes/box").run(connection))
-                    seen.1.append(try Census.Query.Conformances(repository: "rule-codes/box").run(connection))
-                    seen.2.append(try Census.Query.Unused(repository: "rule-codes/box").run(connection))
+                    seen.0.append(try Census.Query.Coverage(repository: "stack/box").run(connection))
+                    seen.1.append(try Census.Query.Conformances(repository: "stack/box").run(connection))
+                    seen.2.append(try Census.Query.Unused(repository: "stack/box").run(connection))
                 }
                 return seen
             }
             let asked: [Census.Coverage?] = [first.0, later.0, later.0].map { held in
                 Census.Coverage(
-                    repository: "rule-codes/box",
+                    repository: "stack/box",
                     head: held.head,
                     platform: held.platform,
                     run: held.run,
@@ -914,7 +914,7 @@
             }
             let answered: [Census.Conformances?] = [first.1, later.1, later.1].map { held in
                 Census.Conformances(
-                    repository: "rule-codes/box",
+                    repository: "stack/box",
                     head: held.head,
                     platform: held.platform,
                     run: held.run,
@@ -926,7 +926,7 @@
             }
             let listed: [Census.Unused?] = [first.2, later.2, later.2].map { held in
                 Census.Unused(
-                    repository: "rule-codes/box",
+                    repository: "stack/box",
                     head: held.head,
                     platform: held.platform,
                     run: held.run,
@@ -975,14 +975,14 @@
                 return try Census.Query.Roles(of: ingestion.run).run(connection)
             }
             let expected: [Census.Role] = [
-                .init(holder: "rule-codes/chart", class: .composition),
-                .init(holder: "rule-codes/iso-1", class: .standard),
+                .init(holder: "stack/chart", class: .composition),
+                .init(holder: "stack/iso-1", class: .standard),
                 .init(
-                    holder: "rule-codes/lock",
+                    holder: "stack/lock",
                     class: .atom,
                     others: [
                         .init(repository: "acme/books", path: "Lock", kind: .struct),
-                        .init(repository: "rule-codes/chart", path: "Lock", kind: .struct),
+                        .init(repository: "stack/chart", path: "Lock", kind: .struct),
                     ]
                 ),
             ]
@@ -1039,19 +1039,19 @@
                     kind: .struct,
                     text: "$0, $1",
                     types: [
-                        .init(repository: "rule-codes/couple", path: "Couple"), .init(repository: "rule-codes/pair", path: "Pair"),
-                        .init(repository: "rule-codes/pair-copy", path: "Pair"),
+                        .init(repository: "stack/couple", path: "Couple"), .init(repository: "stack/pair", path: "Pair"),
+                        .init(repository: "stack/pair-copy", path: "Pair"),
                     ]
                 ),
                 .init(
                     kind: .enum,
                     text: long.sorted { $0.utf8.lexicographicallyPrecedes($1.utf8) }.joined(separator: ", "),
-                    types: [.init(repository: "rule-codes/lengthy", path: "Lengthy"), .init(repository: "rule-codes/long", path: "Long")]
+                    types: [.init(repository: "stack/lengthy", path: "Lengthy"), .init(repository: "stack/long", path: "Long")]
                 ),
                 .init(
                     kind: .enum,
                     text: "left, right",
-                    types: [.init(repository: "rule-codes/hand", path: "Hand"), .init(repository: "rule-codes/side", path: "Side")]
+                    types: [.init(repository: "stack/hand", path: "Hand"), .init(repository: "stack/side", path: "Side")]
                 ),
             ]
             var violations: [Violation] = []
@@ -1059,7 +1059,7 @@
                 "types of different repositories share a shape when their stored properties have the same types in order, generic parameters by position, or their cases the same names; one property, another order or another case is another shape"
             if report.shapes != expected { violations.append(.init(law: law, expected: "\(expected)", actual: "\(report.shapes)")) }
             if !report.unread.isEmpty { violations.append(.init(law: "a run read by this reader has no unread repository", expected: "[]", actual: "\(report.unread)")) }
-            let hidden = found.report(hiding: { $0 == "rule-codes/pair" || $0 == "rule-codes/pair-copy" || $0 == "rule-codes/side" || $0 == "rule-codes/long" })
+            let hidden = found.report(hiding: { $0 == "stack/pair" || $0 == "stack/pair-copy" || $0 == "stack/side" || $0 == "stack/long" })
             if !hidden.shapes.isEmpty {
                 violations.append(.init(law: "a group that hiding leaves with one repository is not shown", expected: "[]", actual: "\(hidden.shapes)"))
             }
@@ -1093,21 +1093,21 @@
                 return try Census.Query.Locks(of: ingestion.run).run(connection)
             }
             let expected: [Census.Lock.Entry] = [
-                .init(repository: "rule-codes/holder", owner: "Holder", name: "state", type: "Mutex", reason: "a synchronous callback reads it", file: "Sources/Holder/Holder.swift", line: 4),
-                .init(repository: "rule-codes/holder", owner: "Holder.Probe", name: "seen", type: "NSLock", isInTests: true, file: "Tests/Holder Tests/Probe.swift", line: 7),
-                .init(repository: "rule-codes/keeper", owner: "", name: "shared", type: "Lock", file: "Sources/Keeper/Keeper.swift"),
+                .init(repository: "stack/holder", owner: "Holder", name: "state", type: "Mutex", reason: "a synchronous callback reads it", file: "Sources/Holder/Holder.swift", line: 4),
+                .init(repository: "stack/holder", owner: "Holder.Probe", name: "seen", type: "NSLock", isInTests: true, file: "Tests/Holder Tests/Probe.swift", line: 7),
+                .init(repository: "stack/keeper", owner: "", name: "shared", type: "Lock", file: "Sources/Keeper/Keeper.swift"),
             ]
             var violations: [Violation] = []
             let law =
                 "every stored lock of a run is listed with its repository, enclosing type, name, lock type and reason, by repository with sources before tests; a lock of a test target is in tests"
             if found.locks != expected { violations.append(.init(law: law, expected: "\(expected)", actual: "\(found.locks)")) }
             if !found.unread.isEmpty { violations.append(.init(law: "a run read by this reader has no unread repository", expected: "[]", actual: "\(found.unread)")) }
-            let one = found.filtered(hiding: { $0 == "rule-codes/keeper" }, repository: "rule-codes/Holder")
+            let one = found.filtered(hiding: { $0 == "stack/keeper" }, repository: "stack/Holder")
             if one.locks != Swift.Array(expected.prefix(2)) {
                 violations.append(.init(law: "the locks of one repository are its own, whatever the case of its name", expected: "\(expected.prefix(2))", actual: "\(one.locks)"))
             }
-            let rest = found.filtered(hiding: { $0 == "rule-codes/keeper" })
-            if rest.locks.contains(where: { $0.repository == "rule-codes/keeper" }) {
+            let rest = found.filtered(hiding: { $0 == "stack/keeper" })
+            if rest.locks.contains(where: { $0.repository == "stack/keeper" }) {
                 violations.append(.init(law: "a lock of a hidden repository is not shown", expected: "\(expected.prefix(2))", actual: "\(rest.locks)"))
             }
             return violations

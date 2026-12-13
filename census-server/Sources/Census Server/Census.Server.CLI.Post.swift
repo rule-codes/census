@@ -21,7 +21,7 @@ extension Census.Server.CLI {
 
         public init(
             kind: Swift.String = "sweep",
-            census: Swift.String = "https://rule.codes/hooks/census",
+            census: Swift.String = "",
             strict: Swift.Bool = false,
             files: [Swift.String] = []
         ) {
@@ -58,13 +58,15 @@ extension Census.Server.CLI.Post {
     public static var schema: Command::Command.Schema.Definition<Self> {
         .init {
             Command::Command.Option(\.kind, name: .long(.literal("kind")), placeholder: "sweep|plan|harness|reading|placement|interface|coverage|conformances|unused", help: .init(abstract: "What the files are."))
-            Command::Command.Option(\.census, name: .long(.literal("census")), placeholder: "address", help: .init(abstract: "The census's hook."))
+            Command::Command.Option(\.census, name: .long(.literal("census")), placeholder: "address", help: .init(abstract: "The census's hook; <CENSUS_SITE>/hooks/census when not given."))
             Command::Command.Flag(\.strict, name: .long(.literal("strict")), help: .init(abstract: "Fail when a record was not taken."))
             Command::Command.Positional.Many(\.files, name: "files", placeholder: "file", help: .init(abstract: "The records or documents, in the order they are sent."))
         }
     }
 
     public mutating func validate() throws(Command::Command.Error) {
+        if census.isEmpty { census = Census.Server.CLI.site("hooks/census") }
+        guard !census.isEmpty else { throw .validationFailed(reason: "post needs --census or CENSUS_SITE") }
         guard ["sweep", "plan", "harness", "reading", "placement", "interface"].contains(kind) || Census.Server.CLI.Report.kinds.contains(kind) else {
             throw .validationFailed(reason: "--kind is sweep, plan, harness, reading, placement, interface, coverage, conformances or unused")
         }

@@ -9,6 +9,13 @@ import Thread
 
 /// What every subcommand does at the edge: it reads the environment, resolves a path, and says what went wrong.
 extension Census.Server.CLI {
+    /// The address `path` on the site of the instance that runs census, which `CENSUS_SITE` names, such as
+    /// `https://census.example`; empty when `CENSUS_SITE` is not set.
+    static func site(_ path: Swift.String) -> Swift.String {
+        guard let site = Environment.read("CENSUS_SITE"), !site.isEmpty else { return "" }
+        return (site.hasSuffix("/") ? site : site + "/") + path
+    }
+
     /// Says `text` on standard error, where it stays out of what standard output answers.
     static func say(_ text: Swift.String) {
         Console.Output.error("census: \(text)\n")

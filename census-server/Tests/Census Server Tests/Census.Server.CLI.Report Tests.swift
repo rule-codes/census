@@ -13,7 +13,7 @@ import Testing
             """
         let record = Census.Server.CLI.Report.record(
             lines,
-            repository: "rule-codes/box",
+            repository: "stack/box",
             head: "000000000000000000000000000000000000000a",
             platform: "linux",
             run: "https://invented.example/runs/1",
@@ -21,7 +21,7 @@ import Testing
         )
         #expect(record["lines"].array?.count == 2)
         let unused = try Census.Unused(parsing: Array(record.serialize().utf8))
-        #expect(unused.repository == "rule-codes/box")
+        #expect(unused.repository == "stack/box")
         #expect(unused.unused.map(\.name) == ["Box.flatten()"])
     }
 }

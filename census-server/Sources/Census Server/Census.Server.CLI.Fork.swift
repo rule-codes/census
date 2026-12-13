@@ -23,7 +23,7 @@ extension Census.Server.CLI {
 
         public init(
             database: Swift.String = "",
-            inventory: Swift.String = "https://rule.codes/repositories/placement.json",
+            inventory: Swift.String = "",
             out: Swift.String = "",
             repository: Swift.String = "",
             readme: Swift.String = "",
@@ -68,7 +68,7 @@ extension Census.Server.CLI.Fork {
                 help: .init(abstract: "postgres://user@host:port/database, with the password in POSTGRES_PASSWORD, or the path of a SQLite file."),
                 environment: "CENSUS_DATABASE"
             )
-            Command::Command.Option(\.inventory, name: .long(.literal("inventory")), placeholder: "url", help: .init(abstract: "Where census's inventory names its forks, when no database is named."))
+            Command::Command.Option(\.inventory, name: .long(.literal("inventory")), placeholder: "url", help: .init(abstract: "Where census's inventory names its forks, when no database is named; <CENSUS_SITE>/repositories/placement.json when not given."))
             Command::Command.Option(\.out, name: .long(.literal("out")), placeholder: "file", help: .init(abstract: "Write the fork to this file instead of storing it."))
             Command::Command.Option(\.repository, name: .long(.literal("repository")), placeholder: "owner/name", help: .init(abstract: "The fork."))
             Command::Command.Option(\.readme, name: .long(.literal("readme")), placeholder: "file", help: .init(abstract: "The fork's README, for its accepted differences."))
@@ -78,9 +78,10 @@ extension Census.Server.CLI.Fork {
     }
 
     public mutating func validate() throws(Command::Command.Error) {
+        if inventory.isEmpty { inventory = Census.Server.CLI.site("repositories/placement.json") }
         guard GitHub.Repository.Slug(repository) != nil else { throw .validationFailed(reason: "fork needs --repository owner/name") }
         guard !out.isEmpty || !database.isEmpty else { throw .validationFailed(reason: "fork needs --out, or --database or CENSUS_DATABASE") }
-        guard !database.isEmpty || !inventory.isEmpty else { throw .validationFailed(reason: "fork needs --database or --inventory") }
+        guard !database.isEmpty || !inventory.isEmpty else { throw .validationFailed(reason: "fork needs --database, --inventory or CENSUS_SITE") }
         guard (tests < 0) == (passing < 0) else { throw .validationFailed(reason: "fork needs --tests and --passing together") }
         guard passing <= tests else { throw .validationFailed(reason: "--passing is at most --tests") }
         guard tests >= 0 || !readme.isEmpty else { throw .validationFailed(reason: "fork needs --tests with --passing, or --readme") }

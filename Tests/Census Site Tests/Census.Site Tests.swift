@@ -262,7 +262,7 @@
                 Census.Run.Reading.unsound.revisions.map(\.revision.repository.id).first { $0 != held } ?? "none/none"
             }
 
-            static let retired: Census.Repository.ID = "rule-codes/retired"
+            static let retired: Census.Repository.ID = "stack/retired"
 
             static func site(hiding hidden: Set<Census.Repository.ID> = []) async throws -> (Census.Site, Census.Pages) {
                 let database = try SQLite.Database()
@@ -408,7 +408,7 @@
                 func asked(_ address: String) -> Census.Pages.Asked? {
                     Census.Pages.Asked(IETF.RFC.`9110`.Message.Request<[Byte]>(method: .get, target: .init(unchecked: address)))
                 }
-                let repository: Census.Repository.ID = "rule-codes/buffer"
+                let repository: Census.Repository.ID = "stack/buffer"
                 guard case .checks(let checks) = asked(Census.Pages.address(checks: repository, kind: .macos, state: .red, form: .json))?.call else {
                     Issue.record("the address of the checks asks no checks")
                     return
@@ -419,7 +419,7 @@
                     return
                 }
                 #expect(lint.input == .init(repository: repository, tool: .swiftLinter))
-                guard case .checks(let encoded) = asked("/repositories/checks?repository=rule-codes%2Fbuffer")?.call else {
+                guard case .checks(let encoded) = asked("/repositories/checks?repository=stack%2Fbuffer")?.call else {
                     Issue.record("an encoded repository asks no checks")
                     return
                 }
@@ -547,14 +547,14 @@
                 let store = Census.Store(database)
                 try await store.install()
                 _ = try await store.ingest(.unsound)
-                let alpha = Census.Placement(repository: .init("rule-codes/alpha")!, visibility: .public, archived: false, statement: .init(class: .atom))
-                let kappa = Census.Placement(repository: .init("rule-codes/kappa")!, visibility: .public, archived: false, statement: .init(class: .atom))
-                _ = try await store.place(.init(owners: ["rule-codes", "invented"], placements: [alpha, kappa, Self.open], at: .init(secondsSinceUnixEpoch: 1)))
+                let alpha = Census.Placement(repository: .init("stack/alpha")!, visibility: .public, archived: false, statement: .init(class: .atom))
+                let kappa = Census.Placement(repository: .init("stack/kappa")!, visibility: .public, archived: false, statement: .init(class: .atom))
+                _ = try await store.place(.init(owners: ["stack", "invented"], placements: [alpha, kappa, Self.open], at: .init(secondsSinceUnixEpoch: 1)))
                 let pages = Census.Pages(database, hiding: [])
                 let placed = try await pages.placement(owner: nil, repository: nil)
                 #expect(placed == [Self.open, alpha.at(depth: 0), kappa.at(depth: 2)])
                 let copy = `Census.Site Tests`.text(await `Census.Site Tests`.get(Census.Pages.address(placement: nil, form: .json), from: Census.Site(pages: pages)))
-                #expect(copy.contains(#""repository":"rule-codes/kappa","owner":"rule-codes","visibility":"public","archived":false,"class":"atom","depth":2"#))
+                #expect(copy.contains(#""repository":"stack/kappa","owner":"stack","visibility":"public","archived":false,"class":"atom","depth":2"#))
                 let page = `Census.Site Tests`.text(await `Census.Site Tests`.get(Census.Pages.address(placement: nil), from: Census.Site(pages: pages)))
                 #expect(page.contains("Depth"))
             }

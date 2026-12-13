@@ -11,22 +11,22 @@ import Time
     @Test func `the forks with an upstream are listed with their latest, each with all that is stated of it, and none is removed`() throws {
         let document = try JSON.parse(
             """
-            {"owners":["rule-forks","rule-codes"],"placement":[
-            {"repository":"rule-forks/swift-tagged","owner":"rule-forks","visibility":"public","archived":false,"class":"fork",
+            {"owners":["stack-forks","stack"],"placement":[
+            {"repository":"stack-forks/swift-tagged","owner":"stack-forks","visibility":"public","archived":false,"class":"fork",
             "description":"A tagged value.","readme":"E","upstream":"https://github.com/outside/swift-tagged","matches":"1.0.0"},
-            {"repository":"rule-forks/old","owner":"rule-forks","visibility":"public","archived":true,"class":"fork","upstream":"outside/old"},
-            {"repository":"rule-forks/bare","owner":"rule-forks","visibility":"public","archived":false,"class":"fork"},
-            {"repository":"rule-codes/alpha","owner":"rule-codes","visibility":"public","archived":false,"class":"atom"}]}
+            {"repository":"stack-forks/old","owner":"stack-forks","visibility":"public","archived":true,"class":"fork","upstream":"outside/old"},
+            {"repository":"stack-forks/bare","owner":"stack-forks","visibility":"public","archived":false,"class":"fork"},
+            {"repository":"stack/alpha","owner":"stack","visibility":"public","archived":false,"class":"atom"}]}
             """
         )
         let forks = Census.Server.CLI.Latest.forks(try Census.Server.Placement.held(document, from: "invented"))
-        #expect(forks.map(\.fork.repository.description) == ["rule-forks/swift-tagged"])
+        #expect(forks.map(\.fork.repository.description) == ["stack-forks/swift-tagged"])
         #expect(forks.map(\.upstream) == ["https://github.com/outside/swift-tagged"])
         let stated = Census.Server.CLI.Latest.stating("1.1.0", of: forks[0].fork)
         let listing = try #require(Census.Server.CLI.Latest.listing([stated], at: .init(secondsSinceUnixEpoch: 7)))
         let read = try Census.Placement.Listing(parsing: Array(JSON(listing).serialize().utf8))
         #expect(!read.complete)
-        #expect(read.owners.map(\.underlying) == ["rule-forks"])
+        #expect(read.owners.map(\.underlying) == ["stack-forks"])
         #expect(read.placements.map(\.description) == ["A tagged value."])
         #expect(
             read.placements.map(\.statement) == [

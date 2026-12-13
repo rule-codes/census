@@ -6,7 +6,7 @@ extension Census.Repository {
         case extensions
         case control
         case fork
-        case preRuleCodes = "pre-institute"
+        case preInstitute = "pre-institute"
         case product
         case instance
         case host
@@ -19,7 +19,7 @@ extension Census.Repository {
 }
 
 extension Census.Repository.Class {
-    public static let libraries: [Self] = [.atom, .standard, .composition, .extensions, .preRuleCodes]
+    public static let libraries: [Self] = [.atom, .standard, .composition, .extensions, .preInstitute]
 
     public static let downstream: [Self] = [.product, .instance, .host, .film, .statuteComposition]
 }

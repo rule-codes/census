@@ -18,7 +18,7 @@ extension Census.Server.CLI {
 
         public init(
             database: Swift.String = "",
-            inventory: Swift.String = "https://rule.codes/repositories/placement.json",
+            inventory: Swift.String = "",
             out: Swift.String = ""
         ) {
             self.database = database
@@ -55,14 +55,15 @@ extension Census.Server.CLI.Latest {
                 help: .init(abstract: "postgres://user@host:port/database, with the password in POSTGRES_PASSWORD, or the path of a SQLite file."),
                 environment: "CENSUS_DATABASE"
             )
-            Command::Command.Option(\.inventory, name: .long(.literal("inventory")), placeholder: "url", help: .init(abstract: "Where census's inventory names its forks, when no database is named."))
+            Command::Command.Option(\.inventory, name: .long(.literal("inventory")), placeholder: "url", help: .init(abstract: "Where census's inventory names its forks, when no database is named; <CENSUS_SITE>/repositories/placement.json when not given."))
             Command::Command.Option(\.out, name: .long(.literal("out")), placeholder: "file", help: .init(abstract: "Write the forks to this file instead of storing them."))
         }
     }
 
     public mutating func validate() throws(Command::Command.Error) {
+        if inventory.isEmpty { inventory = Census.Server.CLI.site("repositories/placement.json") }
         guard !out.isEmpty || !database.isEmpty else { throw .validationFailed(reason: "latest needs --out, or --database or CENSUS_DATABASE") }
-        guard !database.isEmpty || !inventory.isEmpty else { throw .validationFailed(reason: "latest needs --database or --inventory") }
+        guard !database.isEmpty || !inventory.isEmpty else { throw .validationFailed(reason: "latest needs --database, --inventory or CENSUS_SITE") }
     }
 
     public mutating func run() async throws(Command::Command.Error) {

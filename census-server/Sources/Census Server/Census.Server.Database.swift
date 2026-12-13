@@ -44,7 +44,7 @@ extension Census.Server.Database {
 
 extension Census.Server.Database {
     /// `text` with a server named: `postgres:///census` names the server on this machine, as the user the process
-    /// runs as, the way libpq reads it. A stand-in until rule-codes/postgresql#1, which reads it and
+    /// runs as, the way libpq reads it. A stand-in until issue 1 of the postgresql package, which reads it and
     /// connects over the Unix-domain socket: until then it connects over TCP to `localhost`, where Homebrew's server
     /// trusts the local user as it does on the socket.
     static func local(_ text: Swift.String) throws(Census.Server.Error) -> Swift.String {

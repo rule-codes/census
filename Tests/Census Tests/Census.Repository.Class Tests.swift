@@ -8,8 +8,8 @@ import Testing
     }
 
     @Test func `the libraries are the classes a library states, and no word says where one sits`() {
-        #expect(Census.Repository.Class.libraries == [.atom, .standard, .composition, .extensions, .preRuleCodes])
+        #expect(Census.Repository.Class.libraries == [.atom, .standard, .composition, .extensions, .preInstitute])
         #expect(Census.Repository.Class(rawValue: "library") == nil)
-        #expect(Census.Repository.Class.preRuleCodes.description == "pre-institute")
+        #expect(Census.Repository.Class.preInstitute.description == "pre-institute")
     }
 }

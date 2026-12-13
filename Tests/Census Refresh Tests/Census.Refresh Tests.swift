@@ -22,10 +22,10 @@
     @Suite struct `Census.Refresh Tests` {
         static func source(answering status: Int = 204) -> Census.Refresh.Source {
             .init(
-                control: "rule-codes",
+                control: "stack",
                 http: .answered { _ in .init(status: .init(status), headers: [], content: []) },
                 token: "invented",
-                hidden: ["rule-codes/hidden"]
+                hidden: ["stack/hidden"]
             )
         }
 
@@ -35,7 +35,7 @@
 
         static var fleet: Census.Run.Reading {
             var reading = Census.Run.Reading.sound
-            reading.revisions.removeAll { !$0.revision.repository.id.underlying.hasPrefix("rule-codes/") }
+            reading.revisions.removeAll { !$0.revision.repository.id.underlying.hasPrefix("stack/") }
             return reading
         }
 
@@ -139,9 +139,9 @@
         }
 
         @Test func `a repository pushed since is the only one that moved`() async throws {
-            let held = Census.Refresh.Held(reader: 3, heads: ["rule-codes/alpha": "a", "rule-codes/beta": "b"])
-            let pushed: [Census.Repository.ID: String] = ["Rule-Codes/Alpha": "a", "rule-codes/beta": "c", "rule-codes/gamma": "d"]
-            #expect(Census.Refresh.Held.moved(among: pushed, beyond: held) == ["rule-codes/beta", "rule-codes/gamma"])
+            let held = Census.Refresh.Held(reader: 3, heads: ["stack/alpha": "a", "stack/beta": "b"])
+            let pushed: [Census.Repository.ID: String] = ["Stack/Alpha": "a", "stack/beta": "c", "stack/gamma": "d"]
+            #expect(Census.Refresh.Held.moved(among: pushed, beyond: held) == ["stack/beta", "stack/gamma"])
         }
 
         @Test func `a document of another reader, of another fleet or of no reading is not stored`() async throws {
@@ -178,7 +178,7 @@
             let refresh = Self.refresh(over: database)
             #expect(try await refresh.swept(Self.record("alpha")) == .init(checks: 1, lint: 0, results: 1))
             let checks = try await Census.Store(database).checks()
-            #expect(checks.map(\.repository) == ["rule-codes/alpha"])
+            #expect(checks.map(\.repository) == ["stack/alpha"])
             #expect(checks.map(\.kind) == [.macos])
             #expect(checks.map(\.state) == [.red])
             #expect(try await refresh.swept(Self.record("alpha", finished: "2026-01-01T00:00:00Z")) == .init(checks: 0, lint: 0))
@@ -202,7 +202,7 @@
             #expect(try await refresh.harnessed(Self.harness("alpha", verdict: "kept")) == 1)
             #expect(try await refresh.harnessed(Self.harness("alpha", verdict: "discarded", started: "2026-01-01T00:00:00Z")) == 0)
             let results = try await Census.Store(database).harness()
-            #expect(results.map(\.repository) == ["rule-codes/alpha"])
+            #expect(results.map(\.repository) == ["stack/alpha"])
             #expect(results.map(\.verdict) == ["kept"])
             #expect(results.map(\.before) == [12])
             #expect(results.map(\.after) == [6])
@@ -226,13 +226,13 @@
             let database = try SQLite.Database()
             try await Census.Store(database).install()
             let refresh = Self.refresh(over: database)
-            #expect(try await refresh.interfaced(Self.interface("rule-codes/alpha")) == 2)
-            let interface = try #require(try await Census.Store(database).interface(repository: "rule-codes/alpha"))
+            #expect(try await refresh.interfaced(Self.interface("stack/alpha")) == 2)
+            let interface = try #require(try await Census.Store(database).interface(repository: "stack/alpha"))
             #expect(interface.symbols.map(\.name) == ["Alpha", "Alpha.run()"])
             #expect(interface.symbols.map(\.conformances) == [["Swift.Sendable"], []])
             #expect(interface.platform == "linux")
-            await #expect(throws: Census.Refresh.Failure.self) { try await refresh.interfaced(Self.interface("rule-codes/hidden")) }
-            await #expect(throws: Census.Refresh.Failure.self) { try await refresh.interfaced(Array(#"{"repository": "rule-codes/alpha"}"#.utf8)) }
+            await #expect(throws: Census.Refresh.Failure.self) { try await refresh.interfaced(Self.interface("stack/hidden")) }
+            await #expect(throws: Census.Refresh.Failure.self) { try await refresh.interfaced(Array(#"{"repository": "stack/alpha"}"#.utf8)) }
         }
 
         static func report(_ repository: String, _ lines: String) -> [UInt8] {
@@ -260,50 +260,50 @@
             """
 
         static let unused = """
-            {"module": "Alpha", "symbol": "Alpha", "kind": "struct", "word": "Alpha", "state": "used", "dependents": ["rule-codes/beta"]},
+            {"module": "Alpha", "symbol": "Alpha", "kind": "struct", "word": "Alpha", "state": "used", "dependents": ["stack/beta"]},
             {"module": "Alpha", "symbol": "Alpha.stop()", "kind": "method", "word": "stop", "state": "unused", "dependents": []},
-            {"package": "alpha", "dependents": ["rule-codes/beta"], "symbols": 2, "unused symbols": 1, "names": 2, "unused names": 1}
+            {"package": "alpha", "dependents": ["stack/beta"], "symbols": 2, "unused symbols": 1, "names": 2, "unused names": 1}
             """
 
         @Test func `a coverage record is kept as the repository's coverage`() async throws {
             let database = try SQLite.Database()
             try await Census.Store(database).install()
             let refresh = Self.refresh(over: database)
-            #expect(try await refresh.covered(Self.report("rule-codes/alpha", Self.coverage)) == 3)
-            let coverage = try #require(try await Census.Store(database).coverage(repository: "rule-codes/alpha"))
+            #expect(try await refresh.covered(Self.report("stack/alpha", Self.coverage)) == 3)
+            let coverage = try #require(try await Census.Store(database).coverage(repository: "stack/alpha"))
             #expect(coverage.state == .red)
             #expect(coverage.functions.map(\.state) == [.executed, .never, .absent])
             #expect(coverage.functions.map(\.name) == ["Alpha.run()", "Alpha.stop()", "Alpha.metal"])
             #expect((coverage.lines.total, coverage.lines.executed, coverage.passed) == (12, 8, true))
             #expect(JSON(coverage)["never executed"] == .number(1))
-            await #expect(throws: Census.Refresh.Failure.self) { try await refresh.covered(Self.report("rule-codes/hidden", Self.coverage)) }
-            await #expect(throws: Census.Refresh.Failure.self) { try await refresh.covered(Self.report("rule-codes/alpha", "")) }
+            await #expect(throws: Census.Refresh.Failure.self) { try await refresh.covered(Self.report("stack/hidden", Self.coverage)) }
+            await #expect(throws: Census.Refresh.Failure.self) { try await refresh.covered(Self.report("stack/alpha", "")) }
         }
 
         @Test func `a conformances record is kept as the repository's conformances`() async throws {
             let database = try SQLite.Database()
             try await Census.Store(database).install()
             let refresh = Self.refresh(over: database)
-            #expect(try await refresh.conformed(Self.report("rule-codes/alpha", Self.conformances)) == 3)
-            let conformances = try #require(try await Census.Store(database).conformances(repository: "rule-codes/alpha"))
+            #expect(try await refresh.conformed(Self.report("stack/alpha", Self.conformances)) == 3)
+            let conformances = try #require(try await Census.Store(database).conformances(repository: "stack/alpha"))
             #expect(conformances.state == .red)
             #expect(conformances.types == 2)
             #expect(conformances.findings.map(\.conformance) == ["Sendable", "Hashable"])
             #expect(conformances.unknown == 1)
             #expect(conformances.answers.last?.conformance.isEmpty == true)
-            await #expect(throws: Census.Refresh.Failure.self) { try await refresh.conformed(Self.report("rule-codes/hidden", Self.conformances)) }
+            await #expect(throws: Census.Refresh.Failure.self) { try await refresh.conformed(Self.report("stack/hidden", Self.conformances)) }
         }
 
         @Test func `an unused record is kept as the repository's unused names`() async throws {
             let database = try SQLite.Database()
             try await Census.Store(database).install()
             let refresh = Self.refresh(over: database)
-            #expect(try await refresh.unused(Self.report("rule-codes/alpha", Self.unused)) == 2)
-            let unused = try #require(try await Census.Store(database).unused(repository: "rule-codes/alpha"))
-            #expect(unused.dependents == ["rule-codes/beta"])
+            #expect(try await refresh.unused(Self.report("stack/alpha", Self.unused)) == 2)
+            let unused = try #require(try await Census.Store(database).unused(repository: "stack/alpha"))
+            #expect(unused.dependents == ["stack/beta"])
             #expect(unused.unused.map(\.name) == ["Alpha.stop()"])
             #expect(unused.names.unused == ["stop"])
-            await #expect(throws: Census.Refresh.Failure.self) { try await refresh.unused(Self.report("rule-codes/hidden", Self.unused)) }
+            await #expect(throws: Census.Refresh.Failure.self) { try await refresh.unused(Self.report("stack/hidden", Self.unused)) }
         }
 
         @Test func `a sweep that names a hidden repository, or no sweep, is not recorded`() async throws {
@@ -318,7 +318,7 @@
             #expect(try await Census.Store(database).checks().isEmpty)
         }
 
-        static func plan(_ names: [String], run: String = "https://github.com/rule-codes/.github/actions/runs/123") -> [UInt8] {
+        static func plan(_ names: [String], run: String = "https://github.com/stack/.github/actions/runs/123") -> [UInt8] {
             let tests = names.map { "\"\($0)\"" }.joined(separator: ",")
             return Array(
                 #"""
@@ -339,7 +339,7 @@
             let refresh = Self.refresh(over: database)
             let plan = try await refresh.planned(Self.plan(["absorption", "byte"]))
             #expect(plan.kind == .linux)
-            #expect(plan.parts == [.init(id: "linux-1", repositories: ["rule-codes/absorption", "rule-codes/byte"])])
+            #expect(plan.parts == [.init(id: "linux-1", repositories: ["stack/absorption", "stack/byte"])])
             #expect(try await Census.Sweep.Plan.running(since: .init(secondsSinceUnixEpoch: 0), in: database) == [plan])
         }
 
@@ -347,7 +347,7 @@
             let database = try SQLite.Database()
             try await Census.Store(database).install()
             let refresh = Self.refresh(over: database)
-            await #expect(throws: Census.Refresh.Failure.refused("rule-codes/hidden is no repository of this census")) {
+            await #expect(throws: Census.Refresh.Failure.refused("stack/hidden is no repository of this census")) {
                 try await refresh.planned(Self.plan(["absorption", "hidden"]))
             }
             await #expect(throws: Census.Refresh.Failure.self) { try await refresh.planned(Array("not json".utf8)) }
@@ -383,16 +383,16 @@
 
         @Test func `the fleet is each public repository of the organization once, without the archived and the disabled`() async throws {
             let source = Census.Refresh.Source(
-                control: "rule-codes",
+                control: "stack",
                 http: .answered { request in
                     let target = request.target.reference ?? ""
-                    if target.hasSuffix("/orgs/rule-codes/repos?type=all&per_page=100&page=1") {
+                    if target.hasSuffix("/orgs/stack/repos?type=all&per_page=100&page=1") {
                         let body = "[\(Self.summary(1, "alpha")),\(Self.summary(2, "beta", archived: true)),\(Self.summary(3, "gamma", visibility: "private"))]"
                         let link = #"<https://api.github.com/organizations/9/repos?type=all&per_page=100&page=2>; rel="next""#
                         let field = IETF.RFC.`9110`.Field(name: .init(unchecked: "Link"), value: .init(unchecked: link))
                         return .init(status: .init(200), headers: [field], content: [Byte](utf8: body))
                     }
-                    if target.hasSuffix("/orgs/rule-codes/repos?type=all&per_page=100&page=2") {
+                    if target.hasSuffix("/orgs/stack/repos?type=all&per_page=100&page=2") {
                         let body = "[\(Self.summary(1, "alpha")),\(Self.summary(4, "delta", disabled: true)),\(Self.summary(5, "epsilon"))]"
                         return .init(status: .init(200), headers: [], content: [Byte](utf8: body))
                     }
@@ -401,7 +401,7 @@
                 token: "invented",
                 hidden: []
             )
-            #expect(try await Census.Refresh.listing(source).map(\.description) == ["rule-codes/alpha", "rule-codes/epsilon"])
+            #expect(try await Census.Refresh.listing(source).map(\.description) == ["stack/alpha", "stack/epsilon"])
         }
 
         @Test func `the reader is started by one request GitHub answers with 204`() async throws {
@@ -415,7 +415,7 @@
 
         static func refresh(listing runs: String, sent: Sent) throws -> Census.Refresh {
             let source = Census.Refresh.Source(
-                control: "rule-codes",
+                control: "stack",
                 http: .answered { request in
                     guard request.method == .post else { return .init(status: .init(200), headers: [], content: [Byte](utf8: runs)) }
                     sent.dispatches.withLock { $0 += 1 }

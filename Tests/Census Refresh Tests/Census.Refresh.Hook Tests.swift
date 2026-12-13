@@ -6,7 +6,7 @@
 
     @Suite struct `Census.Refresh.Hook Tests` {
         static func push(ref: String = "refs/heads/main", private: Bool = false) -> [UInt8] {
-            Array(#"{"ref":"\#(ref)","repository":{"full_name":"rule-codes/buffer","private":\#(`private`),"default_branch":"main"}}"#.utf8)
+            Array(#"{"ref":"\#(ref)","repository":{"full_name":"stack/buffer","private":\#(`private`),"default_branch":"main"}}"#.utf8)
         }
 
         @Test func `a signature is the HMAC-SHA-256 of the body with the secret`() {
@@ -20,7 +20,7 @@
         }
 
         @Test func `a push to a public repository's default branch names it`() {
-            #expect(Census.Refresh.Hook.pushed(Self.push()) == GitHub.Repository.Slug("rule-codes/buffer"))
+            #expect(Census.Refresh.Hook.pushed(Self.push()) == GitHub.Repository.Slug("stack/buffer"))
             #expect(Census.Refresh.Hook.pushed(Self.push(ref: "refs/heads/other")) == nil)
             #expect(Census.Refresh.Hook.pushed(Self.push(private: true)) == nil)
             #expect(Census.Refresh.Hook.pushed(Array("not json".utf8)) == nil)

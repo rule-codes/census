@@ -205,7 +205,7 @@
             let store = Census.Store(database)
             try await store.install()
             try await store.state(classes: [
-                ("invented/swift-alpha", .atom), ("invented/swift-alpha-beta", .atom), ("invented/swift-delta", .preRuleCodes),
+                ("invented/swift-alpha", .atom), ("invented/swift-alpha-beta", .atom), ("invented/swift-delta", .preInstitute),
                 ("invented/.github", .control),
             ])
             #expect(try await store.ingest(reading) == .init(run: 1, stored: 5, known: 0))

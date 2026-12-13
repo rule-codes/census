@@ -23,7 +23,7 @@
                     detail: "invented: the manifest does not evaluate"
                 ),
                 .init(rule: .classPlacement, package: Census.Laws.package("gamma"), detail: "atom"),
-                .init(rule: .privateDependency, package: Census.Laws.package("zeta"), detail: "rule-codes/secret"),
+                .init(rule: .privateDependency, package: Census.Laws.package("zeta"), detail: "stack/secret"),
             ]
             return Census.Rule.allCases.flatMap { rule in Census.Rule.ordered(findings.filter { $0.rule == rule }) }
         }

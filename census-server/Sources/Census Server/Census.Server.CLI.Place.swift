@@ -21,7 +21,7 @@ extension Census.Server.CLI {
         public init(
             database: Swift.String = "",
             owners: Swift.String = "",
-            inventory: Swift.String = "https://rule.codes/repositories/placement.json",
+            inventory: Swift.String = "",
             public: Swift.Bool = false,
             out: Swift.String = ""
         ) {
@@ -62,15 +62,16 @@ extension Census.Server.CLI.Place {
                 environment: "CENSUS_DATABASE"
             )
             Command::Command.Option(\.owners, name: .long(.literal("owners")), placeholder: "login,…", help: .init(abstract: "The owners to list, by login, joined by commas."))
-            Command::Command.Option(\.inventory, name: .long(.literal("inventory")), placeholder: "url", help: .init(abstract: "Where census's inventory names its owners, when --owners names none."))
+            Command::Command.Option(\.inventory, name: .long(.literal("inventory")), placeholder: "url", help: .init(abstract: "Where census's inventory names its owners, when --owners names none; <CENSUS_SITE>/repositories/placement.json when not given."))
             Command::Command.Flag(\.public, name: .long(.literal("public")), help: .init(abstract: "List the public repositories alone, and remove none."))
             Command::Command.Option(\.out, name: .long(.literal("out")), placeholder: "file", help: .init(abstract: "Write the listing to this file instead of storing it."))
         }
     }
 
     public mutating func validate() throws(Command::Command.Error) {
+        if inventory.isEmpty { inventory = Census.Server.CLI.site("repositories/placement.json") }
         guard !out.isEmpty || !database.isEmpty else { throw .validationFailed(reason: "place needs --out, or --database or CENSUS_DATABASE") }
-        guard !owners.isEmpty || !inventory.isEmpty else { throw .validationFailed(reason: "place needs --owners or --inventory") }
+        guard !owners.isEmpty || !inventory.isEmpty else { throw .validationFailed(reason: "place needs --owners, --inventory or CENSUS_SITE") }
     }
 
     public mutating func run() async throws(Command::Command.Error) {

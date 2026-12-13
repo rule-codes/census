@@ -257,7 +257,7 @@
             let nu = invented(.atom, "nu", takes: [secret])
             var tested = invented(.atom, "xi")
             tested.dependencies.append(
-                .init(package: Census.Laws.package("xi"), identity: "secret", location: "https://github.com/rule-codes/secret.git")
+                .init(package: Census.Laws.package("xi"), identity: "secret", location: "https://github.com/stack/secret.git")
             )
             tested.requirements.append(.init(package: Census.Laws.package("xi"), target: "Xi Tests", name: "Secret", provider: "secret"))
             let product = Census.Revision.Facts.invented(
@@ -285,9 +285,9 @@
                     placing: placements,
                     asking: [.privateDependency],
                     finds: [
-                        .init(rule: .privateDependency, package: "invented/pi", detail: "rule-codes/secret"),
-                        .init(rule: .privateDependency, package: Census.Laws.package("nu"), detail: "rule-codes/secret"),
-                        .init(rule: .privateDependency, package: Census.Laws.package("xi"), detail: "rule-codes/secret"),
+                        .init(rule: .privateDependency, package: "invented/pi", detail: "stack/secret"),
+                        .init(rule: .privateDependency, package: Census.Laws.package("nu"), detail: "stack/secret"),
+                        .init(rule: .privateDependency, package: Census.Laws.package("xi"), detail: "stack/secret"),
                     ]
                 ),
                 .init(
@@ -296,9 +296,9 @@
                     placing: placements.filter { $0.repository != secret } + [held(secret, .internal)],
                     asking: [.privateDependency],
                     finds: [
-                        .init(rule: .privateDependency, package: "invented/pi", detail: "rule-codes/secret"),
-                        .init(rule: .privateDependency, package: Census.Laws.package("nu"), detail: "rule-codes/secret"),
-                        .init(rule: .privateDependency, package: Census.Laws.package("xi"), detail: "rule-codes/secret"),
+                        .init(rule: .privateDependency, package: "invented/pi", detail: "stack/secret"),
+                        .init(rule: .privateDependency, package: Census.Laws.package("nu"), detail: "stack/secret"),
+                        .init(rule: .privateDependency, package: Census.Laws.package("xi"), detail: "stack/secret"),
                     ]
                 ),
                 .init(
@@ -919,7 +919,7 @@
                     "a built package that names a library with a trait, and not with one a package below it asks, is found",
                     built(asking: ["default", "Invented"], as: .product),
                     asking: [.unnamedTrait],
-                    finds: [.init(rule: .unnamedTrait, package: "rule-codes/app", detail: "rule-codes/posix: Glob, which rule-codes/kernel asks")]
+                    finds: [.init(rule: .unnamedTrait, package: "stack/app", detail: "stack/posix: Glob, which stack/kernel asks")]
                 ),
                 .init(
                     "a built package that names every trait its graph asks of a library is not found",
@@ -943,7 +943,7 @@
                     "a manifest that takes a product behind a trait and does not ask for it is found",
                     fleet([router, site("site", takes: "Router Reply", of: router, asking: ["default"])]),
                     asking: both,
-                    finds: [.init(rule: .unnamedTrait, package: "rule-codes/site", detail: "router: Either for Router Reply")]
+                    finds: [.init(rule: .unnamedTrait, package: "stack/site", detail: "router: Either for Router Reply")]
                 ),
                 .init(
                     "a manifest that asks for the trait of a product it takes is not found",
@@ -961,7 +961,7 @@
                     "an MCP server's product behind HTTP needs HTTP",
                     fleet([mcp, site("client", takes: "MCP Server HTTP", of: mcp, asking: ["default"])]),
                     asking: both,
-                    finds: [.init(rule: .unnamedTrait, package: "rule-codes/client", detail: "mcp: HTTP for MCP Server HTTP")]
+                    finds: [.init(rule: .unnamedTrait, package: "stack/client", detail: "mcp: HTTP for MCP Server HTTP")]
                 ),
                 .init(
                     "an MCP server's product behind HTTP, asked with HTTP, is not found",
@@ -979,7 +979,7 @@
                     "a trait that gates nothing a manifest takes is not needed",
                     fleet([unexported, site("kernel", takes: "POSIX Kernel", of: unexported, asking: ["default", "Glob"])]),
                     asking: both,
-                    finds: [.init(rule: .unneededTrait, package: "rule-codes/kernel", detail: "posix: Glob")]
+                    finds: [.init(rule: .unneededTrait, package: "stack/kernel", detail: "posix: Glob")]
                 ),
                 .init(
                     "a trait that conditions a product dependency of a target a manifest takes is needed",
@@ -1001,7 +1001,7 @@
                         ),
                     ]),
                     asking: [.unneededTrait],
-                    finds: [.init(rule: .unneededTrait, package: "rule-codes/kernel", detail: "posix: Glob")]
+                    finds: [.init(rule: .unneededTrait, package: "stack/kernel", detail: "posix: Glob")]
                 ),
             ]
         }
