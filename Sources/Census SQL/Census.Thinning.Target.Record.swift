@@ -18,20 +18,30 @@
     }
 
     extension Census.Thinning.Target {
-        public static func statement(of run: Census.Run.ID) -> SQL.Expression<Record> {
-            #sql(
-                """
-                WITH \(Census.Rule.downstream(in: run))
-                SELECT d."repository" AS "repository", d."class" AS "class", o."isNested" AS "isNested",
-                    g."name" AS "target", g."files" AS "files", g."lines" AS "lines"
-                FROM \(Census.Target.Record.self) g
-                JOIN "downstream" d ON d."id" = g."revision"
-                JOIN \(Census.Package.Record.self) o
-                    ON o."revision" = g."revision" AND o."package" = g."package" AND NOT o."isFixture"
-                WHERE g."kind" IN ('regular', 'executable') AND NOT \(Census.Rule.suffix(#"g."name""#, " Test Support"))
-                """,
-                as: Record.self
-            )
+        public static func statement(of run: Census.Run.ID) -> some SQL::SQL.Statement<Record> {
+            let classes = Census.Repository.Class.downstream.map { Swift.String?.some($0.description) }
+            let revised = Census.Target.Record
+                .join(Census.Revision.Record.all) { g, r in r.id.eq(g.revision) && r.class.in(classes) }
+            let members = revised.join(Census.Run.Member.all) { _, r, m in m.revision.eq(r.id) && m.run.eq(run.underlying) }
+            let packaged = members.join(Census.Package.Record.all) { g, _, _, o in
+                let same: some SQL::SQL.Query.Expression<Bool> = o.revision.eq(g.revision) && o.package.eq(g.package)
+                return same && !o.isFixture
+            }
+            let built = packaged.where { g, _, _, _ in
+                let kind: some SQL::SQL.Query.Expression<Bool> = g.kind.in(["regular", "executable"])
+                return kind && !Census.Target.Record.support(g)
+            }
+            return built.select { g, r, _, o in
+                let stated: some SQL::SQL.Query.Expression<Swift.String> = r.class ?? ""
+                return Record.Columns(
+                    repository: r.repository,
+                    class: stated,
+                    isNested: o.isNested,
+                    target: g.name,
+                    files: g.files,
+                    lines: g.lines
+                )
+            }
         }
     }
 

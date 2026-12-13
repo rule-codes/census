@@ -7,84 +7,80 @@
     public import Tagged
 
     extension Census.Traits {
-        public static func dependencies(of run: Census.Run.ID) -> SQL.Expression<Row.Dependency> {
-            let built = Census.Repository.Class.downstream
-                .map { stated -> ISO.`9075`.Fragment in "\(bind: stated.description)" }
-                .joined(separator: ", ")
-            return #sql(
-                """
-                SELECT d."package" AS "package", d."identity" AS "identity", d."traits" AS "traits",
-                    d."conditions" AS "conditions", s."package" AS "source", d."location" AS "location",
-                    (r."class" IS NOT NULL AND r."class" IN (\(built))) AS "built"
-                FROM \(Census.Dependency.Record.self) d
-                JOIN \(Census.Run.Member.self) m ON m."revision" = d."revision" AND m."run" = \(bind: run.underlying)
-                JOIN \(Census.Revision.Record.self) r ON r."id" = d."revision"
-                JOIN \(Census.Package.Record.self) o
-                    ON o."revision" = d."revision" AND o."package" = d."package" AND NOT o."isFixture"
-                LEFT JOIN \(Census.Run.Member.self) n
-                    ON n."run" = \(bind: run.underlying) AND n."origin" = d."repository" AND n."revision" <> d."revision"
-                LEFT JOIN \(Census.Package.Record.self) s ON s."revision" = n."revision" AND NOT s."isNested"
-                """,
-                as: Row.Dependency.self
-            )
+        public static func dependencies(of run: Census.Run.ID) -> some SQL::SQL.Statement<Row.Dependency> {
+            let built = Census.Repository.Class.downstream.map { Swift.String?.some($0.description) }
+            let run = run.underlying
+            let members = Census.Dependency.Record
+                .join(Census.Run.Member.all) { d, m in m.revision.eq(d.revision) && m.run.eq(run) }
+            let revised = members.join(Census.Revision.Record.all) { d, _, r in r.id.eq(d.revision) }
+            let packaged = revised.join(Census.Package.Record.all) { d, _, _, o in
+                let same: some SQL::SQL.Query.Expression<Bool> = o.revision.eq(d.revision) && o.package.eq(d.package)
+                return same && !o.isFixture
+            }
+            let provided = packaged.join(left: Census.Run.Member.all.as(Provider.self)) { d, _, _, _, n in
+                let same: some SQL::SQL.Query.Expression<Bool> = n.run.eq(run) && n.origin.eq(d.repository)
+                return same && n.revision.neq(d.revision)
+            }
+            let sourced = provided.join(left: Census.Package.Record.all.as(Provided.self)) { _, _, _, _, n, s in
+                let same: some SQL::SQL.Query.Expression<Bool> = n.revision.eq(s.revision)
+                return same && !s.isNested
+            }
+            return sourced.select { d, _, r, _, _, s in
+                let isClassed: some SQL::SQL.Query.Expression<Bool> = r.class.isNot(nil)
+                let isListed: some SQL::SQL.Query.Expression<Bool> = r.class.in(built)
+                let isBuilt: some SQL::SQL.Query.Expression<Bool> = isClassed && isListed
+                return Row.Dependency.Columns(
+                    package: d.package,
+                    identity: d.identity,
+                    traits: d.traits,
+                    conditions: d.conditions,
+                    source: s.package,
+                    location: d.location,
+                    built: isBuilt
+                )
+            }
         }
 
-        public static func requirements(of run: Census.Run.ID) -> SQL.Expression<Row.Requirement> {
-            #sql(
-                """
-                SELECT e."package" AS "package", e."target" AS "target", e."kind" AS "kind", e."name" AS "name",
-                    e."provider" AS "provider", e."traits" AS "traits"
-                FROM \(Census.Requirement.Record.self) e
-                JOIN \(Census.Run.Member.self) m ON m."revision" = e."revision" AND m."run" = \(bind: run.underlying)
-                """,
-                as: Row.Requirement.self
-            )
+        public static func requirements(of run: Census.Run.ID) -> some SQL::SQL.Statement<Row.Requirement> {
+            Census.Requirement.Record
+                .join(Census.Run.Member.all) { e, m in m.revision.eq(e.revision) && m.run.eq(run.underlying) }
+                .select { e, _ in
+                    Row.Requirement.Columns(
+                        package: e.package,
+                        target: e.target,
+                        kind: e.kind,
+                        name: e.name,
+                        provider: e.provider,
+                        traits: e.traits
+                    )
+                }
         }
 
-        public static func targets(of run: Census.Run.ID) -> SQL.Expression<Row.Target> {
-            #sql(
-                """
-                SELECT g."package" AS "package", g."name" AS "name", g."gates" AS "gates", g."reads" AS "reads"
-                FROM \(Census.Target.Record.self) g
-                JOIN \(Census.Run.Member.self) m ON m."revision" = g."revision" AND m."run" = \(bind: run.underlying)
-                """,
-                as: Row.Target.self
-            )
+        public static func targets(of run: Census.Run.ID) -> some SQL::SQL.Statement<Row.Target> {
+            Census.Target.Record
+                .join(Census.Run.Member.all) { g, m in m.revision.eq(g.revision) && m.run.eq(run.underlying) }
+                .select { g, _ in Row.Target.Columns(package: g.package, name: g.name, gates: g.gates, reads: g.reads) }
         }
 
-        public static func products(of run: Census.Run.ID) -> SQL.Expression<Row.Product> {
-            #sql(
-                """
-                SELECT p."package" AS "package", p."name" AS "name", p."targets" AS "targets"
-                FROM \(Census.Product.Record.self) p
-                JOIN \(Census.Run.Member.self) m ON m."revision" = p."revision" AND m."run" = \(bind: run.underlying)
-                WHERE p."kind" = 'library'
-                """,
-                as: Row.Product.self
-            )
+        public static func products(of run: Census.Run.ID) -> some SQL::SQL.Statement<Row.Product> {
+            Census.Product.Record
+                .join(Census.Run.Member.all) { p, m in m.revision.eq(p.revision) && m.run.eq(run.underlying) }
+                .where { p, _ in p.kind.eq("library") }
+                .select { p, _ in Row.Product.Columns(package: p.package, name: p.name, targets: p.targets) }
         }
 
-        public static func traits(of run: Census.Run.ID) -> SQL.Expression<Row.Trait> {
-            #sql(
-                """
-                SELECT t."package" AS "package", t."name" AS "name", t."enables" AS "enables"
-                FROM \(Census.Trait.Record.self) t
-                JOIN \(Census.Run.Member.self) m ON m."revision" = t."revision" AND m."run" = \(bind: run.underlying)
-                """,
-                as: Row.Trait.self
-            )
+        public static func traits(of run: Census.Run.ID) -> some SQL::SQL.Statement<Row.Trait> {
+            Census.Trait.Record
+                .join(Census.Run.Member.all) { t, m in m.revision.eq(t.revision) && m.run.eq(run.underlying) }
+                .select { t, _ in Row.Trait.Columns(package: t.package, name: t.name, enables: t.enables) }
         }
 
-        public static func exports(of run: Census.Run.ID) -> SQL.Expression<Row.Export> {
-            #sql(
-                """
-                SELECT DISTINCT i."package" AS "package", i."target" AS "target", i."module" AS "module"
-                FROM \(Census.Import.Record.self) i
-                JOIN \(Census.Run.Member.self) m ON m."revision" = i."revision" AND m."run" = \(bind: run.underlying)
-                WHERE i."isExported"
-                """,
-                as: Row.Export.self
-            )
+        public static func exports(of run: Census.Run.ID) -> some SQL::SQL.Statement<Row.Export> {
+            Census.Import.Record
+                .join(Census.Run.Member.all) { i, m in m.revision.eq(i.revision) && m.run.eq(run.underlying) }
+                .where { i, _ in i.isExported }
+                .distinct()
+                .select { i, _ in Row.Export.Columns(package: i.package, target: i.target, module: i.module) }
         }
     }
 

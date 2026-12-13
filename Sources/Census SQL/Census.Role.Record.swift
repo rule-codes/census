@@ -15,18 +15,19 @@
     }
 
     extension Census.Role {
-        public static func statement(of run: Census.Run.ID) -> SQL.Expression<Record> {
-            #sql(
-                """
-                WITH \(Census.Rule.placed(in: run))
-                SELECT p."repository" AS "holder", p."class" AS "class", r."description" AS "description",
-                    s."role" AS "stated"
-                FROM "placed" p
-                JOIN \(Census.Revision.Record.self) r ON r."id" = p."id"
-                LEFT JOIN \(Census.Placement.Record.self) s ON s."owner" || '/' || LOWER(s."name") = LOWER(p."origin")
-                """,
-                as: Record.self
-            )
+        public static func statement(of run: Census.Run.ID) -> some SQL::SQL.Statement<Record> {
+            let libraries = Census.Repository.Class.libraries.map { Swift.String?.some($0.description) }
+            let members = Census.Revision.Record
+                .join(Census.Run.Member.all) { r, m in m.revision.eq(r.id) && m.run.eq(run.underlying) }
+                .where { r, _ in r.class.in(libraries) }
+            let placed = members.join(left: Census.Placement.Record.all) { _, m, s in
+                let slug: some SQL::SQL.Query.Expression<Swift.String> = s.owner + "/" + s.name.lower()
+                return m.origin.lower().eq(slug)
+            }
+            return placed.select { r, _, s in
+                let stated: some SQL::SQL.Query.Expression<Swift.String> = r.class ?? ""
+                return Record.Columns(holder: r.repository, class: stated, description: r.description, stated: s.role)
+            }
         }
     }
 

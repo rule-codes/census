@@ -55,20 +55,22 @@
 
     extension Census.Lint.Record {
         public static func latest(repository: Census.Repository.ID?, tool: Census.Lint.Tool?) -> SQL.Expression<Self> {
-            var filters: [ISO.`9075`.Fragment] = []
-            if let repository { filters.append("c.\"repository\" = \(bind: repository.underlying.lowercased())") }
-            if let tool { filters.append("c.\"tool\" = \(bind: tool.rawValue)") }
-            var filter: ISO.`9075`.Fragment = ""
-            for each in filters { filter.append(" AND \(each)") }
-            return #sql(
-                """
-                SELECT c."repository", c."head", c."tool", c."measured", c."findings", c."notes", c."run", c."at"
-                FROM \(Self.self) c
-                WHERE c."at" = (
-                    SELECT MAX(l."at") FROM \(Self.self) l WHERE l."repository" = c."repository" AND l."tool" = c."tool"
-                )\(filter)
-                """,
-                as: Self.self
+            let lowered = repository?.underlying.lowercased()
+            let named = tool?.rawValue
+            var grouped = Self.where { _ in true }
+            if let lowered { grouped = grouped.where { $0.repository.eq(lowered) } }
+            if let named { grouped = grouped.where { $0.tool.eq(named) } }
+            return SQL.Expression(
+                SQL::SQL.With {
+                    grouped
+                        .group { ($0.repository, $0.tool) }
+                        .select { Census.Lint.Latest.Columns(repository: $0.repository, tool: $0.tool, at: $0.at.max()) }
+                } query: {
+                    Self.join(Census.Lint.Latest.all) { row, latest in
+                        row.repository.eq(latest.repository) && row.tool.eq(latest.tool) && latest.at.is(row.at)
+                    }
+                    .select { row, _ in row }
+                }
             )
         }
     }

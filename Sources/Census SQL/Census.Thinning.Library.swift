@@ -13,19 +13,21 @@
     }
 
     extension Census.Thinning.Library {
-        public static func statement(of run: Census.Run.ID) -> SQL.Expression<Self> {
-            #sql(
-                """
-                WITH \(Census.Rule.placed(in: run))
-                SELECT DISTINCT p."repository" AS "package", REPLACE(g."name", ' ', '_') AS "module"
-                FROM \(Census.Target.Record.self) g
-                JOIN "placed" p ON p."id" = g."revision"
-                JOIN \(Census.Package.Record.self) o
-                    ON o."revision" = g."revision" AND o."package" = g."package" AND NOT o."isNested" AND NOT o."isFixture"
-                WHERE \(Census.Rule.shipped("g"))
-                """,
-                as: Self.self
-            )
+        public static func statement(of run: Census.Run.ID) -> some SQL::SQL.Statement<Self> {
+            let libraries = Census.Repository.Class.libraries.map { Swift.String?.some($0.description) }
+            let revised = Census.Target.Record
+                .join(Census.Revision.Record.all) { g, r in r.id.eq(g.revision) && r.class.in(libraries) }
+            let members = revised.join(Census.Run.Member.all) { _, r, m in m.revision.eq(r.id) && m.run.eq(run.underlying) }
+            let packaged = members.join(Census.Package.Record.all) { g, _, _, o in
+                let same: some SQL::SQL.Query.Expression<Bool> = o.revision.eq(g.revision) && o.package.eq(g.package)
+                let rooted: some SQL::SQL.Query.Expression<Bool> = !o.isNested && !o.isFixture
+                return same && rooted
+            }
+            let shipped = packaged.where { g, _, _, _ in Census.Target.Record.shipped(g) }
+            return shipped.distinct().select { g, r, _, _ in
+                let module: some SQL::SQL.Query.Expression<Swift.String> = g.name.replace(" ", "_")
+                return Self.Columns(package: r.repository, module: module)
+            }
         }
     }
 #endif

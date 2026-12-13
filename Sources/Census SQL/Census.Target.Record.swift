@@ -46,4 +46,22 @@
             Self.where { $0.revision.in(revisions) }.delete()
         }
     }
+
+    extension Census.Target.Record {
+        static func support(_ target: TableColumns) -> some SQL::SQL.Query.Expression<Bool> {
+            let suffix = " Test Support"
+            // swift-linter:disable:next string utf8 scanning
+            // REASON: SQL SUBSTR counts characters, not bytes, so the suffix is counted the same way.
+            let length = suffix.unicodeScalars.count
+            return target.name.substr(-length).eq(suffix)
+        }
+
+        static func regular(_ target: TableColumns) -> some SQL::SQL.Query.Expression<Bool> {
+            target.kind.eq("regular") && !support(target)
+        }
+
+        static func shipped(_ target: TableColumns) -> some SQL::SQL.Query.Expression<Bool> {
+            regular(target) && target.exposed
+        }
+    }
 #endif

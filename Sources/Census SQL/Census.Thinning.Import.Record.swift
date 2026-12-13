@@ -16,23 +16,28 @@
     }
 
     extension Census.Thinning.Import {
-        public static func statement(of run: Census.Run.ID) -> SQL.Expression<Record> {
-            #sql(
-                """
-                WITH \(Census.Rule.downstream(in: run))
-                SELECT d."repository" AS "repository", i."target" AS "target", i."module" AS "module",
-                    SUM(i."files") AS "files"
-                FROM \(Census.Import.Record.self) i
-                JOIN "downstream" d ON d."id" = i."revision"
-                JOIN \(Census.Package.Record.self) o
-                    ON o."revision" = i."revision" AND o."package" = i."package" AND NOT o."isFixture"
-                JOIN \(Census.Target.Record.self) g
-                    ON g."revision" = i."revision" AND g."package" = i."package" AND g."name" = i."target"
-                WHERE g."kind" IN ('regular', 'executable') AND NOT \(Census.Rule.suffix(#"g."name""#, " Test Support"))
-                GROUP BY d."repository", i."target", i."module"
-                """,
-                as: Record.self
-            )
+        public static func statement(of run: Census.Run.ID) -> some SQL::SQL.Statement<Record> {
+            let classes = Census.Repository.Class.downstream.map { Swift.String?.some($0.description) }
+            let revised = Census.Import.Record
+                .join(Census.Revision.Record.all) { i, r in r.id.eq(i.revision) && r.class.in(classes) }
+            let members = revised.join(Census.Run.Member.all) { _, r, m in m.revision.eq(r.id) && m.run.eq(run.underlying) }
+            let packaged = members.join(Census.Package.Record.all) { i, _, _, o in
+                let same: some SQL::SQL.Query.Expression<Bool> = o.revision.eq(i.revision) && o.package.eq(i.package)
+                return same && !o.isFixture
+            }
+            let targeted = packaged.join(Census.Target.Record.all) { i, _, _, _, g in
+                let same: some SQL::SQL.Query.Expression<Bool> = g.revision.eq(i.revision) && g.package.eq(i.package)
+                return same && g.name.eq(i.target)
+            }
+            let built = targeted.where { _, _, _, _, g in
+                let kind: some SQL::SQL.Query.Expression<Bool> = g.kind.in(["regular", "executable"])
+                return kind && !Census.Target.Record.support(g)
+            }
+            let grouped = built.group { i, r, _, _, _ in (r.repository, i.target, i.module) }
+            return grouped.select { i, r, _, _, _ in
+                let files: some SQL::SQL.Query.Expression<Int> = i.files.sum() ?? 0
+                return Record.Columns(repository: r.repository, target: i.target, module: i.module, files: files)
+            }
         }
     }
 

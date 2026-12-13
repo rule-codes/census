@@ -6,12 +6,12 @@
 
     extension Census.Graph {
         public static func nodes(of run: Census.Run.ID) -> Census.Node.Statement {
-            #sql(
-                """
-                WITH \(Census.Rule.placed(in: run))
-                SELECT p."id" AS "revision", p."repository" AS "package", p."class" AS "class" FROM "placed" p
-                """,
-                as: Census.Node.Record.self
+            let libraries = Census.Repository.Class.libraries.map { Swift.String?.some($0.description) }
+            return SQL.Expression(
+                Census.Revision.Record
+                    .join(Census.Run.Member.all) { r, m in m.revision.eq(r.id) && m.run.eq(run.underlying) }
+                    .where { r, _ in r.class.in(libraries) }
+                    .select { r, _ in Census.Node.Record.Columns(revision: r.id, package: r.repository, class: r.class ?? "") }
             )
         }
 

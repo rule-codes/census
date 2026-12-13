@@ -165,16 +165,14 @@
         }
 
         static func unreadManifest(in run: Census.Run.ID) -> Census.Finding.Statement {
-            #sql(
-                """
-                WITH \(placed(in: run))
-                SELECT \(bind: Census.Rule.unreadManifest.rawValue) AS "rule", f."package" AS "package", f."reason" AS "detail"
-                FROM \(Census.Failure.Record.self) f
-                JOIN "placed" r ON r."id" = f."revision"
-                WHERE NOT f."isFixture"
-                """,
-                as: Census.Finding.Record.self
-            )
+            let libraries = Census.Repository.Class.libraries.map { Swift.String?.some($0.description) }
+            let rule = Census.Rule.unreadManifest.rawValue
+            let revised = Census.Failure.Record
+                .join(Census.Revision.Record.all) { f, r in r.id.eq(f.revision) && r.class.in(libraries) }
+            let members = revised.join(Census.Run.Member.all) { _, r, m in m.revision.eq(r.id) && m.run.eq(run.underlying) }
+            let read = members.where { f, _, _ in !f.isFixture }
+            let rows = read.select { f, _, _ in Census.Finding.Record.Columns(rule: rule, package: f.package, detail: f.reason) }
+            return SQL.Expression(rows)
         }
 
         static func classPlacement(in run: Census.Run.ID) -> Census.Finding.Statement {
@@ -315,41 +313,53 @@
         }
 
         static func staleFork(in run: Census.Run.ID) -> Census.Finding.Statement {
-            #sql(
-                """
-                SELECT DISTINCT \(bind: Census.Rule.staleFork.description) AS "rule", o."package" AS "package",
-                    f."upstream" || ': matches ' || f."matches" || ', latest ' || f."latest" AS "detail"
-                FROM \(Census.Package.Record.self) o
-                JOIN \(Census.Run.Member.self) m ON m."revision" = o."revision" AND m."run" = \(bind: run.underlying)
-                JOIN \(Census.Placement.Record.self) f
-                    ON f."owner" || '/' || LOWER(f."name") = m."origin"
-                    AND f."class" = \(bind: Census.Repository.Class.fork.description)
-                    AND NOT f."archived"
-                WHERE f."upstream" IS NOT NULL
-                    AND f."matches" IS NOT NULL
-                    AND f."latest" IS NOT NULL
-                    AND f."matches" <> f."latest"
-                """,
-                as: Census.Finding.Record.self
-            )
+            let rule = Census.Rule.staleFork.description
+            let fork = Census.Repository.Class.fork.description
+            let members = Census.Package.Record
+                .join(Census.Run.Member.all) { o, m in m.revision.eq(o.revision) && m.run.eq(run.underlying) }
+            let placed = members.join(Census.Placement.Record.all) { _, m, f in
+                let slug: some SQL::SQL.Query.Expression<Swift.String> = f.owner + "/" + f.name.lower()
+                let forked: some SQL::SQL.Query.Expression<Bool> = f.class.eq(fork) && !f.archived
+                return m.origin.eq(slug) && forked
+            }
+            let stated = placed.where { _, _, f in
+                let known: some SQL::SQL.Query.Expression<Bool> = f.upstream.isNot(nil) && f.matches.isNot(nil)
+                return known && f.latest.isNot(nil)
+            }
+            let stale = stated.where { _, _, f in f.matches.neq(f.latest) }
+            let rows = stale.distinct().select { o, _, f in
+                let upstream: some SQL::SQL.Query.Expression<Swift.String> = f.upstream ?? ""
+                let matches: some SQL::SQL.Query.Expression<Swift.String> = f.matches ?? ""
+                let latest: some SQL::SQL.Query.Expression<Swift.String> = f.latest ?? ""
+                let detail: some SQL::SQL.Query.Expression<Swift.String> = upstream + ": matches " + matches + ", latest " + latest
+                return Census.Finding.Record.Columns(rule: rule, package: o.package, detail: detail)
+            }
+            return SQL.Expression(rows)
         }
 
         static func frozenLayoutChange(in run: Census.Run.ID) -> Census.Finding.Statement {
-            #sql(
-                """
-                SELECT DISTINCT \(bind: Census.Rule.frozenLayoutChange.description) AS "rule", y."package" AS "package",
-                    y."path" || CASE WHEN y."requirements" = '' THEN '' ELSE ' where ' || y."requirements" END
-                        || ': frozen as (' || l."layout" || '), now (' || y."layout" || ')' AS "detail"
-                FROM \(Census.Declaration.Record.self) y
-                JOIN \(Census.Run.Member.self) m ON m."revision" = y."revision" AND m."run" = \(bind: run.underlying)
-                JOIN \(Census.Revision.Record.self) r ON r."id" = y."revision"
-                JOIN \(Census.Declaration.Layout.self) l
-                    ON l."repository" = r."repository" AND l."package" = y."package" AND l."path" = y."path"
-                    AND l."requirements" = y."requirements"
-                WHERE y."isFrozen" AND l."isFrozen" AND l."layout" <> y."layout"
-                """,
-                as: Census.Finding.Record.self
-            )
+            let rule = Census.Rule.frozenLayoutChange.description
+            let members = Census.Declaration.Record
+                .join(Census.Run.Member.all) { y, m in m.revision.eq(y.revision) && m.run.eq(run.underlying) }
+            let revised = members.join(Census.Revision.Record.all) { y, _, r in r.id.eq(y.revision) }
+            let laid = revised.join(Census.Declaration.Layout.all) { y, _, r, l in
+                let same: some SQL::SQL.Query.Expression<Bool> = l.repository.eq(r.repository) && l.package.eq(y.package)
+                let path: some SQL::SQL.Query.Expression<Bool> = l.path.eq(y.path) && l.requirements.eq(y.requirements)
+                return same && path
+            }
+            let changed = laid.where { y, _, _, l in
+                let frozen: some SQL::SQL.Query.Expression<Bool> = y.isFrozen && l.isFrozen
+                return frozen && l.layout.neq(y.layout)
+            }
+            let rows = changed.distinct().select { y, _, _, l in
+                let condition: some SQL::SQL.Query.Expression<Swift.String> = SQL::SQL.Case<Bool, Swift.String>()
+                    .when(y.requirements.eq(""), then: "")
+                    .else(" where " + y.requirements)
+                let layouts: some SQL::SQL.Query.Expression<Swift.String> = ": frozen as (" + l.layout + "), now (" + y.layout + ")"
+                let detail: some SQL::SQL.Query.Expression<Swift.String> = y.path + condition + layouts
+                return Census.Finding.Record.Columns(rule: rule, package: y.package, detail: detail)
+            }
+            return SQL.Expression(rows)
         }
 
         static func productBoundary(in run: Census.Run.ID) -> Census.Finding.Statement {

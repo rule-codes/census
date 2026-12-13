@@ -15,21 +15,22 @@
     }
 
     extension Census.Shape {
-        public static func statement(of run: Census.Run.ID) -> SQL.Expression<Record> {
-            #sql(
-                """
-                SELECT DISTINCT r."repository" AS "repository", y."path" AS "path", y."kind" AS "kind", y."shape" AS "shape"
-                FROM \(Census.Declaration.Record.self) y
-                JOIN \(Census.Run.Member.self) m ON m."revision" = y."revision" AND m."run" = \(bind: run.underlying)
-                JOIN \(Census.Revision.Record.self) r ON r."id" = y."revision"
-                JOIN \(Census.Package.Record.self) o
-                    ON o."revision" = y."revision" AND o."package" = y."package" AND NOT o."isFixture"
-                JOIN \(Census.Target.Record.self) g
-                    ON g."revision" = y."revision" AND g."package" = y."package" AND g."name" = y."target"
-                WHERE y."shape" <> '' AND g."kind" = 'regular' AND NOT \(Census.Rule.suffix(#"g."name""#, " Test Support"))
-                """,
-                as: Record.self
-            )
+        public static func statement(of run: Census.Run.ID) -> some SQL::SQL.Statement<Record> {
+            let members = Census.Declaration.Record
+                .join(Census.Run.Member.all) { y, m in m.revision.eq(y.revision) && m.run.eq(run.underlying) }
+            let revised = members.join(Census.Revision.Record.all) { y, _, r in r.id.eq(y.revision) }
+            let packaged = revised.join(Census.Package.Record.all) { y, _, _, o in
+                let same: some SQL::SQL.Query.Expression<Bool> = o.revision.eq(y.revision) && o.package.eq(y.package)
+                return same && !o.isFixture
+            }
+            let targeted = packaged.join(Census.Target.Record.all) { y, _, _, _, g in
+                let same: some SQL::SQL.Query.Expression<Bool> = g.revision.eq(y.revision) && g.package.eq(y.package)
+                return same && g.name.eq(y.target)
+            }
+            let shaped = targeted.where { y, _, _, _, g in y.shape.neq("") && Census.Target.Record.regular(g) }
+            return shaped.distinct().select { y, _, r, _, _ in
+                Record.Columns(repository: r.repository, path: y.path, kind: y.kind, shape: y.shape)
+            }
         }
 
     }

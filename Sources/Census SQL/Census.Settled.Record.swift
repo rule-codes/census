@@ -18,27 +18,42 @@
     }
 
     extension Census.Settled {
-        public static func statement(of run: Census.Run.ID) -> SQL.Expression<Record> {
-            #sql(
-                """
-                WITH \(Census.Rule.placed(in: run))
-                SELECT DISTINCT r."repository" AS "repository", y."path" AS "path", y."kind" AS "kind", y."layout" AS "layout",
-                    l."heads" AS "heads"
-                FROM \(Census.Declaration.Record.self) y
-                JOIN "placed" r ON r."id" = y."revision"
-                \(Census.Rule.rooted("y"))
-                JOIN \(Census.Target.Record.self) g
-                    ON g."revision" = y."revision" AND g."package" = y."package" AND g."name" = y."target"
-                JOIN \(Census.Declaration.Layout.self) l
-                    ON l."repository" = r."repository" AND l."package" = y."package" AND l."path" = y."path"
-                    AND l."requirements" = y."requirements"
-                WHERE \(Census.Rule.shipped("g")) AND NOT y."isFrozen" AND NOT y."staysUnfrozen"
-                    AND (y."kind" = \(bind: Census.Declaration.Kind.struct.rawValue)
-                        OR (y."kind" = \(bind: Census.Declaration.Kind.enum.rawValue) AND y."cases" > 0))
-                    AND l."layout" = y."layout" AND l."heads" >= \(bind: Census.Settled.heads)
-                """,
-                as: Record.self
-            )
+        public static func statement(of run: Census.Run.ID) -> some SQL::SQL.Statement<Record> {
+            let libraries = Census.Repository.Class.libraries.map { Swift.String?.some($0.description) }
+            let structure = Census.Declaration.Kind.struct.rawValue
+            let enumeration = Census.Declaration.Kind.enum.rawValue
+            let revised = Census.Declaration.Record
+                .join(Census.Revision.Record.all) { y, r in r.id.eq(y.revision) && r.class.in(libraries) }
+            let members = revised.join(Census.Run.Member.all) { _, r, m in m.revision.eq(r.id) && m.run.eq(run.underlying) }
+            let packaged = members.join(Census.Package.Record.all) { y, _, _, o in
+                let same: some SQL::SQL.Query.Expression<Bool> = o.revision.eq(y.revision) && o.package.eq(y.package)
+                return same && !o.isNested
+            }
+            let targeted = packaged.join(Census.Target.Record.all) { y, _, _, _, g in
+                let same: some SQL::SQL.Query.Expression<Bool> = g.revision.eq(y.revision) && g.package.eq(y.package)
+                return same && g.name.eq(y.target)
+            }
+            let laid = targeted.join(Census.Declaration.Layout.all) { y, r, _, _, _, l in
+                let same: some SQL::SQL.Query.Expression<Bool> = l.repository.eq(r.repository) && l.package.eq(y.package)
+                let path: some SQL::SQL.Query.Expression<Bool> = l.path.eq(y.path) && l.requirements.eq(y.requirements)
+                return same && path
+            }
+            let shipped = laid.where { y, _, _, _, g, _ in
+                let open: some SQL::SQL.Query.Expression<Bool> = !y.isFrozen && !y.staysUnfrozen
+                return Census.Target.Record.shipped(g) && open
+            }
+            let kinded = shipped.where { y, _, _, _, _, _ in
+                let cases: some SQL::SQL.Query.Expression<Int> = y.cases ?? 0
+                let enumerated: some SQL::SQL.Query.Expression<Bool> = y.kind.eq(enumeration) && cases.gt(0)
+                return y.kind.eq(structure) || enumerated
+            }
+            let kept = kinded.where { y, _, _, _, _, l in
+                let heads: some SQL::SQL.Query.Expression<Bool> = l.heads.gte(Census.Settled.heads)
+                return l.layout.eq(y.layout) && heads
+            }
+            return kept.distinct().select { y, r, _, _, _, l in
+                Record.Columns(repository: r.repository, path: y.path, kind: y.kind, layout: y.layout, heads: l.heads)
+            }
         }
     }
 
