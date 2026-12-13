@@ -454,7 +454,7 @@
                     do throws(Census.MCP.Fault) {
                         switch try await state(statements, placing, renames) {
                         case .success(let count):
-                            return LinuxFoundation.ModelContextProtocol.Tool.Call.Result(value: .object([("stated", .number(count))]), layout: .indented)
+                            return ModelContextProtocol.Tool.Call.Result(value: .object([("stated", .number(count))]), layout: .indented)
 
                         case .failure(let refusal):
                             return failure("\(refusal)")
@@ -541,7 +541,7 @@
                     guard !verdicts.isEmpty else { return failure("verdicts names none") }
                     do throws(Census.MCP.Fault) {
                         let count = try await judge(verdicts)
-                        return LinuxFoundation.ModelContextProtocol.Tool.Call.Result(value: .object([("stated", .number(count))]), layout: .indented)
+                        return ModelContextProtocol.Tool.Call.Result(value: .object([("stated", .number(count))]), layout: .indented)
                     } catch {
                         return failure(error.answer(writing: "census's verdicts"))
                     }
@@ -573,7 +573,7 @@
                             }
                         }
                         do {
-                            return LinuxFoundation.ModelContextProtocol.Tool.Call.Result(
+                            return ModelContextProtocol.Tool.Call.Result(
                                 value: try await Self.answer(call, from: pages),
                                 layout: .indented
                             )
@@ -693,8 +693,8 @@
             }
         }
 
-        static func failure(_ text: Swift.String) -> LinuxFoundation.ModelContextProtocol.Tool.Call.Result {
-            LinuxFoundation.ModelContextProtocol.Tool.Call.Result(value: .object([("error", .string(text))]), outcome: .failed, layout: .indented)
+        static func failure(_ text: Swift.String) -> ModelContextProtocol.Tool.Call.Result {
+            ModelContextProtocol.Tool.Call.Result(value: .object([("error", .string(text))]), outcome: .failed, layout: .indented)
         }
 
         static func run(_ arguments: JSON) throws(Refusal) -> Census.Run.ID? {
