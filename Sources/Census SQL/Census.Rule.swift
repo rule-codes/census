@@ -558,51 +558,80 @@
             )
         }
 
-        static func duplicateDownstream(in run: Census.Run.ID) -> Census.Finding.Statement {
-            #sql(
-                """
-                WITH \(placed(in: run)), \(own), \(downstream(in: run)),
-                "downstreamDeclared" AS MATERIALIZED (
-                    SELECT DISTINCT d."repository" AS "repository", y."package" AS "package", y."path" AS "path",
-                        y."requirements" AS "requirements", y."enclosing" AS "enclosing"
-                    FROM \(Census.Declaration.Record.self) y
-                    JOIN "downstream" d ON d."id" = y."revision"
-                    JOIN \(Census.Package.Record.self) o
-                        ON o."revision" = y."revision" AND o."package" = y."package" AND NOT o."isFixture"
-                    JOIN \(Census.Target.Record.self) g
-                        ON g."revision" = y."revision" AND g."package" = y."package" AND g."name" = y."target"
-                    WHERE g."kind" = 'regular' AND NOT \(suffix(#"g."name""#, " Test Support"))
-                        AND y."kind" <> \(bind: Census.Declaration.Kind.macro.rawValue)
-                        AND NOT (y."kind" = \(bind: Census.Declaration.Kind.enum.rawValue) AND y."cases" = 0)
-                ),
-                "libraryDeclared" AS MATERIALIZED (
-                    SELECT DISTINCT y."package" AS "package", y."path" AS "path", y."requirements" AS "requirements"
-                    FROM "own" y
-                    WHERE y."kind" <> \(bind: Census.Declaration.Kind.macro.rawValue)
-                        AND NOT (y."kind" = \(bind: Census.Declaration.Kind.enum.rawValue) AND y."cases" = 0)
-                ),
-                "parallelDownstream" AS (
-                    SELECT "repository", "package", "path", "requirements",
-                        COUNT(*) OVER (PARTITION BY "path", "requirements") AS "repositories"
-                    FROM (
-                        SELECT DISTINCT "repository", MIN("package") AS "package", "path", "requirements"
-                        FROM "downstreamDeclared"
-                        WHERE "enclosing" <> ''
-                        GROUP BY "repository", "path", "requirements"
-                    ) "perRepo"
+        static func substantial(_ declaration: Census.Declaration.Record.TableColumns) -> some SQL::SQL.Query.Expression<Bool> {
+            let macro = Census.Declaration.Kind.macro.rawValue
+            let enumeration = Census.Declaration.Kind.enum.rawValue
+            let empty: some SQL::SQL.Query.Expression<Bool> = declaration.kind.eq(enumeration) && declaration.cases.eq(0)
+            return declaration.kind.neq(macro) && !empty
+        }
+
+        static func downstreamDeclared(in run: Census.Run.ID) -> some SQL::SQL.Query.Partial<Downstream> {
+            let classes = Census.Repository.Class.downstream.map { Swift.String?.some($0.description) }
+            let revised = Census.Declaration.Record
+                .join(Census.Revision.Record.all) { y, r in r.id.eq(y.revision) && r.class.in(classes) }
+            let members = revised.where { _, r in r.id.in(Census.Run.Member.revisions(in: run)) }
+            let packaged = members.join(Census.Package.Record.all) { y, _, o in
+                let same: some SQL::SQL.Query.Expression<Bool> = o.revision.eq(y.revision) && o.package.eq(y.package)
+                return same && !o.isFixture
+            }
+            let targeted = packaged.join(Census.Target.Record.all) { y, _, _, g in
+                let same: some SQL::SQL.Query.Expression<Bool> = g.revision.eq(y.revision) && g.package.eq(y.package)
+                return same && g.name.eq(y.target)
+            }
+            let kept = targeted.where { y, _, _, g in Census.Target.Record.regular(g) && substantial(y) }
+            return kept.distinct().select { y, r, _, _ in
+                Downstream.Columns(
+                    repository: r.repository,
+                    package: y.package,
+                    path: y.path,
+                    requirements: y.requirements,
+                    enclosing: y.enclosing
                 )
-                SELECT DISTINCT \(bind: Census.Rule.duplicateDownstream.rawValue) AS "rule", d."package" AS "package",
-                    (CASE WHEN d."requirements" = '' THEN d."path" ELSE d."path" || ' where ' || d."requirements" END)
-                        || ' (declared in ' || l."package" || ')' AS "detail"
-                FROM "downstreamDeclared" d
-                JOIN "libraryDeclared" l ON l."path" = d."path" AND l."requirements" = d."requirements"
-                UNION
-                SELECT DISTINCT \(bind: Census.Rule.duplicateDownstream.rawValue) AS "rule", p."package" AS "package",
-                    CASE WHEN p."requirements" = '' THEN p."path" ELSE p."path" || ' where ' || p."requirements" END AS "detail"
-                FROM "parallelDownstream" p
-                WHERE p."repositories" > 1
-                """,
-                as: Census.Finding.Record.self
+            }
+        }
+
+        static func duplicateDownstream(in run: Census.Run.ID) -> Census.Finding.Statement {
+            let rule = Census.Rule.duplicateDownstream.rawValue
+            let macro = Census.Declaration.Kind.macro.rawValue
+            let enumeration = Census.Declaration.Kind.enum.rawValue
+            let parallel =
+                Downstream
+                .where { d in d.enclosing.neq("") }
+                .group { d in (d.repository, d.path, d.requirements) }
+                .select { d in
+                    let package: some SQL::SQL.Query.Expression<Swift.String> = d.package.min() ?? ""
+                    return Parallel.Columns(repository: d.repository, package: package, path: d.path, requirements: d.requirements)
+                }
+            let spread =
+                Parallel
+                .group { p in (p.path, p.requirements) }
+                .select { p in Spread.Columns(path: p.path, requirements: p.requirements, repositories: p.repository.count()) }
+            let libraries = Downstream.join(Own.all) { d, l in d.path.eq(l.path) && d.requirements.eq(l.requirements) }
+            let unmacroed = libraries.where { _, l in l.kind.neq(macro) }
+            let substantive = unmacroed.where { _, l in !(l.kind.eq(enumeration) && l.cases.eq(0)) }
+            let declaredInLibrary = substantive.distinct().select { d, l in
+                let path: some SQL::SQL.Query.Expression<Swift.String> = SQL::SQL.Case<Bool, Swift.String>()
+                    .when(d.requirements.eq(""), then: d.path)
+                    .else(d.path + " where " + d.requirements)
+                let detail: some SQL::SQL.Query.Expression<Swift.String> = path + " (declared in " + l.package + ")"
+                return Census.Finding.Record.Columns(rule: rule, package: d.package, detail: detail)
+            }
+            let spreading = Parallel.join(Spread.all) { p, c in p.path.eq(c.path) && p.requirements.eq(c.requirements) }
+            let declaredInParallel = spreading.where { _, c in c.repositories.gt(1) }.distinct().select { p, _ in
+                let path: some SQL::SQL.Query.Expression<Swift.String> = SQL::SQL.Case<Bool, Swift.String>()
+                    .when(p.requirements.eq(""), then: p.path)
+                    .else(p.path + " where " + p.requirements)
+                return Census.Finding.Record.Columns(rule: rule, package: p.package, detail: path)
+            }
+            return SQL.Expression(
+                SQL::SQL.With {
+                    Own.statement(in: run).materialized()
+                    downstreamDeclared(in: run).materialized()
+                    parallel
+                    spread
+                } query: {
+                    declaredInLibrary.union(declaredInParallel)
+                }
             )
         }
     }
