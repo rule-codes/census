@@ -1,7 +1,6 @@
 #if Refresh
     public import Census
     public import GitHub
-    import GitHub_Webhook
     public import IETF_RFC_9110
 
     extension Census.Refresh {
@@ -9,8 +8,8 @@
     }
 
     extension Census.Refresh.Hook {
-        public static let signature = GitHub.Webhook.signatureHeader
-        public static let event = GitHub.Webhook.eventHeader
+        public static let signature = GitHub.Webhook.Signature.field.description
+        public static let event = GitHub.Webhook.Event.field.description
 
         public static func verifies(_ signature: Swift.String, body: [Swift.UInt8], secret: Swift.String) -> Swift.Bool {
             GitHub.Webhook.Signature.verifies(signature, body: body, secret: secret)

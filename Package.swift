@@ -271,7 +271,6 @@ let package = Package(
                 .product(name: "Cardinal", package: "cardinal"),
                 .product(name: "GitHub", package: "github"),
                 .product(name: "GitHub HTTP Client", package: "github"),
-                .product(name: "GitHub Webhook", package: "github"),
                 .product(name: "Operation", package: "operation"),
                 .product(name: "Operation Walk", package: "operation"),
                 .product(name: "HTTP Client", package: "http-client"),

@@ -1,4 +1,5 @@
 import Byte
+import Cardinal
 public import Census
 import Census_Inventory
 public import GitHub
@@ -58,7 +59,7 @@ extension Census.Server.Placement {
         var request: GitHub.Owner.Repositories? = .init(owner: owner, public: `public`)
         var kind: GitHub.Owner.Kind?
         var entries: [GitHub.Owner.Repositories.Entry] = []
-        var total = 0
+        var total: Cardinal = 0
         var pages = 0
         while let asked = request {
             guard pages < 1_000 else { throw .configuration("GitHub lists more than 1000 pages of repositories of \(owner)") }
@@ -75,7 +76,7 @@ extension Census.Server.Placement {
             pages += 1
             request = asked.next(after: page)
         }
-        guard entries.count == total else {
+        guard Cardinal(UInt(entries.count)) == total else {
             throw .configuration("GitHub listed \(entries.count) of the \(total) repositories of \(owner): the listing is not whole")
         }
         return (kind, entries)
