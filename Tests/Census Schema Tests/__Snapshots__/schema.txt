@@ -215,6 +215,10 @@ TABLE "placements"
   "description" TEXT
   "role" TEXT
   "latest" TEXT
+  "organization" TEXT
+  "tests" INT
+  "passing" INT
+  "differences" TEXT
 TABLE "products"
   "revision" INT NOT NULL
   "package" TEXT NOT NULL

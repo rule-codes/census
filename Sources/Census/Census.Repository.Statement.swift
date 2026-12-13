@@ -11,6 +11,9 @@ extension Census.Repository {
         public var ci: String?
         public var role: String?
         public var latest: String?
+        public var organization: String?
+        public var proof: Proof?
+        public var differences: [String]?
 
         public init(
             class: Census.Repository.Class? = nil,
@@ -21,7 +24,10 @@ extension Census.Repository {
             matches: String? = nil,
             ci: String? = nil,
             role: String? = nil,
-            latest: String? = nil
+            latest: String? = nil,
+            organization: String? = nil,
+            proof: Proof? = nil,
+            differences: [String]? = nil
         ) {
             self.class = `class`
             self.readme = readme
@@ -32,6 +38,9 @@ extension Census.Repository {
             self.ci = ci
             self.role = role
             self.latest = latest
+            self.organization = organization
+            self.proof = proof
+            self.differences = differences
         }
     }
 }
@@ -45,5 +54,44 @@ extension Census.Repository.Statement {
             if newest.map({ $0 < version }) ?? true { newest = version }
         }
         return newest?.description
+    }
+}
+
+extension Census.Repository.Statement {
+    public static func differences(readme: String) -> [String]? {
+        var found: [String]?
+        var item: String?
+        var fenced = false
+        func close() {
+            if let text = item { found?.append(text) }
+            item = nil
+        }
+        for line in readme.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline) {
+            let trimmed = line.drop(while: { $0 == " " || $0 == "\t" })
+            if trimmed.hasPrefix("```") {
+                fenced.toggle()
+                continue
+            }
+            guard !fenced else { continue }
+            if line.hasPrefix("#") {
+                close()
+                if found != nil { break }
+                guard line.hasPrefix("## ") else { continue }
+                let heading = line.dropFirst(3).lowercased()
+                if heading.hasPrefix("what differs") || heading.hasPrefix("accepted differences") { found = [] }
+                continue
+            }
+            guard found != nil else { continue }
+            if line.hasPrefix("- ") || line.hasPrefix("* ") {
+                close()
+                item = String(line.dropFirst(2).drop(while: { $0 == " " }))
+            } else if trimmed.isEmpty {
+                close()
+            } else if let text = item {
+                item = text + " " + trimmed
+            }
+        }
+        close()
+        return found
     }
 }

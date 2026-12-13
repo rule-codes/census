@@ -376,6 +376,7 @@ let package = Package(
                 .product(name: "SQLite", package: "sqlite"),
                 .product(name: "File System", package: "file-system"),
                 .product(name: "File System Test Support", package: "file-system"),
+                .product(name: "JSON", package: "json"),
                 .product(name: "Cardinal", package: "cardinal"),
                 .product(name: "Git", package: "git"),
                 .product(name: "GitHub", package: "github"),

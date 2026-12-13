@@ -1,4 +1,5 @@
 #if Inventory
+    import Cardinal
     public import Census
     public import GitHub
     public import JSON
@@ -22,6 +23,24 @@
                 }
                 platforms = listed.map { Swift.String($0) }
             }
+            var proof: Census.Repository.Statement.Proof?
+            if !row["upstream-tests"].isNull || !row["upstream-passing"].isNull {
+                guard
+                    let tests = Swift.Int(row["upstream-tests"]).flatMap(Swift.UInt.init(exactly:)),
+                    let passing = Swift.Int(row["upstream-passing"]).flatMap(Swift.UInt.init(exactly:)),
+                    let counted = Census.Repository.Statement.Proof(tests: Cardinal(tests), passing: Cardinal(passing))
+                else {
+                    throw .placement("\(repository) states upstream-tests and upstream-passing that are no two counts, the second at most the first")
+                }
+                proof = counted
+            }
+            var differences: [Swift.String]?
+            if !row["differences"].isNull {
+                guard let listed = row["differences"].array, listed.allSatisfy(\.isString) else {
+                    throw .placement("\(repository) states differences that are no list of texts")
+                }
+                differences = listed.map { Swift.String($0) }
+            }
             self.init(
                 class: stated,
                 readme: text("readme"),
@@ -31,7 +50,10 @@
                 matches: text("matches"),
                 ci: text("ci"),
                 role: text("role"),
-                latest: text("latest")
+                latest: text("latest"),
+                organization: text("organization"),
+                proof: proof,
+                differences: differences
             )
         }
     }

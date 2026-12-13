@@ -59,6 +59,27 @@
             #expect(try await store.requests() == [asked])
         }
 
+        @Test func `the organization of a repository and a fork's proof and differences are kept`() async throws {
+            let store = Census.Store(try SQLite.Database())
+            try await store.install()
+            let fork = GitHub.Repository.Slug(owner: "invented-forks", name: "outside-alpha")
+            let stated = Census.Repository.Statement(
+                class: .fork,
+                upstream: "https://github.com/outside/alpha",
+                matches: "1.0.0",
+                organization: "invented-forks",
+                proof: .init(tests: 12, passing: 11),
+                differences: ["`first` does not exist, by its reason.", "The floor is Swift 6.4."]
+            )
+            let placed = Census.Placement(repository: fork, visibility: .public, archived: false)
+            #expect(try await store.state([(fork, stated)], placing: [placed], at: .init(secondsSinceUnixEpoch: 1)) == .success(1))
+            let held = try await store.placements()
+            #expect(held.map(\.statement) == [stated])
+            let none = Census.Repository.Statement(class: .fork, differences: [])
+            #expect(try await store.state([(fork, none)], at: .init(secondsSinceUnixEpoch: 3)) == .success(1))
+            #expect(try await store.placements().map(\.statement) == [none])
+        }
+
         @Test func `a listing keeps what the inventory states, and only a complete one removes a repository`() async throws {
             let store = Census.Store(try SQLite.Database())
             try await store.install()

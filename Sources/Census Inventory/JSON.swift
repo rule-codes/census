@@ -346,6 +346,12 @@
             if let ci = statement.ci { fields.append(("ci", .text(ci))) }
             if let role = statement.role { fields.append(("role", .text(role))) }
             if let latest = statement.latest { fields.append(("latest", .text(latest))) }
+            if let organization = statement.organization { fields.append(("organization", .text(organization))) }
+            if let proof = statement.proof {
+                fields.append(("upstream-tests", .number(Int(clamping: proof.tests))))
+                fields.append(("upstream-passing", .number(Int(clamping: proof.passing))))
+            }
+            if let differences = statement.differences { fields.append(("differences", .list(differences))) }
             if let depth = placement.depth { fields.append(("depth", .number(Int(clamping: depth)))) }
             self.init(fields)
         }

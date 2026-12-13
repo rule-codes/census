@@ -1,4 +1,5 @@
 #if HTML
+    import Cardinal
     public import Census
     import Census_API
     public import HTML
@@ -90,6 +91,12 @@
                 }
                 if let embedded = statement.embeddedTarget, !embedded.isEmpty {
                     parts.append("Embedded: " + embedded)
+                }
+                if let organization = statement.organization, !organization.isEmpty {
+                    parts.append("Organization: " + organization)
+                }
+                if let proof = statement.proof {
+                    parts.append("Upstream tests: \(Swift.Int(clamping: proof.passing)) of \(Swift.Int(clamping: proof.tests)) pass")
                 }
             }
             self = parts

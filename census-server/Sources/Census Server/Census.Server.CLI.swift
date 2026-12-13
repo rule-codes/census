@@ -20,6 +20,7 @@ extension Census.Server {
         case post(Post)
         case place(Place)
         case latest(Latest)
+        case fork(Fork)
 
         public static var configuration: Command::Command.Configuration {
             .init(
@@ -116,6 +117,12 @@ extension Census.Server {
                         map: Self.latest
                     )
                     Command::Command.Subcommand.Case(
+                        "fork",
+                        help: .init(abstract: "State what a fork's test run and README say of it: the upstream's tests, how many pass, and the accepted differences."),
+                        initial: { .init() },
+                        map: Self.fork
+                    )
+                    Command::Command.Subcommand.Case(
                         "interface",
                         help: .init(abstract: "Write the public interface of a checkout, read from the symbol graph the compiler writes."),
                         initial: { .init() },
@@ -206,6 +213,10 @@ extension Census.Server {
             case .latest(var command):
                 try await command.run()
                 self = .latest(command)
+
+            case .fork(var command):
+                try await command.run()
+                self = .fork(command)
             }
         }
     }

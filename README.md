@@ -125,8 +125,18 @@ opens.
 
 census's inventory, the table `placements`, is the one place a repository's data is kept: which organization or
 account holds it, whether it is public or archived, and what is stated of it (`Census.Repository.Statement`): its
-class, the family of its README, the platforms it builds for, its Embedded target, a fork's upstream and the version
-it matches, and how its CI runs. No repository holds a file that states these.
+class, the organization it belongs in (`organization`: rule-codes, rule-forks, rule-interfaces or rule-products; its
+owner is where it is held now), the family of its README, the platforms it builds for, its Embedded target, a fork's
+upstream and the version it matches, and how its CI runs. No repository holds a file that states these.
+
+Of a fork it also holds what its latest test run and its README say: how many tests of its upstream ran and how many
+passed (`upstream-tests`, `upstream-passing`, `Census.Repository.Statement.Proof`), and the accepted differences
+(`differences`), one text each. `census fork --repository <owner>/<name> --tests <count> --passing <count> --readme
+README.md` states them and keeps what else is stated: the counts are the test run's, given by who ran it, and the
+differences are the items of the list under the README's heading "What differs …" or "Accepted differences"
+(`Census.Repository.Statement.differences(readme:)`). A README without that heading states none. Like `census
+latest` it stores the fork in the database, or with `--out` writes a listing for `census post --kind placement`. A
+placement's JSON row names each of these only where it is held.
 
 `census place` lists where every repository of some owners is held: those `--owners` names, else those the inventory
 holds, as `--inventory` (rule.codes' public placement) serves them. It asks GitHub's GraphQL API for each repository's
@@ -319,6 +329,8 @@ database the caller opened.
 
 ## What is stored
 
+Schema version 27 adds `organization`, `tests`, `passing` and `differences` (the text of a JSON array)
+to `placements`.
 Schema version 23 adds `isFrozen`, `staysUnfrozen` and `layout` to `declarations`, and the table `layouts`: one row
 per type of a repository, keyed by repository, package, path and requirements, with the layout census holds, whether
 it was frozen, the last head read, how many heads in a row held the layout, and since when. It names no revision or

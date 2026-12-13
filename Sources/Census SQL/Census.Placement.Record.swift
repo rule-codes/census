@@ -1,6 +1,8 @@
 #if SQL
+    import Cardinal
     public import Census
     import GitHub
+    import JSON
     public import SQL
     import SQL_Macros
     import Tagged
@@ -23,6 +25,10 @@
             public let ci: String?
             public let role: String?
             public let latest: String?
+            public let organization: String?
+            public let tests: Int?
+            public let passing: Int?
+            public let differences: String?
             public let at: Time.Instant
 
             public init(_ placement: Census.Placement, at: Time.Instant) {
@@ -41,6 +47,10 @@
                 ci = statement.ci
                 role = statement.role
                 latest = statement.latest
+                organization = statement.organization
+                tests = statement.proof.map { Int(clamping: $0.tests) }
+                passing = statement.proof.map { Int(clamping: $0.passing) }
+                differences = statement.differences.map { JSON.array($0.map(JSON.string)).serialize() }
                 self.at = at
             }
         }
@@ -53,6 +63,18 @@
             if let word = record.class {
                 guard let named = Census.Repository.Class(rawValue: word) else { return nil }
                 stated = named
+            }
+            var proof: Census.Repository.Statement.Proof?
+            if let tests = record.tests.flatMap(UInt.init(exactly:)), let passing = record.passing.flatMap(UInt.init(exactly:)) {
+                proof = .init(tests: Cardinal(tests), passing: Cardinal(passing))
+            }
+            var differences: [String]?
+            if let text = record.differences {
+                do throws(JSON.Error) {
+                    differences = try JSON.parse(text).array?.map { String($0) }
+                } catch {
+                    return nil
+                }
             }
             self.init(
                 repository: GitHub.Repository.Slug(owner: .init(record.owner), name: .init(record.name)),
@@ -68,7 +90,10 @@
                     matches: record.matches,
                     ci: record.ci,
                     role: record.role,
-                    latest: record.latest
+                    latest: record.latest,
+                    organization: record.organization,
+                    proof: proof,
+                    differences: differences
                 )
             )
         }
