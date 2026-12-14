@@ -240,7 +240,7 @@
             let rows = exposed.select { o, _ in Census.Finding.Record.Columns(rule: rule, package: o.package, detail: atom) }
             return SQL.Expression(
                 SQL::SQL.With {
-                    Takes.statement(in: run)
+                    Takes.statement(in: run).materialized()
                 } query: {
                     rows
                 }
