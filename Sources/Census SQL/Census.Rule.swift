@@ -22,6 +22,7 @@
             case .duplicateDownstream: duplicateDownstream(in: run)
             case .staleFork: staleFork(in: run)
             case .frozenLayoutChange: frozenLayoutChange(in: run)
+            case .upstreamTag: upstreamTag(in: run)
             }
         }
 
@@ -327,6 +328,26 @@
                 let matches: some SQL::SQL.Query.Expression<Swift.String> = f.matches ?? ""
                 let latest: some SQL::SQL.Query.Expression<Swift.String> = f.latest ?? ""
                 let detail: some SQL::SQL.Query.Expression<Swift.String> = upstream + ": matches " + matches + ", latest " + latest
+                return Census.Finding.Record.Columns(rule: rule, package: o.package, detail: detail)
+            }
+            return SQL.Expression(rows)
+        }
+
+        static func upstreamTag(in run: Census.Run.ID) -> Census.Finding.Statement {
+            let rule = Census.Rule.upstreamTag.description
+            let fork = Census.Repository.Class.fork.description
+            let members = Census.Package.Record
+                .join(Census.Run.Member.all) { o, m in m.revision.eq(o.revision) && m.run.eq(run.underlying) }
+            let placed = members.join(Census.Placement.Record.all) { _, m, f in
+                let slug: some SQL::SQL.Query.Expression<Swift.String> = f.owner + "/" + f.name.lower()
+                let forked: some SQL::SQL.Query.Expression<Bool> = f.class.eq(fork) && !f.archived
+                return m.origin.eq(slug) && forked
+            }
+            let tagged = placed.where { _, _, f in f.tagged.isNot(nil) && f.tagged.neq("[]") }
+            let rows = tagged.distinct().select { o, _, f in
+                let upstream: some SQL::SQL.Query.Expression<Swift.String> = f.upstream ?? ""
+                let tags: some SQL::SQL.Query.Expression<Swift.String> = f.tagged ?? ""
+                let detail: some SQL::SQL.Query.Expression<Swift.String> = "tags on the history of " + upstream + ": " + tags
                 return Census.Finding.Record.Columns(rule: rule, package: o.package, detail: detail)
             }
             return SQL.Expression(rows)

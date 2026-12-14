@@ -46,8 +46,28 @@
             #expect(!written.contains(#""platform":false"#))
         }
 
+        @Test func `a listing gives a fork's tags on its upstream's history, and reads them back`() throws {
+            let fork = Census.Placement(
+                repository: .init(owner: "invented-forks", name: "outside-alpha"),
+                visibility: .public,
+                archived: false,
+                statement: .init(class: .fork, upstream: "https://github.com/outside/alpha", tagged: ["1.0.0 abc"])
+            )
+            let clean = Census.Placement(
+                repository: .init(owner: "invented-forks", name: "outside-beta"),
+                visibility: .public,
+                archived: false,
+                statement: .init(class: .fork, upstream: "https://github.com/outside/beta", tagged: [])
+            )
+            let listing = Census.Placement.Listing(owners: ["invented-forks"], placements: [fork, clean], at: .init(secondsSinceUnixEpoch: 2), complete: false)
+            let written = JSON(listing).serialize()
+            #expect(try Census.Placement.Listing(parsing: Array(written.utf8)) == listing)
+            #expect(written.contains(#""tagged":["1.0.0 abc"]"#))
+            #expect(written.contains(#""tagged":[]"#))
+        }
+
         @Test func `a row with more passing tests than tests, or one count alone, is refused`() {
-            for counts in [#""upstream-tests":1,"upstream-passing":2"#, #""upstream-tests":1"#, #""differences":"one""#, #""platform":"yes""#] {
+            for counts in [#""upstream-tests":1,"upstream-passing":2"#, #""upstream-tests":1"#, #""differences":"one""#, #""platform":"yes""#, #""tagged":"1.0.0""#] {
                 let text = #"{"owners":["invented-forks"],"at":1,"placements":[{"repository":"invented-forks/outside-alpha","visibility":"public","archived":false,\#(counts)}]}"#
                 #expect(throws: Census.Inventory.Error.self) {
                     try Census.Placement.Listing(parsing: Array(text.utf8))

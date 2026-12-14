@@ -17,6 +17,7 @@ extension Census {
         case duplicateDownstream = "duplicate downstream"
         case staleFork = "stale fork"
         case frozenLayoutChange = "frozen layout change"
+        case upstreamTag = "upstream tag"
     }
 }
 

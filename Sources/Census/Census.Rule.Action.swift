@@ -15,6 +15,7 @@ extension Census.Rule {
         case deduplicate = "reuse the upstream declaration, or move the shared type into a library"
         case match = "bring the fork to the upstream's newest version, and state the version it then matches"
         case restore = "restore the layout it was frozen with, or remove @frozen and freeze it again once census has read it unfrozen"
+        case untag = "delete the tag from the fork: a version of a fork is a tag on the fork's own history"
     }
 }
 
@@ -35,6 +36,7 @@ extension Census.Rule.Action {
         case .duplicateDownstream: self = .deduplicate
         case .staleFork: self = .match
         case .frozenLayoutChange: self = .restore
+        case .upstreamTag: self = .untag
         }
     }
 }

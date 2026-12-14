@@ -48,6 +48,13 @@
                 }
                 differences = listed.map { Swift.String($0) }
             }
+            var tagged: [Swift.String]?
+            if !row["tagged"].isNull {
+                guard let listed = row["tagged"].array, listed.allSatisfy(\.isString) else {
+                    throw .placement("\(repository) states tagged: no list of texts")
+                }
+                tagged = listed.map { Swift.String($0) }
+            }
             self.init(
                 class: stated,
                 readme: text("readme"),
@@ -61,7 +68,8 @@
                 organization: text("organization"),
                 platform: platform,
                 proof: proof,
-                differences: differences
+                differences: differences,
+                tagged: tagged
             )
         }
     }

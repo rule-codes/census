@@ -220,6 +220,7 @@ TABLE "placements"
   "passing" INT
   "differences" TEXT
   "platform" BOOL NOT NULL
+  "tagged" TEXT
 TABLE "products"
   "revision" INT NOT NULL
   "package" TEXT NOT NULL

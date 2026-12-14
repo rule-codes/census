@@ -30,6 +30,7 @@
             public let tests: Int?
             public let passing: Int?
             public let differences: String?
+            public let tagged: String?
             public let at: Time.Instant
 
             public init(_ placement: Census.Placement, at: Time.Instant) {
@@ -53,6 +54,7 @@
                 tests = statement.proof.map { Int(clamping: $0.tests) }
                 passing = statement.proof.map { Int(clamping: $0.passing) }
                 differences = statement.differences.map { JSON.array($0.map(JSON.string)).serialize() }
+                tagged = statement.tagged.map { JSON.array($0.map(JSON.string)).serialize() }
                 self.at = at
             }
         }
@@ -78,6 +80,14 @@
                     return nil
                 }
             }
+            var tagged: [String]?
+            if let text = record.tagged {
+                do throws(JSON.Error) {
+                    tagged = try JSON.parse(text).array?.map { String($0) }
+                } catch {
+                    return nil
+                }
+            }
             self.init(
                 repository: GitHub.Repository.Slug(owner: .init(record.owner), name: .init(record.name)),
                 visibility: visibility,
@@ -96,7 +106,8 @@
                     organization: record.organization,
                     platform: record.platform,
                     proof: proof,
-                    differences: differences
+                    differences: differences,
+                    tagged: tagged
                 )
             )
         }

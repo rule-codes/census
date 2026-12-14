@@ -358,7 +358,7 @@
         public static func placement(_ pages: Census.Pages) -> MCP.Server.Tool {
             let tool = Self.tool(
                 "census_placement",
-                "census's inventory of each repository, by owner and then by name, the one place a repository's data is kept: its owner, whether it is public, whether it is archived, its class (null when none is stated), and, where stated, its README's family (readme), platforms, embedded-target, a fork's upstream, the version it matches, its upstream's newest version, how many tests of its upstream its latest test run ran and how many passed (upstream-tests, upstream-passing) and the accepted differences its README lists (differences), the organization it belongs in (organization), whether it is a platform package (platform, true or absent), and how its CI runs (ci); and its depth in the latest run when it is a library the run places.",
+                "census's inventory of each repository, by owner and then by name, the one place a repository's data is kept: its owner, whether it is public, whether it is archived, its class (null when none is stated), and, where stated, its README's family (readme), platforms, embedded-target, a fork's upstream, the version it matches, its upstream's newest version, how many tests of its upstream its latest test run ran and how many passed (upstream-tests, upstream-passing) and the accepted differences its README lists (differences), a fork's tags whose commit is in its upstream's history (tagged), the organization it belongs in (organization), whether it is a platform package (platform, true or absent), and how its CI runs (ci); and its depth in the latest run when it is a library the run places.",
                 [
                     ("owner", .object([("type", "string"), ("description", "One organization or account; every owner when not given.")])),
                     ("repository", .object([("type", "string"), ("description", "owner/name of one repository; every repository when not given.")])),
@@ -422,6 +422,16 @@
                         ("upstream-passing", .object([("type", "integer"), ("description", "How many of them passed.")])),
                         ("differences", .object([("type", "array"), ("items", word), ("description", "The accepted differences a fork's README lists, one text each; census fork reads them.")])),
                         (
+                            "tagged",
+                            .object([
+                                ("type", "array"), ("items", word),
+                                (
+                                    "description",
+                                    "The tags of a fork whose commit, annotated tags peeled, is in its upstream's history, each as its name and its commit; empty when it holds none. census latest reads them."
+                                ),
+                            ])
+                        ),
+                        (
                             "visibility",
                             .object([("type", "string"), ("enum", .array(["public", "private", "internal"])), ("description", "Where it is held, for a repository the inventory does not hold yet.")])
                         ),
@@ -436,7 +446,7 @@
             return MCP.Server.Tool(
                 name: "census_state",
                 description:
-                    "States what census's inventory holds of repositories: each one's class, README family, platforms, Embedded target, a fork's upstream, the version it matches, its upstream's newest version, the counts of its upstream's tests and its accepted differences, the organization it belongs in, whether it is a platform package, and how its CI runs, in the place of what was stated of it. A repository the inventory does not hold yet needs its visibility and whether it is archived; a renamed one needs the name it had instead (formerly), and keeps its one row.",
+                    "States what census's inventory holds of repositories: each one's class, README family, platforms, Embedded target, a fork's upstream, the version it matches, its upstream's newest version, the counts of its upstream's tests and its accepted differences, a fork's tags on its upstream's history, the organization it belongs in, whether it is a platform package, and how its CI runs, in the place of what was stated of it. A repository the inventory does not hold yet needs its visibility and whether it is archived; a renamed one needs the name it had instead (formerly), and keeps its one row.",
                 input: .object([
                     ("type", "object"),
                     ("required", .array(["repositories"])),

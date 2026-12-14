@@ -236,6 +236,45 @@
             #expect(try await rules.findings(of: [.staleFork], in: ingestion.run) == [])
         }
 
+        @Test func `a fork that holds tags on its upstream's history gives an upstream tag finding`() async throws {
+            let database = try SQLite.Database()
+            let store = Census.Store(database)
+            try await store.install()
+            let slug = GitHub.Repository.Slug(owner: "stack-forks", name: "swift-tagged")
+            let upstream = "https://github.com/outside/swift-tagged"
+            let fork = Census.Revision.Facts.invented(
+                organization: "stack-forks",
+                name: "swift-tagged",
+                class: .fork,
+                products: ["Tagged"],
+                targets: ["Tagged"],
+                types: ["Tagged"]
+            )
+            let reading = Census.Run.Reading(name: "forks", at: .init(secondsSinceUnixEpoch: 100), revisions: [fork])
+            func stated(_ tagged: [Swift.String]?) -> Census.Repository.Statement {
+                .init(class: .fork, upstream: upstream, tagged: tagged)
+            }
+            _ = try await store.place(
+                .init(
+                    owners: ["stack-forks"],
+                    placements: [.init(repository: slug, visibility: .public, archived: false, statement: stated(["1.17.2 abc"]))],
+                    at: reading.at
+                )
+            )
+            let ingestion = try await store.ingest(reading)
+            let rules = Census.Rules(database)
+            #expect(
+                try await rules.findings(of: [.upstreamTag], in: ingestion.run) == [
+                    .init(rule: .upstreamTag, package: "stack-forks/swift-tagged", detail: #"tags on the history of https://github.com/outside/swift-tagged: ["1.17.2 abc"]"#)
+                ]
+            )
+            #expect(try await store.placements().map(\.statement.tagged) == [["1.17.2 abc"]])
+            _ = try await store.state([(slug, stated([]))], at: reading.at)
+            #expect(try await rules.findings(of: [.upstreamTag], in: ingestion.run) == [])
+            _ = try await store.state([(slug, stated(nil))], at: reading.at)
+            #expect(try await rules.findings(of: [.upstreamTag], in: ingestion.run) == [])
+        }
+
         @Test func `upstream fork, product boundary, duplicate downstream and thinning enforce top-layer architecture`() async throws {
             let database = try SQLite.Database()
             let store = Census.Store(database)
