@@ -104,7 +104,7 @@ extension Census.Server.CLI {
     /// from taking a checkout's optional index lock, so a checkout another process works in is left alone.
     static func quiet() {
         for name in ["GIT_TERMINAL_PROMPT", "GIT_OPTIONAL_LOCKS"] {
-            do throws(Kernel.Environment.Error) {
+            do throws(POSIX.Kernel.Environment.Error) {
                 try Environment.write(name, to: "0")
             } catch {}
         }
