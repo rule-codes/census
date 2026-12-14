@@ -2,6 +2,8 @@
     import Census
     import Census_Refresh
     import GitHub
+    import HTTP
+    import HTTP_Router
     import Testing
 
     @Suite struct `Census.Refresh.Hook Tests` {
@@ -24,6 +26,23 @@
             #expect(Census.Refresh.Hook.pushed(Self.push(ref: "refs/heads/other")) == nil)
             #expect(Census.Refresh.Hook.pushed(Self.push(private: true)) == nil)
             #expect(Census.Refresh.Hook.pushed(Array("not json".utf8)) == nil)
+        }
+
+        @Test func `every hook the router prints reads back as the same hook`() throws {
+            for route in Census.Refresh.Hook.Route.allCases {
+                let request = try HTTP.request(Census.Refresh.Hook.Route.self, for: route)
+                #expect(try HTTP.route(Census.Refresh.Hook.Route.self, request) == route, "\(route)")
+                #expect(Census.Refresh.Hook.serves(route.path), "\(route.path)")
+            }
+            #expect(
+                Census.Refresh.Hook.Route.allCases.map(\.path) == [
+                    "/hooks/census", "/hooks/census/sweeps", "/hooks/census/sweeps/plans", "/hooks/census/harness", "/hooks/census/placement",
+                    "/hooks/census/interface", "/hooks/census/coverage", "/hooks/census/conformances", "/hooks/census/unused",
+                ]
+            )
+            #expect(!Census.Refresh.Hook.serves("/hooks/census/"))
+            #expect(!Census.Refresh.Hook.serves("/hooks/census/other"))
+            #expect(!Census.Refresh.Hook.serves("/hooks"))
         }
     }
 #endif

@@ -585,10 +585,9 @@
             readers secret: Swift.String?,
             onIngested: (@Sendable () -> Void)? = nil
         ) async -> Answer? {
-            let path = request.target.reference.map { Swift.String($0.prefix { $0 != "?" }) } ?? ""
-            guard Hook.serves(path) else { return nil }
+            guard let route = Hook.Route(request) else { return nil }
             do throws(Failure) {
-                if path == Hook.readings, request.method == .get {
+                if route == .readings, request.method == .get {
                     return Self.json(.ok, JSON(try await self.held()))
                 }
                 guard let secret else { return Answer(status: .notFound, headers: [], content: []) }
@@ -598,13 +597,13 @@
                 guard Hook.verifies(signature, body: body, secret: secret) else {
                     return Answer(status: .unauthorized, headers: [], content: [])
                 }
-                switch path {
-                case Hook.readings:
+                switch route {
+                case .readings:
                     let ingestion = try await self.received(body)
                     onIngested?()
                     return Self.json(.created, JSON(ingestion))
 
-                case Hook.sweeps:
+                case .sweeps:
                     let recorded = try await self.swept(body)
                     return Self.json(
                         .created,
@@ -614,7 +613,7 @@
                         ])
                     )
 
-                case Hook.plans:
+                case .plans:
                     let plan = try await self.planned(body)
                     onIngested?()
                     return Self.json(
@@ -625,32 +624,29 @@
                         ])
                     )
 
-                case Hook.harnesses:
+                case .harnesses:
                     let written = try await self.harnessed(body)
                     return Self.json(.created, .object([("results", .number(Swift.Int(clamping: written)))]))
 
-                case Hook.interfaces:
+                case .interfaces:
                     let written = try await self.interfaced(body)
                     return Self.json(.created, .object([("symbols", .number(Swift.Int(clamping: written)))]))
 
-                case Hook.coverages:
+                case .coverages:
                     let written = try await self.covered(body)
                     return Self.json(.created, .object([("functions", .number(Swift.Int(clamping: written)))]))
 
-                case Hook.conformances:
+                case .conformances:
                     let written = try await self.conformed(body)
                     return Self.json(.created, .object([("answers", .number(Swift.Int(clamping: written)))]))
 
-                case Hook.unused:
+                case .unused:
                     let written = try await self.unused(body)
                     return Self.json(.created, .object([("symbols", .number(Swift.Int(clamping: written)))]))
 
-                case Hook.placements:
+                case .placements:
                     let written = try await self.placed(body)
                     return Self.json(.created, .object([("placed", .number(Swift.Int(clamping: written)))]))
-
-                default:
-                    return Answer(status: .notFound, headers: [], content: [])
                 }
             } catch {
                 switch error {
