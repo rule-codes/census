@@ -51,6 +51,7 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/async", branch: "main"),
         .package(url: "https://github.com/rule-codes/git", branch: "main"),
         .package(url: "https://github.com/rule-codes/package-manager", branch: "main"),
+        .package(url: "https://github.com/rule-codes/package-graph", branch: "main", traits: ["SwiftSyntax"]),
         .package(url: "https://github.com/swiftlang/swift-syntax.git", "604.0.0"..<"605.0.0"),
         .package(url: "https://github.com/rule-codes/package", branch: "main"),
         .package(url: "https://github.com/rule-codes/path", branch: "main"),
@@ -188,6 +189,7 @@ let package = Package(
                 .product(name: "File System", package: "file-system"),
                 .product(name: "JSON", package: "json"),
                 .product(name: "Package Manager", package: "package-manager"),
+                .product(name: "Package Graph Syntax", package: "package-graph"),
                 .product(name: "SwiftParser", package: "swift-syntax"),
                 .product(name: "SwiftSyntax", package: "swift-syntax"),
                 .product(name: "Time", package: "time"),
@@ -460,6 +462,7 @@ let package = Package(
         .testTarget(
             name: "Census Reader Tests",
             dependencies: [
+                .product(name: "Package Graph Syntax", package: "package-graph"),
                 .target(name: "Census"),
                 .target(name: "Census Test Support"),
                 .target(name: "Census Inventory"),

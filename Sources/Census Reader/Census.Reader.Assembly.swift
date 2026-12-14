@@ -3,6 +3,7 @@
     internal import Census
     internal import GitHub
     internal import Package
+    internal import Package_Graph_Syntax
     internal import Package_Manager
     internal import Path
     internal import Tagged
@@ -68,7 +69,7 @@
                 dependencyPackages: assembly.dependencyPackages()
             )
             var counts = [(files: Swift.Int, lines: Swift.Int)](repeating: (0, 0), count: sources.count)
-            var gates = [[Census.Reader.Gate]](repeating: [], count: sources.count)
+            var gates = [[Package.Trait.Gate]](repeating: [], count: sources.count)
             var conditions = [Swift.Set<Swift.String>](repeating: [], count: sources.count)
             for (target, _, read) in files {
                 counts[target].files += 1
@@ -86,7 +87,7 @@
                         path: target.path.isEmpty ? nil : Census.Reader.file(target.path),
                         files: Cardinal(Swift.UInt(counts[index].files)),
                         lines: Cardinal(Swift.UInt(counts[index].lines)),
-                        gates: Census.Reader.Gate.traits(of: gates[index], declared: declared[target.package]),
+                        gates: Package.Trait.Gate.traits(of: gates[index], declared: declared[target.package]).sorted(),
                         reads: conditions[index].union(target.manifest.settings.flatMap { $0.traits ?? [] })
                             .intersection(declared[target.package]).sorted()
                     )

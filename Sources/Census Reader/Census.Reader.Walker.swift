@@ -1,6 +1,7 @@
 #if Reader
     internal import Cardinal
     public import Census
+    internal import Package_Graph_Syntax
     internal import SwiftParser
     internal import SwiftSyntax
 

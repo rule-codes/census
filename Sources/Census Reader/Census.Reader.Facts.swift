@@ -1,5 +1,6 @@
 #if Reader
     internal import Census
+    internal import Package_Graph_Syntax
 
     extension Census.Reader {
         struct Facts: Sendable {
@@ -11,7 +12,7 @@
             var members: [Census.Member] = []
             var locks: [Census.Lock] = []
             var uses: [Census.Member.Use] = []
-            var gate: Census.Reader.Gate = .none
+            var gate: Package.Trait.Gate = .none
             var conditions: Swift.Set<Swift.String> = []
         }
     }

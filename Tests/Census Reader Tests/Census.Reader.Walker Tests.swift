@@ -2,6 +2,7 @@
     import Cardinal
     import Census
     import Package
+    import Package_Graph_Syntax
     import Package_Manager_Model
     import Path
     import Tagged
@@ -48,11 +49,6 @@
             #expect(gated.conditions == ["Either", "Embedded", "HTTP"])
             #expect(Self.facts("import Alpha\n").gate == .none)
             #expect(Self.facts("struct Open {}\n#if Either\nstruct Reply {}\n#endif\n").gate == .open)
-            #expect(
-                Census.Reader.Gate.traits(of: [.gated(["Either", "Embedded"]), .none, .gated(["Either"])], declared: ["Either", "HTTP"])
-                    == ["Either"]
-            )
-            #expect(Census.Reader.Gate.traits(of: [.gated(["Either"]), .open], declared: ["Either"]) == [])
         }
 
         @Test
