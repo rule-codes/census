@@ -91,6 +91,10 @@ extension Census.Server.Session {
         try await Self.kinds(in: run, on: database)
     }
 
+    public func burdens(in run: Census.Run.ID? = nil) async throws(Census.Server.Error) -> [Census.Burden] {
+        try await Self.burdens(in: run, on: database)
+    }
+
     public func worklist(
         in run: Census.Run.ID? = nil
     ) async throws(Census.Server.Error) -> (findings: [Census.Finding], kinds: [Census.Kind], worklist: Census.Worklist) {
@@ -177,6 +181,17 @@ extension Census.Server.Session {
     ) async throws(Census.Server.Error) -> [Census.Kind] {
         do throws(ISO.`9075`.Error) {
             return try await Census.Rules(database).kinds(in: run)
+        } catch {
+            throw .database("\(error)")
+        }
+    }
+
+    static func burdens<Database: ISO.`9075`.Database>(
+        in run: Census.Run.ID?,
+        on database: Database
+    ) async throws(Census.Server.Error) -> [Census.Burden] {
+        do throws(ISO.`9075`.Error) {
+            return try await Census.Rules(database).burdens(in: run)
         } catch {
             throw .database("\(error)")
         }

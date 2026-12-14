@@ -9,6 +9,7 @@ extension Census.Server {
         case findings(Findings)
         case worklist(Worklist)
         case kinds(Kinds)
+        case burden(Burden)
         case namesakes(Namesakes)
         case roles(Roles)
         case interface(Interface)
@@ -68,6 +69,12 @@ extension Census.Server {
                         help: .init(abstract: "Print the kind packages of a run and where each stands."),
                         initial: { .init() },
                         map: Self.kinds
+                    )
+                    Command::Command.Subcommand.Case(
+                        "burden",
+                        help: .init(abstract: "Print what each library of a run makes its users resolve and not build."),
+                        initial: { .init() },
+                        map: Self.burden
                     )
                     Command::Command.Subcommand.Case(
                         "namesakes",
@@ -196,6 +203,10 @@ extension Census.Server {
             case .kinds(var command):
                 try await command.run()
                 self = .kinds(command)
+
+            case .burden(var command):
+                try await command.run()
+                self = .burden(command)
 
             case .runs(var command):
                 try await command.run()

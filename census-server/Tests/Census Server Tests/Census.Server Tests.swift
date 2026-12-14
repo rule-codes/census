@@ -288,6 +288,12 @@ import Time
             return
         }
         #expect(stood.run == 0)
+        let burden = try Command.parse(Census.Server.CLI.self, from: ["burden", "--database", "census.sqlite", "--run", "4"], initial: initial)
+        guard case .burden(let burdened) = burden else {
+            Issue.record("\(burden)")
+            return
+        }
+        #expect(burdened.run == 4)
     }
 
     @Test(arguments: [
@@ -305,6 +311,7 @@ import Time
         ["worklist"],
         ["worklist", "--database", "census.sqlite", "--run", "-1"],
         ["kinds"],
+        ["burden"],
     ])
     func `a command that names no one thing to do is refused before it runs`(_ arguments: [Swift.String]) {
         #expect(throws: Command.Error.self) {
