@@ -68,7 +68,11 @@
         }
 
         init(dependency page: Census.HTML.Entry) {
-            self = #".package(url: "\#(page.source)", branch: "main")"#
+            let identity = page.entry.name
+            self =
+                ([#".package(url: "\#(page.source)", branch: "main")"#]
+                + page.entry.products.map { #".product(name: "\#($0)", package: "\#(identity)")"# })
+                .joined(separator: "\n")
         }
     }
 

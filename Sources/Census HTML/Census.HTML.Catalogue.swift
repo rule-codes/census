@@ -1,6 +1,7 @@
 #if HTML
     public import Census
     import Census_API
+    public import GitHub
     public import HTML
     import HTML_CSS
     import Tagged
@@ -13,6 +14,9 @@
             let name: Swift.String?
             let platform: Census.Catalogue.Platform?
             let order: Census.Catalogue.Order
+            let organizations: [GitHub.Owner.Login]
+            let organization: GitHub.Owner.Login?
+            let members: [Census.Placement]
 
             public init(
                 _ shown: Census.Catalogue,
@@ -20,7 +24,10 @@
                 class: Census.Repository.Class? = nil,
                 name: Swift.String? = nil,
                 platform: Census.Catalogue.Platform? = nil,
-                order: Census.Catalogue.Order = .name
+                order: Census.Catalogue.Order = .name,
+                organizations: [GitHub.Owner.Login] = [],
+                organization: GitHub.Owner.Login? = nil,
+                members: [Census.Placement] = []
             ) {
                 self.shown = shown
                 self.whole = whole
@@ -28,6 +35,9 @@
                 self.name = name
                 self.platform = platform
                 self.order = order
+                self.organizations = organizations
+                self.organization = organization
+                self.members = members
             }
         }
     }
@@ -54,7 +64,6 @@
         static let orders: [(order: Census.Catalogue.Order, label: Swift.String)] = [
             (.name, "Name"),
             (.used, "Most used"),
-            (.depth, "Depth"),
             (.products, "Products"),
         ]
 
@@ -65,31 +74,16 @@
             (.embedded, "Embedded"),
         ]
 
-        func count(for platform: Census.Catalogue.Platform) -> Swift.Int {
-            Self.count(in: self, for: platform)
-        }
-
-        static func count(in catalogue: Self, for platform: Census.Catalogue.Platform) -> Swift.Int {
-            catalogue.whole.entries.count { $0.supports(platform) }
-        }
-
         func table(of stated: Census.Repository.Class) -> Census.HTML.Table {
             Self.table(in: self, of: stated)
         }
 
         static func table(in catalogue: Self, of stated: Census.Repository.Class) -> Census.HTML.Table {
             Census.HTML.Table(
-                heads: ["Package", "What it is", "Depth", "Products", "Depends on", "Used by"],
+                heads: ["Package", "What it is"],
                 rows: catalogue.shown.entries(of: stated, orderedBy: catalogue.order).map { entry in
-                    Census.HTML.Row(
-                        cells: [
-                            entry.name, entry.description ?? "", Swift.String(Swift.Int(clamping: entry.depth)), Swift.String(entry.products.count),
-                            Swift.String(entry.takes.count), Swift.String(entry.taken.count),
-                        ],
-                        link: (0, Census.Pages.address(entry: entry.repository))
-                    )
-                },
-                numbers: [2, 3, 4, 5]
+                    Census.HTML.Row(cells: [entry.name, entry.description ?? ""], link: (0, Census.Pages.address(entry: entry.repository)))
+                }
             )
         }
 
@@ -100,15 +94,57 @@
         static func count(in catalogue: Self, of stated: Census.Repository.Class) -> Swift.Int {
             catalogue.whole.entries.count { $0.class == stated }
         }
+
+        public static func organizations(of found: [Census.Placement]) -> [GitHub.Owner.Login] {
+            var seen: Swift.Set<Swift.String> = []
+            return found.map(\.organization)
+                .filter { seen.insert($0.underlying.lowercased()).inserted }
+                .sorted { $0.underlying.lowercased().utf8.lexicographicallyPrecedes($1.underlying.lowercased().utf8) }
+        }
+
+        public static func members(of found: [Census.Placement], in organization: GitHub.Owner.Login, name: Swift.String?) -> [Census.Placement] {
+            let asked = name.map { $0.lowercased() }.flatMap { $0.isEmpty ? nil : $0 }
+            return found.filter { placement in
+                guard placement.belongs(in: organization) else { return false }
+                guard let asked else { return true }
+                return "\(placement.repository)".lowercased().contains(asked) || (placement.description?.lowercased().contains(asked) ?? false)
+            }
+            .sorted { "\($0.repository)".lowercased().utf8.lexicographicallyPrecedes("\($1.repository)".lowercased().utf8) }
+        }
+
+        static func label(of placement: Census.Placement) -> Swift.String {
+            let slug = "\(placement.repository)"
+            return slug.split(separator: "/").last.map(Swift.String.init) ?? slug
+        }
+
+        var membersTable: Census.HTML.Table { Self.membersTable(in: self) }
+
+        static func membersTable(in catalogue: Self) -> Census.HTML.Table {
+            let upstream = catalogue.members.contains { $0.statement.upstream != nil }
+            return Census.HTML.Table(
+                heads: ["Package", "What it is"] + (upstream ? ["Library and version"] : []),
+                rows: catalogue.members.map { placement in
+                    let repository = Census.Repository.ID("\(placement.repository)")
+                    let held = catalogue.whole.entry(of: repository) != nil
+                    var cells = [label(of: placement), placement.description ?? ""]
+                    if upstream {
+                        cells.append(([placement.statement.upstream] + [placement.statement.matches]).compactMap { $0 }.joined(separator: " "))
+                    }
+                    return Census.HTML.Row(
+                        cells: cells,
+                        link: (0, held ? Census.Pages.address(entry: repository) : "https://github.com/\(placement.repository)")
+                    )
+                }
+            )
+        }
     }
 
     extension Census.HTML.Catalogue: HTML.View {
         public var body: some HTML.View {
-            HTML.p {
-                "\(whole.entries.count) Swift packages. Each is a package of its own, with its own checks; its depth is where it sits: 0 for one that depends on no package of the fleet."
-            }
-            .class(HTML.Site.Class.lead)
             HTML.form(action: .init(Census.Pages.address(catalogue: nil)), method: .get) {
+                if let organization {
+                    HTML.input.hidden(name: "organization", value: .init(organization.underlying))
+                }
                 if let stated = self.class {
                     HTML.input.hidden(name: "class", value: .init(stated.description))
                 }
@@ -129,95 +165,102 @@
                 HTML.button(type: .submit) { "Find" }.class(HTML.Site.Class.action)
             }
             HTML.p {
-                if self.class == nil {
-                    HTML.strong { "All (\(whole.entries.count))" }
+                if self.class == nil && organization == nil {
+                    HTML.strong { "All" }
                 } else {
-                    HTML.a(href: .init(value: Census.Pages.address(catalogue: nil, name: name, platform: platform, order: order))) {
-                        "All (\(whole.entries.count))"
-                    }
+                    HTML.a(href: .init(value: Census.Pages.address(catalogue: nil, name: name, platform: platform, order: order))) { "All" }
                 }
                 Self.places.filter { count(of: $0.class) > 0 }.map { place in
                     HTML.span {
                         " · "
-                        if self.class == place.class {
-                            HTML.strong { "\(place.title) (\(count(of: place.class)))" }
+                        if self.class == place.class && organization == nil {
+                            HTML.strong { place.title }
                         } else {
                             HTML.a(href: .init(value: Census.Pages.address(catalogue: place.class, name: name, platform: platform, order: order))) {
-                                "\(place.title) (\(count(of: place.class)))"
+                                place.title
                             }
                         }
                     }
                 }
-            }
-            .class(HTML.Site.Class.soft)
-            HTML.p {
-                "Platform: "
-                if platform == nil {
-                    HTML.strong { "All" }
-                } else {
-                    HTML.a(href: .init(value: Census.Pages.address(catalogue: self.class, name: name, platform: nil, order: order))) {
-                        "All"
-                    }
-                }
-                Self.platforms.map { choice in
+                organizations.map { offered in
                     HTML.span {
                         " · "
-                        if choice.platform == platform {
-                            HTML.strong { "\(choice.label) (\(count(for: choice.platform)))" }
+                        if organization?.underlying.lowercased() == offered.underlying.lowercased() {
+                            HTML.strong { offered.underlying }
                         } else {
-                            HTML.a(
-                                href: .init(
-                                    value: Census.Pages.address(
-                                        catalogue: self.class,
-                                        name: name,
-                                        platform: choice.platform,
-                                        order: order
-                                    )
-                                )
-                            ) {
-                                "\(choice.label) (\(count(for: choice.platform)))"
-                            }
+                            HTML.a(href: .init(value: Census.Pages.address(catalogue: nil, name: name, organization: offered))) { offered.underlying }
                         }
                     }
                 }
             }
             .class(HTML.Site.Class.soft)
-            HTML.p {
-                "Order: "
-                Self.orders.enumerated().map { index, choice in
-                    HTML.span {
-                        if index > 0 { " · " }
-                        if choice.order == order {
-                            HTML.strong { choice.label }
-                        } else {
-                            HTML.a(
-                                href: .init(
-                                    value: Census.Pages.address(
-                                        catalogue: self.class,
-                                        name: name,
-                                        platform: platform,
-                                        order: choice.order
-                                    )
-                                )
-                            ) {
-                                choice.label
+            if organization == nil {
+                HTML.p {
+                    "Platform: "
+                    if platform == nil {
+                        HTML.strong { "All" }
+                    } else {
+                        HTML.a(href: .init(value: Census.Pages.address(catalogue: self.class, name: name, platform: nil, order: order))) { "All" }
+                    }
+                    Self.platforms.map { choice in
+                        HTML.span {
+                            " · "
+                            if choice.platform == platform {
+                                HTML.strong { choice.label }
+                            } else {
+                                HTML.a(
+                                    href: .init(value: Census.Pages.address(catalogue: self.class, name: name, platform: choice.platform, order: order))
+                                ) {
+                                    choice.label
+                                }
+                            }
+                        }
+                    }
+                    " · Order: "
+                    Self.orders.enumerated().map { index, choice in
+                        HTML.span {
+                            if index > 0 { " · " }
+                            if choice.order == order {
+                                HTML.strong { choice.label }
+                            } else {
+                                HTML.a(
+                                    href: .init(value: Census.Pages.address(catalogue: self.class, name: name, platform: platform, order: choice.order))
+                                ) {
+                                    choice.label
+                                }
                             }
                         }
                     }
                 }
+                .class(HTML.Site.Class.soft)
             }
-            .class(HTML.Site.Class.soft)
-            if shown.entries.isEmpty {
-                HTML.p { "No package matches." }
-            }
-            Self.places.filter { place in shown.entries.contains { $0.class == place.class } }
-                .map { place in
+            if let organization {
+                if members.isEmpty {
+                    HTML.p { "No package matches." }
+                } else {
                     HTML.section {
-                        HTML.h2 { place.title }
-                        HTML.p { place.holds }.class(HTML.Site.Class.soft)
-                        table(of: place.class)
+                        HTML.h2 { organization.underlying }
+                        membersTable
                     }
                 }
+            } else {
+                if shown.entries.isEmpty {
+                    HTML.p { "No package matches." }
+                }
+                Self.places.filter { place in shown.entries.contains { $0.class == place.class } }
+                    .map { place in
+                        HTML.section {
+                            HTML.h2 { place.title }
+                            HTML.p { place.holds }.class(HTML.Site.Class.soft)
+                            table(of: place.class)
+                        }
+                    }
+            }
+            HTML.p {
+                HTML.a(href: .init(value: Census.Pages.address(status: .page))) { "How the packages stand" }
+                ": their number by class, their depth and their checks."
+            }
+            .class(HTML.Site.Class.soft)
         }
     }
 #endif

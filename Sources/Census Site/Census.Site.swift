@@ -203,8 +203,30 @@
                 },
                 catalogue: { application in
                     let catalogue = try await application.run(on: pages)
-                    let shown = asked.platform.map { catalogue.filtered(platform: $0) } ?? catalogue
                     let input = application.input
+                    let found = try await Self.found(in: pages)
+                    let organizations = Census.HTML.Catalogue.organizations(of: found)
+                    if let organization = asked.organization {
+                        guard organizations.contains(where: { $0.underlying.lowercased() == organization.underlying.lowercased() })
+                        else { throw Census.Absence.notFound }
+                        let members = Census.HTML.Catalogue.members(of: found, in: organization, name: input.name)
+                        if json { return Self.copy(JSON(placement: members)) }
+                        let whole = try await pages.catalogue(stated: nil, name: nil)
+                        return Self.page(
+                            in: setting,
+                            title: "Packages",
+                            copy: Census.Pages.address(catalogue: nil, name: input.name, organization: organization, form: .json),
+                            content: Census.HTML.Catalogue(
+                                whole,
+                                of: whole,
+                                name: input.name,
+                                organizations: organizations,
+                                organization: organization,
+                                members: members
+                            )
+                        )
+                    }
+                    let shown = asked.platform.map { catalogue.filtered(platform: $0) } ?? catalogue
                     if json { return Self.copy(JSON(catalogue: shown)) }
                     let whole = input.stated == nil && input.name == nil ? catalogue : try await pages.catalogue(stated: nil, name: nil)
                     return Self.page(
@@ -223,7 +245,8 @@
                             class: input.stated,
                             name: input.name,
                             platform: asked.platform,
-                            order: asked.order ?? .name
+                            order: asked.order ?? .name,
+                            organizations: organizations
                         )
                     )
                 },
@@ -243,12 +266,13 @@
                 status: { application in
                     let status = try await application.run(on: pages)
                     if json { return Self.copy(JSON(status: status)) }
+                    let catalogue = try await pages.catalogue(stated: nil, name: nil)
                     return Self.page(
                         in: setting,
                         title: "Status",
                         copy: Census.Pages.address(status: .json),
                         current: Census.Pages.address(status: .page),
-                        content: Census.HTML.Status(status)
+                        content: Census.HTML.Status(status, catalogue: catalogue)
                     )
                 },
                 placement: { application in
@@ -381,6 +405,14 @@
 
     extension Census.Site {
         static let caching = "public, max-age=60, stale-while-revalidate=300"
+
+        static func found(in pages: Census.Pages) async throws(Census.Absence) -> [Census.Placement] {
+            do throws(Census.Absence) {
+                return try await pages.placement(owner: nil, repository: nil).filter(\.isFound)
+            } catch .notFound {
+                return []
+            }
+        }
 
         static func copy(_ json: JSON) -> Answer {
             answer(.ok, type: "application/json", bytes: [Byte](utf8: json.serialize()))

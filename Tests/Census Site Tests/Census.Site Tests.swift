@@ -630,4 +630,82 @@
             #expect(Set(try await store.repositories(in: second.run).map(\.underlying)) == all.subtracting([gone]))
         }
     }
+    extension `Census.Site Tests` {
+        @Suite(.timeLimit(.minutes(1))) struct Finder {
+            static let fork = Census.Placement(
+                repository: .init("stack-forks/owner-tool")!,
+                visibility: .public,
+                archived: false,
+                description: "The tool over the stack.",
+                statement: .init(class: .fork, upstream: "https://github.com/owner/tool", matches: "1.2.0")
+            )
+            static let retired = Census.Placement(
+                repository: .init("stack-forks/owner-old")!,
+                visibility: .public,
+                archived: true,
+                statement: .init(class: .fork, upstream: "https://github.com/owner/old")
+            )
+            static let vendor = Census.Placement(
+                repository: .init("stack/vendor")!,
+                visibility: .public,
+                archived: false,
+                description: "A vendor's API.",
+                statement: .init(class: .composition, organization: "stack-interfaces")
+            )
+            static let app = Census.Placement(
+                repository: .init("stack/app")!,
+                visibility: .public,
+                archived: false,
+                statement: .init(class: .product, organization: "stack-interfaces")
+            )
+
+            static func site() async throws -> (Census.Site, Census.Pages) {
+                let database = try SQLite.Database()
+                let store = Census.Store(database)
+                try await store.install()
+                _ = try await store.ingest(.unsound)
+                let listing = Census.Placement.Listing(owners: ["stack", "stack-forks"], placements: [fork, retired, vendor, app], at: .init(secondsSinceUnixEpoch: 1))
+                _ = try await store.place(listing)
+                let pages = Census.Pages(database, hiding: [])
+                return (Census.Site(pages: pages), pages)
+            }
+
+            @Test func `an organization filter lists exactly the packages placed in it, and an organization not held is not found`() async throws {
+                let (site, _) = try await Self.site()
+                let forks = `Census.Site Tests`.text(await `Census.Site Tests`.get("/packages.json?organization=stack-forks", from: site))
+                #expect(forks == JSON(placement: [Self.fork]).serialize())
+                let interfaces = `Census.Site Tests`.text(await `Census.Site Tests`.get("/packages.json?organization=stack-interfaces", from: site))
+                #expect(interfaces == JSON(placement: [Self.vendor]).serialize())
+                let page = `Census.Site Tests`.text(await `Census.Site Tests`.get("/packages?organization=stack-forks", from: site))
+                #expect(page.contains("<a href=\"https://github.com/stack-forks/owner-tool\">owner-tool</a>"))
+                #expect(page.contains("https://github.com/owner/tool 1.2.0"))
+                #expect(!page.contains("owner-old"))
+                #expect(`Census.Site Tests`.text(await `Census.Site Tests`.get("/packages?organization=stack-forks&name=nothing", from: site)).contains("No package matches."))
+                #expect(await `Census.Site Tests`.get("/packages?organization=nobody", from: site)?.status == .notFound)
+                let all = `Census.Site Tests`.text(await `Census.Site Tests`.get("/packages", from: site))
+                #expect(all.contains("href=\"/packages?organization=stack-forks\""))
+                #expect(all.contains("href=\"/packages?organization=stack-interfaces\""))
+            }
+
+            @Test func `the finder's first screen is the search, the filters and the packages, and the rest is on the status page`() async throws {
+                let (site, pages) = try await Self.site()
+                let page = `Census.Site Tests`.text(await `Census.Site Tests`.get("/packages", from: site))
+                let form = try #require(page.firstRange(of: "<form"))
+                let table = try #require(page.firstRange(of: "<table"))
+                #expect(form.lowerBound < table.lowerBound)
+                #expect(!page.contains(">Depth</th>"))
+                #expect(!page.contains("Swift packages. Each"))
+                #expect(page.contains("href=\"/packages/status\""))
+                let status = `Census.Site Tests`.text(await `Census.Site Tests`.get("/packages/status", from: site))
+                #expect(status.contains("<h2>Classes</h2>"))
+                #expect(status.contains(">Depth</th>"))
+                let entry = try #require(try await pages.catalogue(stated: nil, name: nil).entries.first { !$0.products.isEmpty })
+                let one = `Census.Site Tests`.text(await `Census.Site Tests`.get("/packages/\(entry.repository.underlying)", from: site))
+                #expect(one.contains(".package(url:"))
+                for product in entry.products {
+                    #expect(one.contains(".product(name: &quot;\(product)&quot;, package: &quot;\(entry.name)&quot;)") || one.contains(".product(name: \"\(product)\", package: \"\(entry.name)\")"))
+                }
+            }
+        }
+    }
 #endif

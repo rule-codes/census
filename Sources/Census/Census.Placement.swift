@@ -51,3 +51,27 @@ extension Census.Repository.Class {
         self = stated
     }
 }
+
+extension Census.Placement {
+    public var organization: GitHub.Owner.Login { Self.organization(of: self) }
+
+    public var isFound: Bool { Self.isFound(self) }
+
+    public func belongs(in organization: GitHub.Owner.Login) -> Bool { Self.belongs(self, in: organization) }
+
+    static func organization(of placement: Self) -> GitHub.Owner.Login {
+        if let stated = placement.statement.organization, !stated.isEmpty { return GitHub.Owner.Login(stated) }
+        let slug = "\(placement.repository)"
+        return GitHub.Owner.Login(slug.split(separator: "/").first.map(String.init) ?? slug)
+    }
+
+    static func isFound(_ placement: Self) -> Bool {
+        guard !placement.archived else { return false }
+        guard let stated = placement.class else { return true }
+        return stated == .fork || Census.Repository.Class.libraries.contains(stated)
+    }
+
+    static func belongs(_ placement: Self, in organization: GitHub.Owner.Login) -> Bool {
+        placement.isFound && placement.organization.underlying.lowercased() == organization.underlying.lowercased()
+    }
+}

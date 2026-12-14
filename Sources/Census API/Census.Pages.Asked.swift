@@ -12,17 +12,20 @@
             public let form: Form
             public let order: Census.Catalogue.Order?
             public let platform: Census.Catalogue.Platform?
+            public let organization: GitHub.Owner.Login?
 
             public init(
                 call: Call,
                 form: Form,
                 order: Census.Catalogue.Order? = nil,
-                platform: Census.Catalogue.Platform? = nil
+                platform: Census.Catalogue.Platform? = nil,
+                organization: GitHub.Owner.Login? = nil
             ) {
                 self.call = call
                 self.form = form
                 self.order = order
                 self.platform = platform
+                self.organization = organization
             }
         }
     }
@@ -70,7 +73,8 @@
                         call: .catalogue(.init(stated: stated, name: query["name"].flatMap { $0.isEmpty ? nil : $0 })),
                         form: form,
                         order: order,
-                        platform: platform
+                        platform: platform,
+                        organization: query["organization"].flatMap { $0.isEmpty ? nil : GitHub.Owner.Login($0) }
                     )
 
                 case 1 where segments[0] == "status":
@@ -266,9 +270,11 @@
             name: Swift.String? = nil,
             platform: Census.Catalogue.Platform? = nil,
             order: Census.Catalogue.Order? = nil,
+            organization: GitHub.Owner.Login? = nil,
             form: Form = .page
         ) -> Swift.String {
             var parameters: [Swift.String] = []
+            if let organization { parameters.append("organization=\(Asked.encoded(organization.underlying))") }
             if let stated { parameters.append("class=\(stated.description)") }
             if let name, !name.isEmpty { parameters.append("name=\(Asked.encoded(name))") }
             if let platform { parameters.append("platform=\(platform.rawValue)") }
