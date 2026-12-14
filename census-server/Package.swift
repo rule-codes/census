@@ -37,7 +37,7 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/async", branch: "main"),
         .package(url: "https://github.com/rule-codes/cardinal", branch: "main"),
         .package(url: "https://github.com/rule-codes/path", branch: "main"),
-        .package(url: "https://github.com/rule-codes/github", branch: "main", traits: ["HTTPClient"]),
+        .package(url: "https://github.com/rule-interfaces/github", branch: "main", traits: ["HTTPClient"]),
         .package(url: "https://github.com/rule-codes/http-client", branch: "main", traits: ["AsyncHTTPClient"]),
         .package(url: "https://github.com/rule-codes/process", branch: "main"),
         .package(url: "https://github.com/rule-codes/operation", branch: "main", traits: [.defaults, "Walk"]),
