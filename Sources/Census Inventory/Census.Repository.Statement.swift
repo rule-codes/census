@@ -34,6 +34,13 @@
                 }
                 proof = counted
             }
+            var platform = false
+            if !row["platform"].isNull {
+                guard let flag = Bool(row["platform"]) else {
+                    throw .placement("\(repository) states a platform that is neither true nor false")
+                }
+                platform = flag
+            }
             var differences: [Swift.String]?
             if !row["differences"].isNull {
                 guard let listed = row["differences"].array, listed.allSatisfy(\.isString) else {
@@ -52,6 +59,7 @@
                 role: text("role"),
                 latest: text("latest"),
                 organization: text("organization"),
+                platform: platform,
                 proof: proof,
                 differences: differences
             )

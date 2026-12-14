@@ -80,6 +80,18 @@
             #expect(try await store.placements().map(\.statement) == [none])
         }
 
+        @Test func `a platform package is kept as one, and a statement without it is none`() async throws {
+            let store = Census.Store(try SQLite.Database())
+            try await store.install()
+            let posix = GitHub.Repository.Slug(owner: "invented", name: "posix")
+            let stated = Census.Repository.Statement(class: .composition, organization: "invented", platform: true)
+            let placed = Census.Placement(repository: posix, visibility: .public, archived: false)
+            #expect(try await store.state([(posix, stated)], placing: [placed], at: .init(secondsSinceUnixEpoch: 1)) == .success(1))
+            #expect(try await store.placements().map(\.statement.platform) == [true])
+            #expect(try await store.state([(posix, .init(class: .composition))], at: .init(secondsSinceUnixEpoch: 2)) == .success(1))
+            #expect(try await store.placements().map(\.statement.platform) == [false])
+        }
+
         @Test func `a listing keeps what the inventory states, and only a complete one removes a repository`() async throws {
             let store = Census.Store(try SQLite.Database())
             try await store.install()

@@ -358,7 +358,7 @@
         public static func placement(_ pages: Census.Pages) -> MCP.Server.Tool {
             let tool = Self.tool(
                 "census_placement",
-                "census's inventory of each repository, by owner and then by name, the one place a repository's data is kept: its owner, whether it is public, whether it is archived, its class (null when none is stated), and, where stated, its README's family (readme), platforms, embedded-target, a fork's upstream, the version it matches, its upstream's newest version, how many tests of its upstream its latest test run ran and how many passed (upstream-tests, upstream-passing) and the accepted differences its README lists (differences), the organization it belongs in (organization), and how its CI runs (ci); and its depth in the latest run when it is a library the run places.",
+                "census's inventory of each repository, by owner and then by name, the one place a repository's data is kept: its owner, whether it is public, whether it is archived, its class (null when none is stated), and, where stated, its README's family (readme), platforms, embedded-target, a fork's upstream, the version it matches, its upstream's newest version, how many tests of its upstream its latest test run ran and how many passed (upstream-tests, upstream-passing) and the accepted differences its README lists (differences), the organization it belongs in (organization), whether it is a platform package (platform, true or absent), and how its CI runs (ci); and its depth in the latest run when it is a library the run places.",
                 [
                     ("owner", .object([("type", "string"), ("description", "One organization or account; every owner when not given.")])),
                     ("repository", .object([("type", "string"), ("description", "owner/name of one repository; every repository when not given.")])),
@@ -409,6 +409,13 @@
                             ])
                         ),
                         (
+                            "platform",
+                            .object([
+                                ("type", "boolean"),
+                                ("description", "True for a platform package, one that binds an operating system or its standard; absent otherwise. A lint rule reads it."),
+                            ])
+                        ),
+                        (
                             "upstream-tests",
                             .object([("type", "integer"), ("description", "How many tests of its upstream a fork's latest test run ran; stated with upstream-passing. census fork states it.")])
                         ),
@@ -429,7 +436,7 @@
             return MCP.Server.Tool(
                 name: "census_state",
                 description:
-                    "States what census's inventory holds of repositories: each one's class, README family, platforms, Embedded target, a fork's upstream, the version it matches, its upstream's newest version, the counts of its upstream's tests and its accepted differences, the organization it belongs in, and how its CI runs, in the place of what was stated of it. A repository the inventory does not hold yet needs its visibility and whether it is archived; a renamed one needs the name it had instead (formerly), and keeps its one row.",
+                    "States what census's inventory holds of repositories: each one's class, README family, platforms, Embedded target, a fork's upstream, the version it matches, its upstream's newest version, the counts of its upstream's tests and its accepted differences, the organization it belongs in, whether it is a platform package, and how its CI runs, in the place of what was stated of it. A repository the inventory does not hold yet needs its visibility and whether it is archived; a renamed one needs the name it had instead (formerly), and keeps its one row.",
                 input: .object([
                     ("type", "object"),
                     ("required", .array(["repositories"])),

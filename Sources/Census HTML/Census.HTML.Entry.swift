@@ -99,6 +99,9 @@
                 if let organization = statement.organization, !organization.isEmpty {
                     parts.append("Organization: " + organization)
                 }
+                if statement.platform {
+                    parts.append("Platform package")
+                }
                 if let proof = statement.proof {
                     parts.append("Upstream tests: \(Swift.Int(clamping: proof.passing)) of \(Swift.Int(clamping: proof.tests)) pass")
                 }

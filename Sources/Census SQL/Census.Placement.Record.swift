@@ -26,6 +26,7 @@
             public let role: String?
             public let latest: String?
             public let organization: String?
+            public let platform: Bool
             public let tests: Int?
             public let passing: Int?
             public let differences: String?
@@ -48,6 +49,7 @@
                 role = statement.role
                 latest = statement.latest
                 organization = statement.organization
+                platform = statement.platform
                 tests = statement.proof.map { Int(clamping: $0.tests) }
                 passing = statement.proof.map { Int(clamping: $0.passing) }
                 differences = statement.differences.map { JSON.array($0.map(JSON.string)).serialize() }
@@ -92,6 +94,7 @@
                     role: record.role,
                     latest: record.latest,
                     organization: record.organization,
+                    platform: record.platform,
                     proof: proof,
                     differences: differences
                 )

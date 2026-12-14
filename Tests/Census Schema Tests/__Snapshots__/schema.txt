@@ -219,6 +219,7 @@ TABLE "placements"
   "tests" INT
   "passing" INT
   "differences" TEXT
+  "platform" BOOL NOT NULL
 TABLE "products"
   "revision" INT NOT NULL
   "package" TEXT NOT NULL
