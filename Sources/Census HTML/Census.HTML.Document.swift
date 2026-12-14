@@ -13,6 +13,7 @@
             let copy: Swift.String
             let setting: HTML.Site.Setting
             let current: Swift.String
+            let tabs: Swift.Bool
             let content: Content
 
             public init(
@@ -20,12 +21,14 @@
                 copy: Swift.String,
                 setting: HTML.Site.Setting = Census.HTML.setting,
                 current: Swift.String? = nil,
+                tabs: Swift.Bool = true,
                 content: Content
             ) {
                 self.title = title
                 self.copy = copy
                 self.setting = setting
                 self.current = current ?? Census.Pages.address(catalogue: nil)
+                self.tabs = tabs
                 self.content = content
             }
         }
@@ -61,7 +64,9 @@
                 language: IETF.RFC.`5646`.Tag(language: .en)
             ) {
                 HTML.Site.Frame.View(setting.frame, width: .wide, current: current) {
-                    HTML.Site.Chips(Census.HTML.sections + [.init("JSON", to: copy)], current: current)
+                    if tabs {
+                        HTML.Site.Chips(Census.HTML.sections + [.init("JSON", to: copy)], current: current)
+                    }
                     HTML.h1 { title }
                     content
                 }

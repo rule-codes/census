@@ -696,12 +696,27 @@
                 #expect(!page.contains(">Depth</th>"))
                 #expect(!page.contains("Swift packages. Each"))
                 #expect(page.contains("href=\"/packages/status\""))
+                #expect(!page.contains("<nav class=\"site-chips\">"))
+                let filtered = `Census.Site Tests`.text(await `Census.Site Tests`.get("/packages?platform=linux", from: site))
+                #expect(filtered.contains("<h1>Packages</h1>"))
+                #expect(!filtered.contains("<nav class=\"site-chips\">"))
                 let status = `Census.Site Tests`.text(await `Census.Site Tests`.get("/packages/status", from: site))
                 #expect(status.contains("<h2>Classes</h2>"))
+                #expect(status.contains("<nav class=\"site-chips\">"))
+                let work = [
+                    Census.Pages.address(worklist: nil), Census.Pages.address(findings: nil), Census.Pages.address(thinning: nil),
+                    Census.Pages.address(roles: nil), Census.Pages.address(namesakes: nil), Census.Pages.address(shapes: nil),
+                    Census.Pages.address(locks: nil), Census.Pages.address(runs: .page), Census.Pages.address(checks: nil),
+                    Census.Pages.address(lint: nil),
+                ]
+                for section in work {
+                    #expect(status.contains("href=\"\(section)\""))
+                }
                 #expect(status.contains(">Depth</th>"))
                 let entry = try #require(try await pages.catalogue(stated: nil, name: nil).entries.first { !$0.products.isEmpty })
                 let one = `Census.Site Tests`.text(await `Census.Site Tests`.get("/packages/\(entry.repository.underlying)", from: site))
                 #expect(one.contains(".package(url:"))
+                #expect(!one.contains("<nav class=\"site-chips\">"))
                 for product in entry.products {
                     #expect(one.contains(".product(name: &quot;\(product)&quot;, package: &quot;\(entry.name)&quot;)") || one.contains(".product(name: \"\(product)\", package: \"\(entry.name)\")"))
                 }

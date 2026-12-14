@@ -216,6 +216,7 @@
                             in: setting,
                             title: "Packages",
                             copy: Census.Pages.address(catalogue: nil, name: input.name, organization: organization, form: .json),
+                            tabs: false,
                             content: Census.HTML.Catalogue(
                                 whole,
                                 of: whole,
@@ -239,6 +240,7 @@
                             order: asked.order,
                             form: .json
                         ),
+                        tabs: false,
                         content: Census.HTML.Catalogue(
                             shown,
                             of: whole,
@@ -260,6 +262,7 @@
                         in: setting,
                         title: entry.name,
                         copy: Census.Pages.address(entry: entry.repository, form: .json),
+                        tabs: false,
                         content: Census.HTML.Entry(entry, licence: licence, checks: checks, lint: lint, placement: placement)
                     )
                 },
@@ -423,9 +426,10 @@
             title: Swift.String,
             copy: Swift.String,
             current: Swift.String = Census.Pages.address(catalogue: nil),
+            tabs: Swift.Bool = true,
             content: some HTML.View & Sendable
         ) -> Answer {
-            let document = Census.HTML.Document(title: title, copy: copy, setting: setting, current: current, content: content)
+            let document = Census.HTML.Document(title: title, copy: copy, setting: setting, current: current, tabs: tabs, content: content)
             let bytes = Swift.Array(ContiguousArray<Byte>(document, configuration: nil))
             guard case .member = setting.frame.sidebar.person else { return answer(.ok, type: "text/html; charset=utf-8", bytes: bytes) }
             return answer(.ok, type: "text/html; charset=utf-8", bytes: bytes, storing: "no-store")
