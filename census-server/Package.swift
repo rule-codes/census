@@ -47,6 +47,7 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/calendar", branch: "main"),
         .package(url: "https://github.com/rule-codes/http", branch: "main"),
         .package(url: "https://github.com/rule-codes/http-router", branch: "main"),
+        .package(url: "https://github.com/rule-codes/http", branch: "main"),
         .package(url: "https://github.com/rule-codes/ietf-rfc-3339", branch: "main"),
         .package(url: "https://github.com/rule-codes/ietf-rfc-3986", branch: "main"),
         .package(url: "https://github.com/rule-codes/ietf-rfc-9110", branch: "main"),
