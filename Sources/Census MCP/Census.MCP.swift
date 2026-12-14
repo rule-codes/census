@@ -32,7 +32,9 @@
                     repository: whether the tool's change was kept, why, and the findings before and after; a kept \
                     change is in the repository only once it was applied there. census_traits is what each manifest of one repository asks of \
                     each dependency and what it has to: the traits behind each product it takes, and the traits it \
-                    names without need. census_counts is the latest allocation count of each repository: each \
+                    names without need. census_burden is what each library makes its users resolve and not build: per \
+                    dependency the products and traits behind which it is taken, and per user the packages it resolves \
+                    only for that, and those a trait keeps away. census_counts is the latest allocation count of each repository: each \
                     public call with its count, what it expects and whether it held, and each declaration not counted \
                     with its reason. census_ready says whether each repository is ready for its tag at the head the \
                     census read last, and names what is missing: lint findings, a platform check that is not green or \
@@ -248,6 +250,13 @@
                 ) { arguments throws(Refusal) in
                     guard let repository = Self.text(arguments["repository"]) else { throw .unreadable("repository is needed") }
                     return .traits(.init(run: try Self.run(arguments), repository: .init(repository)))
+                },
+                Self.tool(
+                    "census_burden",
+                    "What a library makes its users resolve and build that they do not use, from the manifests of the run as SwiftPM resolves them: per dependency the library's targets and products that take it and the traits behind which every one takes it (none: unconditional); per user the products it takes, the library's traits it has on, the library's dependencies it builds, those it resolves and does not build (unbuilt), every package it resolves only because of those (resolved), and the dependencies a trait it does not enable keeps away (kept). With a repository, its libraries; without, every library some user resolves a package of for nothing or is kept from one.",
+                    [run, repository]
+                ) { arguments throws(Refusal) in
+                    .burden(.init(run: try Self.run(arguments), repository: Self.text(arguments["repository"]).map { Census.Repository.ID($0) }))
                 },
                 Self.tool(
                     "census_interface",
@@ -651,6 +660,9 @@
 
             case .traits(let application):
                 JSON(traits: try await pages.traits(run: application.input.run, repository: application.input.repository))
+
+            case .burden(let application):
+                JSON(burdens: try await pages.burden(run: application.input.run, repository: application.input.repository))
 
             case .results(let application):
                 JSON(results: try await pages.results(repository: application.input.repository, kind: application.input.kind))

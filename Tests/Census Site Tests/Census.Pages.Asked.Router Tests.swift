@@ -28,6 +28,8 @@
                 .sweeps(.init(kind: .linux, sweep: 3)),
                 .harness(.init(repository: repository, tool: "rename")),
                 .traits(.init(run: run, repository: repository)),
+                .burden(.init(run: nil, repository: nil)),
+                .burden(.init(run: run, repository: repository)),
                 .counts(.init(repository: nil)),
                 .ready(.init(repository: repository)),
                 .results(.init(repository: repository, kind: .macos)),

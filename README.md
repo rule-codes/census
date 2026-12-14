@@ -121,6 +121,17 @@ tools `census_worklist`, `census_findings`, `census_runs`, `census_checks` and `
 `{"checks": [...]}` or `{"lint": [...]}`, each row as the command prints it. A server composes them with the store it
 opens.
 
+`/repositories/burden?repository=<owner>/<name>` (the tool `census_burden`) is what a library makes its users resolve
+and not build, from the run's manifests as SwiftPM resolves them. Per dependency of the library: its targets that take
+it, the products that reach those targets, and the traits behind which every one takes it (none: unconditional). Per
+user, resolved as a root: the products it takes, the library's traits it has on, the library's dependencies it builds,
+those it resolves and does not build (`unbuilt`), every package it resolves only because of those (`resolved`), and
+those a trait it does not enable keeps away (`kept`). A dependency is resolved when a target takes a product of it with
+no trait condition or under a trait that is on; a product taken by name alone from a package not known keeps every
+dependency. Traits are unified over the graph, and a package asked for no trait has `default`. A root builds all its
+own targets; a package below builds the targets of the products taken from it and what they take. Without a
+repository, the page lists every library one of whose users resolves a package for nothing or is kept from one.
+
 ## Placement
 
 census's inventory, the table `placements`, is the one place a repository's data is kept: which organization or

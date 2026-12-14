@@ -68,6 +68,9 @@
             case .traits(let asked):
                 return Address([root, "traits"], [("repository", asked.input.repository.underlying), ("run", asked.input.run.map(\.underlying.description))])
 
+            case .burden(let asked):
+                return Address([root, "burden"], [("repository", asked.input.repository?.underlying), ("run", asked.input.run.map(\.underlying.description))])
+
             case .counts(let asked):
                 return Address([root, "counts"], [("repository", asked.input.repository?.underlying)])
 

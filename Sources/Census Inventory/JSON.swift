@@ -130,6 +130,52 @@
             ])
         }
 
+        public init(burdens: [Census.Burden]) {
+            func strings(_ values: [Swift.String]) -> JSON { .array(values.map(JSON.string)) }
+            self = .object([
+                (
+                    "burden",
+                    .array(
+                        burdens.map { burden in
+                            .object([
+                                ("package", .string(burden.package.underlying)),
+                                ("resolved", .number(burden.resolved)),
+                                (
+                                    "dependencies",
+                                    .array(
+                                        burden.dependencies.map { dependency in
+                                            .object([
+                                                ("name", .string(dependency.name)),
+                                                ("targets", strings(dependency.targets)),
+                                                ("products", strings(dependency.products)),
+                                                ("traits", strings(dependency.traits)),
+                                            ])
+                                        }
+                                    )
+                                ),
+                                (
+                                    "users",
+                                    .array(
+                                        burden.users.map { user in
+                                            .object([
+                                                ("package", .string(user.package.underlying)),
+                                                ("products", strings(user.products)),
+                                                ("traits", strings(user.traits)),
+                                                ("built", strings(user.built)),
+                                                ("unbuilt", strings(user.unbuilt)),
+                                                ("resolved", strings(user.resolved)),
+                                                ("kept", strings(user.kept)),
+                                            ])
+                                        }
+                                    )
+                                ),
+                            ])
+                        }
+                    )
+                )
+            ])
+        }
+
         public init(results: [Census.Result]) {
             self = .object([("results", .array(results.map(JSON.init)))])
         }

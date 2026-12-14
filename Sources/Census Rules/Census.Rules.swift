@@ -27,6 +27,10 @@
             try await Self.traits(self, in: run)
         }
 
+        public func burdens(in run: Census.Run.ID? = nil) async throws(ISO.`9075`.Error) -> [Census.Burden] {
+            try await Self.burdens(self, in: run)
+        }
+
         public func catalogue(in run: Census.Run.ID? = nil) async throws(ISO.`9075`.Error) -> Census.Catalogue {
             try await Self.catalogue(self, in: run)
         }
@@ -99,6 +103,13 @@
             try await rules.database.read { connection throws(ISO.`9075`.Error) -> [Census.Traits.Derived] in
                 guard let run = try Census.Query.Latest(or: run).run(connection) else { return [] }
                 return try Census.Query.Traits(of: run).run(connection).derived
+            }
+        }
+
+        static func burdens(_ rules: Self, in run: Census.Run.ID?) async throws(ISO.`9075`.Error) -> [Census.Burden] {
+            try await rules.database.read { connection throws(ISO.`9075`.Error) -> [Census.Burden] in
+                guard let run = try Census.Query.Latest(or: run).run(connection) else { return [] }
+                return try Census.Query.Traits(of: run).run(connection).burdens
             }
         }
 

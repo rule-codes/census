@@ -157,6 +157,17 @@
                         content: Census.HTML.Traits(traits)
                     )
                 },
+                burden: { application in
+                    let burdens = try await application.run(on: pages)
+                    let input = application.input
+                    if json { return Self.copy(JSON(burdens: burdens)) }
+                    return Self.page(
+                        in: setting,
+                        title: input.repository.map { "Burden of \($0.underlying)" } ?? "Burden",
+                        copy: Census.Pages.address(burden: input.repository, run: input.run, form: .json),
+                        content: Census.HTML.Burden(burdens)
+                    )
+                },
                 counts: { application in
                     let allocations = try await application.run(on: pages)
                     let input = application.input

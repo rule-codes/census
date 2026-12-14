@@ -157,6 +157,9 @@
             case "traits":
                 return query.repository().map { .traits(.init(run: run, repository: $0)) }
 
+            case "burden":
+                return .burden(.init(run: run, repository: query.repository()))
+
             case "results", "days":
                 guard let repository = query.repository(), let kind = query.word("kind", of: Census.Check.Kind.self) else { return nil }
                 return page == "results" ? .results(.init(repository: repository, kind: kind)) : .days(.init(repository: repository, kind: kind))
@@ -250,6 +253,10 @@
 
         public static func address(traits repository: Census.Repository.ID, run: Census.Run.ID? = nil, form: Form = .page) -> Swift.String {
             address(.traits(.init(run: run, repository: repository)), form: form)
+        }
+
+        public static func address(burden repository: Census.Repository.ID?, run: Census.Run.ID? = nil, form: Form = .page) -> Swift.String {
+            address(.burden(.init(run: run, repository: repository)), form: form)
         }
 
         public static func address(placement owner: GitHub.Owner.Login?, form: Form = .page) -> Swift.String {

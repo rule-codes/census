@@ -116,6 +116,25 @@
                         throw .unreadable
                     }
                 },
+                burden: { input throws(Census.Absence) in
+                    if let repository = input.repository, Self.hides(hidden, repository) { throw .notFound }
+                    if let run = input.run, try await !Self.runs(on: database).contains(where: { $0.id == run }) { throw .notFound }
+                    if let repository = input.repository, try await !Self.holds(repository, on: database, in: input.run) { throw .notFound }
+                    let burdens: [Census.Burden]
+                    do throws(ISO.`9075`.Error) {
+                        burdens = try await Census.Rules(database).burdens(in: input.run)
+                    } catch {
+                        throw .unreadable
+                    }
+                    return burdens.compactMap { burden in
+                        if let repository = input.repository {
+                            guard Census.Package.lies(burden.package, in: repository) else { return nil }
+                        } else if burden.resolved == 0, burden.users.allSatisfy(\.kept.isEmpty) {
+                            return nil
+                        }
+                        return Self.hiding(hidden, in: burden)
+                    }
+                },
                 counts: { input throws(Census.Absence) in
                     if let repository = input.repository, Self.hides(hidden, repository) { throw .notFound }
                     let shown = try await Self.shown(on: database, hiding: hidden)
@@ -355,6 +374,27 @@
             } catch {
                 throw .unreadable
             }
+        }
+
+        static func hiding(_ hidden: Swift.Set<Census.Repository.ID>, in burden: Census.Burden) -> Census.Burden? {
+            func hides(_ name: Swift.String) -> Swift.Bool { hidden.contains { Census.Package.lies(.init(name), in: $0) } }
+            if hides(burden.package.underlying) { return nil }
+            func shown(_ names: [Swift.String]) -> [Swift.String] { names.filter { !hides($0) } }
+            return Census.Burden(
+                package: burden.package,
+                dependencies: burden.dependencies.filter { !hides($0.name) },
+                users: burden.users.filter { !hides($0.package.underlying) }.map { user in
+                    Census.Burden.User(
+                        package: user.package,
+                        products: user.products,
+                        traits: user.traits,
+                        built: shown(user.built),
+                        unbuilt: shown(user.unbuilt),
+                        resolved: shown(user.resolved),
+                        kept: shown(user.kept)
+                    )
+                }
+            )
         }
 
         static func hides(_ hidden: Swift.Set<Census.Repository.ID>, _ repository: Census.Repository.ID) -> Swift.Bool {
