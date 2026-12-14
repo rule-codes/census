@@ -423,6 +423,7 @@ let package = Package(
                 .target(name: "Census"),
                 .target(name: "Census Inventory"),
                 .target(name: "Census Refresh"),
+                .target(name: "Census Rules"),
                 .target(name: "Census Store"),
                 .target(name: "Census Test Support"),
                 .product(name: "GitHub", package: "github"),

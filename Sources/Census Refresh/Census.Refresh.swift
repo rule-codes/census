@@ -26,6 +26,8 @@
             let revisions: Cardinal
             let deadline: Swift.Duration
             let begin: @Sendable () -> Deadline
+            let settling: Swift.Duration
+            let pause: @Sendable (Swift.Duration) async -> Swift.Bool
             let now: @Sendable () -> Time.Instant
             let say: @Sendable (Swift.String) -> Void
             var fleet: Swift.Set<Census.Repository.ID> = []
@@ -33,6 +35,8 @@
             let signal: AsyncStream<Void>.Continuation
             var storing = false
             var waiting: [CheckedContinuation<Void, Never>] = []
+            var stores = 0
+            var deriving: Task<Void, Never>?
 
             public init<Database: ISO.`9075`.Database>(
                 database: Database,
@@ -40,6 +44,7 @@
                 keeping kept: Cardinal = 100,
                 holding revisions: Cardinal = 2_000,
                 deadline: Swift.Duration = .seconds(25),
+                settling: Swift.Duration = .seconds(30),
                 clock: some Clock<Swift.Duration>,
                 now: @escaping @Sendable () -> Time.Instant,
                 say: @escaping @Sendable (Swift.String) -> Void
@@ -50,9 +55,22 @@
                 self.revisions = revisions
                 self.deadline = deadline
                 self.begin = { Deadline(deadline, on: clock) }
+                self.settling = settling
+                self.pause = { span in
+                    do {
+                        try await clock.sleep(for: span)
+                        return true
+                    } catch {
+                        return false
+                    }
+                }
                 self.now = now
                 self.say = say
                 (signals, signal) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
+            }
+
+            deinit {
+                deriving?.cancel()
             }
         }
     }
@@ -64,6 +82,7 @@
         }
 
         public func run(every interval: Swift.Duration, clock: some Clock<Swift.Duration>) async {
+            derive()
             await withTaskGroup(of: Void.self) { group in
                 group.addTask { [signals] in
                     for await _ in signals { await self.start() }
@@ -143,7 +162,41 @@
             }
             let took = limit.elapsed()
             say("census: run \(ingestion.run.underlying) holds \(reading.revisions.map(\.revision.repository.id.underlying).joined(separator: ", ")) in \(took)")
+            stores += 1
+            derive()
             return ingestion
+        }
+
+        func derive() {
+            guard deriving == nil else { return }
+            deriving = Task { await self.settle() }
+        }
+
+        func settle() async {
+            defer { deriving = nil }
+            var seen = -1
+            while seen != stores {
+                seen = stores
+                guard await pause(settling) else { return }
+                guard seen == stores else { continue }
+                let started = begin()
+                do throws(ISO.`9075`.Error) {
+                    if let run = try await Self.derive(on: database) {
+                        say("census: run \(run.underlying) was derived in \(started.elapsed())")
+                    }
+                } catch {
+                    say("census: the latest run was not derived: \(error)")
+                    return
+                }
+            }
+        }
+
+        static func derive<Database: ISO.`9075`.Database>(on database: Database) async throws(ISO.`9075`.Error) -> Census.Run.ID? {
+            try await database.write { connection throws(ISO.`9075`.Error) -> Census.Run.ID? in
+                guard let run = try Census.Query.Latest().run(connection) else { return nil }
+                try Census.Query.Deriving(run: run).run(connection)
+                return run
+            }
         }
 
         func enter() async {

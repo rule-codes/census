@@ -3,6 +3,7 @@
     import Cardinal
     import Census
     import Census_Inventory
+    import Census_Rules
     import Census_Store
     import Census_Test_Support
     import Git
@@ -121,6 +122,30 @@
             }
             #expect(try await Census.Store(database).runs().isEmpty)
             #expect(try await Census.Store(database).tally() == Census.Tally())
+        }
+
+        @Test func `a document is stored underived, and its run is derived after the answer`() async throws {
+            let database = try SQLite.Database()
+            try await Census.Store(database).install()
+            let stored = try await Census.Refresh.store(Self.fleet, joining: .latest, within: nil, keeping: 100, holding: 2_000, on: database)
+            #expect(try await database.read { connection in try Census.Query.Derived(stored.run).run(connection) } == false)
+            let refresh = Census.Refresh(
+                database: database,
+                source: Self.source(),
+                settling: .zero,
+                clock: ContinuousClock(),
+                now: { .init(secondsSinceUnixEpoch: 1_800_000_000) },
+                say: { _ in }
+            )
+            let other = Census.Run.Reading(name: "other", at: Self.fleet.at, revisions: Array(Self.fleet.revisions.prefix(1)))
+            let ingestion = try await refresh.received(Census.Inventory.Document.bytes(of: .init(other)))
+            await refresh.deriving?.value
+            #expect(try await database.read { connection in try Census.Query.Derived(ingestion.run).run(connection) })
+            let derived = try await Census.Rules(database).work(in: ingestion.run)
+            try await database.write { connection in try Census.Query.Clearing().run(connection) }
+            let live = try await Census.Rules(database).work(in: ingestion.run)
+            #expect(derived.findings == live.findings)
+            #expect(derived.depths == live.depths)
         }
 
         @Test func `a cancelled store is rolled back`() async throws {

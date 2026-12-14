@@ -29,10 +29,10 @@
                 let run = Census.Run.ID(latest.id)
                 let ingestion = try Census.Query.Writing(reading, into: run).run(connection)
                 try Census.Query.Proceeding().run(connection)
-                try Census.Query.Deriving(run: run).run(connection)
+                try Census.Run.Derived.removal(of: run).execute(connection)
                 return ingestion
             }
-            return try Census.Query.Carrying(reading, carrying: nil, within: fleet).run(connection)
+            return try Census.Query.Carrying(reading, carrying: nil, within: fleet, deriving: false).run(connection)
         }
     }
 #endif

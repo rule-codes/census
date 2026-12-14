@@ -12,11 +12,18 @@
             public let reading: Census.Run.Reading
             public let carried: Census.Run.ID?
             public let fleet: Swift.Set<Census.Repository.ID>?
+            public let deriving: Swift.Bool
 
-            public init(_ reading: Census.Run.Reading, carrying carried: Census.Run.ID?, within fleet: Swift.Set<Census.Repository.ID>? = nil) {
+            public init(
+                _ reading: Census.Run.Reading,
+                carrying carried: Census.Run.ID?,
+                within fleet: Swift.Set<Census.Repository.ID>? = nil,
+                deriving: Swift.Bool = true
+            ) {
                 self.reading = reading
                 self.carried = carried
                 self.fleet = fleet
+                self.deriving = deriving
             }
         }
     }
@@ -28,7 +35,7 @@
             let ingestion = try Census.Query.Writing(reading, into: nil).run(connection)
             guard let carried else {
                 try Census.Query.Proceeding().run(connection)
-                try Census.Query.Deriving(run: ingestion.run).run(connection)
+                if deriving { try Census.Query.Deriving(run: ingestion.run).run(connection) }
                 return ingestion
             }
             try Census.Query.Proceeding().run(connection)
@@ -57,7 +64,7 @@
                 try Census.Query.Leaving(ingestion.run, repositories: leaving.map(\.1)).run(connection)
             }
             try Census.Query.Proceeding().run(connection)
-            try Census.Query.Deriving(run: ingestion.run).run(connection)
+            if deriving { try Census.Query.Deriving(run: ingestion.run).run(connection) }
             let held = try Census.Run.Member.of(ingestion.run).fetch.count(connection)
             let known = Swift.max(0, Swift.Int(clamping: held) - Swift.Int(clamping: ingestion.stored))
             return .init(run: ingestion.run, stored: ingestion.stored, known: Cardinal(Swift.UInt(known)))
