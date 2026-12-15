@@ -4,14 +4,15 @@ public import JSON
 
 extension Census.Server {
     /// What GitHub says of four settings of a repository: whether `main` and the tags are protected, and whether
-    /// private vulnerability reporting and secret scanning are on.
+    /// private vulnerability reporting and secret scanning are on. `scanning` is nil when GitHub did not say: it tells
+    /// a token without admin rights nothing of a repository's security and analysis.
     public struct Settings: Swift.Sendable, Swift.Equatable {
         public var main: Swift.Bool
         public var tags: Swift.Bool
         public var reporting: Swift.Bool
-        public var scanning: Swift.Bool
+        public var scanning: Swift.Bool?
 
-        public init(main: Swift.Bool, tags: Swift.Bool, reporting: Swift.Bool, scanning: Swift.Bool) {
+        public init(main: Swift.Bool, tags: Swift.Bool, reporting: Swift.Bool, scanning: Swift.Bool?) {
             self.main = main
             self.tags = tags
             self.reporting = reporting
@@ -22,7 +23,8 @@ extension Census.Server {
 
 extension Census.Server.Settings {
     /// The settings in GitHub's answers: `main` is protected when its rules forbid deletion and a push that is no
-    /// fast-forward, and the tags when an active ruleset targets them.
+    /// fast-forward, and the tags when an active ruleset targets them. Secret scanning is not known when the answer
+    /// holds no security and analysis.
     public init(
         rules: [GitHub.Ruleset.Rule],
         rulesets: [GitHub.Ruleset],
@@ -34,28 +36,38 @@ extension Census.Server.Settings {
             main: types.contains("deletion") && types.contains("non_fast_forward"),
             tags: rulesets.contains { $0.target == "tag" && $0.enforcement == "active" },
             reporting: reporting.isEnabled,
-            scanning: security?.isScanning ?? false
+            scanning: security?.isScanning
         )
     }
 
-    /// What is not set, in words; nothing when all four are.
+    /// What is not set, in words; nothing when all four are, or when secret scanning is not known and the other three
+    /// are.
     public var missing: [Swift.String] {
         var missing: [Swift.String] = []
         if !main { missing.append("main is not protected") }
         if !tags { missing.append("tags are not protected") }
         if !reporting { missing.append("private vulnerability reporting is off") }
-        if !scanning { missing.append("secret scanning is off") }
+        if scanning == false { missing.append("secret scanning is off") }
         return missing
     }
 
-    /// The line of the check settings for the repository `name` at `sha`: green when all four are set, red with what
-    /// is not.
+    /// The line of the check settings for the repository `name` at `sha`: green when all that is known is set, red
+    /// with what is not. When secret scanning is not known, the detail says so and its field is null.
     public func line(name: Swift.String, sha: Swift.String) -> JSON {
         let missing = self.missing
+        var detail: [Swift.String]
+        if !missing.isEmpty {
+            detail = missing
+        } else if scanning == nil {
+            detail = ["main and tags protected, private vulnerability reporting on"]
+        } else {
+            detail = ["main and tags protected, private vulnerability reporting and secret scanning on"]
+        }
+        if scanning == nil { detail.append("secret scanning is not known") }
         return .object([
             ("name", .string(name)), ("sha", .string(sha)), ("state", .string(missing.isEmpty ? "green" : "red")),
-            ("detail", .string(missing.isEmpty ? "main and tags protected, private vulnerability reporting and secret scanning on" : missing.joined(separator: ", "))),
-            ("main", .bool(main)), ("tags", .bool(tags)), ("reporting", .bool(reporting)), ("scanning", .bool(scanning)),
+            ("detail", .string(detail.joined(separator: ", "))),
+            ("main", .bool(main)), ("tags", .bool(tags)), ("reporting", .bool(reporting)), ("scanning", scanning.map(JSON.bool) ?? .null),
         ])
     }
 
