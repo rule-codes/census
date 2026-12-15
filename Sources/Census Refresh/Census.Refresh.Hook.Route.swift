@@ -3,8 +3,10 @@
     import HTTP
     import HTTP_Router
     public import IETF_RFC_9110
+    public import Optic_Case_Macro
 
     extension Census.Refresh.Hook {
+        @Prisms
         public enum Route: Swift.Hashable, Swift.Sendable, Swift.CaseIterable {
             case readings
             case sweeps
@@ -15,29 +17,6 @@
             case coverages
             case conformances
             case unused
-        }
-    }
-
-    extension Census.Refresh.Hook.Route {
-        static let root = ["hooks", "census"]
-
-        var segments: [Swift.String] {
-            switch self {
-            case .readings: Self.root
-            case .sweeps: Self.root + ["sweeps"]
-            case .plans: Self.root + ["sweeps", "plans"]
-            case .harnesses: Self.root + ["harness"]
-            case .placements: Self.root + ["placement"]
-            case .interfaces: Self.root + ["interface"]
-            case .coverages: Self.root + ["coverage"]
-            case .conformances: Self.root + ["conformances"]
-            case .unused: Self.root + ["unused"]
-            }
-        }
-
-        init?(segments: [Swift.String]) {
-            guard let route = Self.allCases.first(where: { $0.segments == segments }) else { return nil }
-            self = route
         }
     }
 

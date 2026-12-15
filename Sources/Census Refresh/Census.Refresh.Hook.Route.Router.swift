@@ -3,8 +3,6 @@
     public import Coder
     public import HTTP
     public import HTTP_Router
-    import Parser
-    import Serializer
 
     extension Census.Refresh.Hook.Route {
         public struct Router: Swift.Sendable {
@@ -12,37 +10,49 @@
         }
     }
 
-    extension Census.Refresh.Hook.Route.Router: Parsing, Serializing, Coding {
+    extension Census.Refresh.Hook.Route.Router: Coding {
         public typealias Input = HTTP.Router.Request
         public typealias Output = Census.Refresh.Hook.Route
         public typealias Buffer = HTTP.Router.Request
         public typealias Failure = HTTP.Router.Error
-        public typealias Body = Never
 
-        public borrowing func parse(_ input: inout Input) throws(Failure) -> Census.Refresh.Hook.Route {
-            var segments: [Swift.String] = []
-            while let segment = Self.next(&input) {
-                segments.append(segment)
+        @HTTP.Router.Builder<Census.Refresh.Hook.Route>
+        public var body: some HTTP.Router.`Protocol`<Census.Refresh.Hook.Route> {
+            Optic.Case.Coder(Census.Refresh.Hook.Route.prisms.readings, absent: .mismatch) {
+                HTTP.Segments("hooks/census")
+                HTTP.Segment.End()
             }
-            guard let route = Census.Refresh.Hook.Route(segments: segments) else { throw .mismatch }
-            return route
-        }
-
-        public func serialize(_ output: Census.Refresh.Hook.Route, into buffer: inout Buffer) throws(Failure) {
-            for segment in output.segments {
-                try HTTP.Segment.Value<Swift.String>().serialize(segment, into: &buffer)
+            Optic.Case.Coder(Census.Refresh.Hook.Route.prisms.sweeps, absent: .mismatch) {
+                HTTP.Segments("hooks/census/sweeps")
+                HTTP.Segment.End()
             }
-            try HTTP.Segment.End().serialize((), into: &buffer)
-        }
-
-        private static func next(_ input: inout Input) -> Swift.String? {
-            var attempt = input
-            do throws(Failure) {
-                let segment = try HTTP.Segment.Value<Swift.String>().parse(&attempt)
-                input = attempt
-                return segment
-            } catch {
-                return nil
+            Optic.Case.Coder(Census.Refresh.Hook.Route.prisms.plans, absent: .mismatch) {
+                HTTP.Segments("hooks/census/sweeps/plans")
+                HTTP.Segment.End()
+            }
+            Optic.Case.Coder(Census.Refresh.Hook.Route.prisms.harnesses, absent: .mismatch) {
+                HTTP.Segments("hooks/census/harness")
+                HTTP.Segment.End()
+            }
+            Optic.Case.Coder(Census.Refresh.Hook.Route.prisms.placements, absent: .mismatch) {
+                HTTP.Segments("hooks/census/placement")
+                HTTP.Segment.End()
+            }
+            Optic.Case.Coder(Census.Refresh.Hook.Route.prisms.interfaces, absent: .mismatch) {
+                HTTP.Segments("hooks/census/interface")
+                HTTP.Segment.End()
+            }
+            Optic.Case.Coder(Census.Refresh.Hook.Route.prisms.coverages, absent: .mismatch) {
+                HTTP.Segments("hooks/census/coverage")
+                HTTP.Segment.End()
+            }
+            Optic.Case.Coder(Census.Refresh.Hook.Route.prisms.conformances, absent: .mismatch) {
+                HTTP.Segments("hooks/census/conformances")
+                HTTP.Segment.End()
+            }
+            Optic.Case.Coder(Census.Refresh.Hook.Route.prisms.unused, absent: .mismatch) {
+                HTTP.Segments("hooks/census/unused")
+                HTTP.Segment.End()
             }
         }
     }
