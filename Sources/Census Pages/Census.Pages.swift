@@ -14,8 +14,12 @@
             hiding hidden: Swift.Set<Census.Repository.ID>,
             showing visibilities: Swift.Set<GitHub.Repository.Visibility> = [.public],
             measuring size: (@Sendable () async -> Cardinal?)? = nil,
-            now: (@Sendable () -> Time.Instant)? = nil
+            now: (@Sendable () -> Time.Instant)? = nil,
+            keeping age: Swift.Duration = .seconds(60)
         ) {
+            let roles = Held<[Census.Role]>(for: age) { () async throws(Census.Absence) -> [Census.Role] in
+                try await Self.roles(on: database, in: nil)
+            }
             self.init(
                 worklist: { input throws(Census.Absence) in
                     if let repository = input.repository, Self.hides(hidden, repository) { throw .notFound }
@@ -304,12 +308,7 @@
                 },
                 roles: { input throws(Census.Absence) in
                     if let run = input.run, try await !Self.runs(on: database).contains(where: { $0.id == run }) { throw .notFound }
-                    let result: [Census.Role]
-                    do throws(ISO.`9075`.Error) {
-                        result = try await Census.Rules(database).roles(in: input.run)
-                    } catch {
-                        throw .unreadable
-                    }
+                    let result = input.run == nil ? try await roles.value() : try await Self.roles(on: database, in: input.run)
                     return Census.Role.filtered(result, hiding: { Self.hides(hidden, $0) }, role: input.role)
                 },
                 symbols: { input throws(Census.Absence) in
@@ -475,6 +474,14 @@
         static func runs<Database: ISO.`9075`.Database>(on database: Database) async throws(Census.Absence) -> [Census.Run] {
             do throws(ISO.`9075`.Error) {
                 return try await Census.Store(database).runs()
+            } catch {
+                throw .unreadable
+            }
+        }
+
+        static func roles<Database: ISO.`9075`.Database>(on database: Database, in run: Census.Run.ID?) async throws(Census.Absence) -> [Census.Role] {
+            do throws(ISO.`9075`.Error) {
+                return try await Census.Rules(database).roles(in: run)
             } catch {
                 throw .unreadable
             }
