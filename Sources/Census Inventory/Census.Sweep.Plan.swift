@@ -32,8 +32,7 @@
                 let id = Swift.String(part["id"])
                 guard !id.isEmpty else { throw .sweep("a part has no id") }
                 let repositories: [Census.Repository.ID] = (part["tested"].array ?? []).compactMap { test in
-                    let name = Swift.String(test)
-                    return name.isEmpty ? nil : .init("\(organization.underlying)/\(name)")
+                    Census.Sweep.repository(Swift.String(test), owner: "", organization: organization)
                 }
                 parts.append(.init(id: id, repositories: repositories))
             }

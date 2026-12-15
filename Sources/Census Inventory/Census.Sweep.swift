@@ -28,8 +28,7 @@
                 throw .sweep("finished is no RFC 3339 time: \(error)")
             }
             func repository(_ result: JSON) -> Census.Repository.ID? {
-                let name = Swift.String(result["name"])
-                return name.isEmpty ? nil : .init("\(organization.underlying)/\(name)")
+                Self.repository(Swift.String(result["name"]), owner: Swift.String(result["owner"]), organization: organization)
             }
             let results: [Census.Result] = (record["results"].array ?? []).compactMap { result in
                 guard
@@ -237,6 +236,12 @@
                 jobs.append(job(name: id, part: id, from: nil))
             }
             return jobs
+        }
+
+        static func repository(_ name: Swift.String, owner: Swift.String, organization: GitHub.Owner.Login) -> Census.Repository.ID? {
+            guard !name.isEmpty else { return nil }
+            if name.contains("/") { return .init(name) }
+            return .init("\(owner.isEmpty ? organization.underlying : owner)/\(name)")
         }
 
         static func cardinal(_ json: JSON) -> Cardinal? {

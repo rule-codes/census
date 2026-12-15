@@ -62,6 +62,23 @@
             #expect(sweep.jobs.isEmpty)
         }
 
+        @Test func `a result of another owner names it by its owner or as owner and name`() throws {
+            let record = #"""
+                {
+                  "platform": "linux",
+                  "run": "https://invented.example/runs/8",
+                  "finished": "2026-01-02T04:05:06Z",
+                  "results": [
+                    {"name": "alpha", "sha": "000000000000000000000000000000000000000a", "state": "green"},
+                    {"name": "amazon-s3", "owner": "rule-interfaces", "sha": "000000000000000000000000000000000000000b", "state": "green"},
+                    {"name": "rule-works/delivery", "sha": "000000000000000000000000000000000000000c", "state": "red"}
+                  ]
+                }
+                """#
+            let sweep = try Self.parsed(record)
+            #expect(sweep.checks.map(\.repository) == ["stack/alpha", "rule-interfaces/amazon-s3", "rule-works/delivery"])
+        }
+
         static let recordWithHistory = #"""
             {
               "platform": "macos",

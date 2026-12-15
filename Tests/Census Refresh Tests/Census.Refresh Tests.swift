@@ -75,6 +75,30 @@
             #expect(try await Census.Store(database).tally() == Census.Store(whole).tally())
         }
 
+        @Test func `a reading of a rule-interfaces and of a rule-works repository is stored, and another owner's is refused`() async throws {
+            let database = try SQLite.Database()
+            try await Census.Store(database).install()
+            let refresh = Census.Refresh(
+                database: database,
+                source: .init(control: "rule-codes", http: .answered { _ in .init(status: .init(204), headers: [], content: []) }, token: "invented", hidden: []),
+                clock: ContinuousClock(),
+                now: { .init(secondsSinceUnixEpoch: 1_800_000_000) },
+                say: { _ in }
+            )
+            let interfaces = Census.Revision.Facts.invented(organization: "rule-interfaces", name: "amazon-s3", products: ["Amazon S3"], targets: ["Amazon S3"], types: ["Amazon"])
+            let works = Census.Revision.Facts.invented(organization: "rule-works", name: "delivery", products: ["Delivery"], targets: ["Delivery"], types: ["Delivery"])
+            for facts in [interfaces, works] {
+                let reading = Census.Run.Reading(name: "fleet", at: .init(secondsSinceUnixEpoch: 1_795_000_000), revisions: [facts])
+                _ = try await refresh.received(Census.Inventory.Document.bytes(of: .init(reading)))
+            }
+            #expect(Set(try await Census.Store(database).repositories()) == ["rule-interfaces/amazon-s3", "rule-works/delivery"])
+            let other = Census.Revision.Facts.invented(organization: "elsewhere", name: "delivery", products: ["Delivery"], targets: ["Delivery"], types: ["Delivery"])
+            let reading = Census.Run.Reading(name: "fleet", at: .init(secondsSinceUnixEpoch: 1_795_000_000), revisions: [other])
+            await #expect(throws: Census.Refresh.Failure.refused("elsewhere/delivery is no repository of this census")) {
+                try await refresh.received(Census.Inventory.Document.bytes(of: .init(reading)))
+            }
+        }
+
         @Test func `documents that name no reading are a run each, each carrying the others`() async throws {
             let database = try SQLite.Database()
             try await Census.Store(database).install()
@@ -406,9 +430,10 @@
             #"{"id":\#(id),"name":"\#(name)","archived":\#(archived),"disabled":\#(disabled),"fork":false,"visibility":"\#(visibility)"}"#
         }
 
-        @Test func `the fleet is each public repository of the organization once, without the archived and the disabled`() async throws {
+        @Test func `the fleet is each public repository of its owners once, without the archived and the disabled`() async throws {
             let source = Census.Refresh.Source(
                 control: "stack",
+                owners: [],
                 http: .answered { request in
                     let target = request.target.reference ?? ""
                     if target.hasSuffix("/orgs/stack/repos?type=all&per_page=100&page=1") {

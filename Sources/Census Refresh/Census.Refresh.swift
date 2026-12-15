@@ -77,7 +77,7 @@
 
     extension Census.Refresh {
         public func pushed(_ repository: GitHub.Repository.Slug) {
-            guard repository.owner.underlying.lowercased() == source.control.underlying.lowercased(), !hides(repository.description) else { return }
+            guard holds(repository.description) else { return }
             signal.yield()
         }
 
@@ -126,7 +126,7 @@
             guard !reading.revisions.isEmpty else { throw .refused("the document holds no repository") }
             for facts in reading.revisions {
                 let repository = facts.revision.repository.id.underlying
-                guard repository.lowercased().hasPrefix(source.control.underlying.lowercased() + "/"), !hides(repository) else {
+                guard holds(repository) else {
                     throw .refused("\(repository) is no repository of this census")
                 }
                 guard !facts.revision.dirty else { throw .refused("\(repository) was read with uncommitted changes") }
@@ -240,7 +240,7 @@
                 throw .document("\(error)")
             }
             let named = sweep.checks.map(\.repository) + sweep.lint.map(\.repository)
-            if let hidden = named.first(where: { hides($0.underlying) }) {
+            if let hidden = named.first(where: { !holds($0.underlying) }) {
                 throw .refused("\(hidden.underlying) is no repository of this census")
             }
             let recorded: Census.Sweep.Recorded
@@ -350,7 +350,7 @@
             } catch {
                 throw .document("\(error)")
             }
-            if let hidden = harness.results.first(where: { hides($0.repository.underlying) }) {
+            if let hidden = harness.results.first(where: { !holds($0.repository.underlying) }) {
                 throw .refused("\(hidden.repository.underlying) is no repository of this census")
             }
             let written: Cardinal
@@ -384,6 +384,12 @@
     }
 
     extension Census.Refresh {
+        func holds(_ repository: Swift.String) -> Swift.Bool {
+            guard let slash = repository.firstIndex(of: "/") else { return false }
+            let owner = repository[..<slash].lowercased()
+            return source.owners.contains { $0.underlying.lowercased() == owner } && !hides(repository)
+        }
+
         func hides(_ repository: Swift.String) -> Swift.Bool {
             source.hidden.contains { $0.underlying.lowercased() == repository.lowercased() }
         }
@@ -500,10 +506,16 @@
         }
 
         static func listing(_ source: Source) async throws(Census.Refresh.Failure) -> [GitHub.Repository.Slug] {
+            var repositories: [GitHub.Repository.Slug] = []
+            for owner in source.owners { repositories += try await listing(owner, of: source) }
+            return repositories
+        }
+
+        static func listing(_ owner: GitHub.Owner.Login, of source: Source) async throws(Census.Refresh.Failure) -> [GitHub.Repository.Slug] {
             guard let size = GitHub.Page.Size(rawValue: 100), let limit = Operation.Walk.Limit(pages: 100, items: 10_000)
             else { throw .listing("the listing's limits are out of range") }
             let github = try source.api { reason in .listing(reason) }
-            let request = GitHub.Organization.Repositories(organization: .init(source.control.underlying), type: .all, page: .first, size: size)
+            let request = GitHub.Organization.Repositories(organization: .init(owner.underlying), type: .all, page: .first, size: size)
             do {
                 let summaries = try await GitHub.Traversal.walk(
                     github.organizations,
@@ -516,9 +528,9 @@
                 return
                     summaries
                     .filter { !$0.archived && !$0.disabled && $0.visibility == .public }
-                    .map { GitHub.Repository.Slug(owner: source.control, name: $0.name) }
+                    .map { GitHub.Repository.Slug(owner: owner, name: $0.name) }
             } catch {
-                throw .listing("cannot list the repositories of \(source.control): \(error)")
+                throw .listing("cannot list the repositories of \(owner): \(error)")
             }
         }
 
@@ -563,7 +575,7 @@
             } catch {
                 throw .document("\(error)")
             }
-            if let hidden = plan.parts.flatMap(\.repositories).first(where: { hides($0.underlying) }) {
+            if let hidden = plan.parts.flatMap(\.repositories).first(where: { !holds($0.underlying) }) {
                 throw .refused("\(hidden.underlying) is no repository of this census")
             }
             do throws(ISO.`9075`.Error) {

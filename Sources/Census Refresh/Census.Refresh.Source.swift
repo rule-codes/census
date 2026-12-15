@@ -16,6 +16,7 @@
     extension Census.Refresh {
         public struct Source: Swift.Sendable {
             public let control: GitHub.Owner.Login
+            public let owners: [GitHub.Owner.Login]
             public let http: HTTP.Client
             public let token: Swift.String
             public let hidden: Swift.Set<Census.Repository.ID>
@@ -23,12 +24,16 @@
 
             public init(
                 control: GitHub.Owner.Login,
+                owners: [GitHub.Owner.Login] = Self.fleet,
                 http: HTTP.Client,
                 token: Swift.String,
                 hidden: Swift.Set<Census.Repository.ID>,
                 workflow: Swift.String = "census.yml"
             ) {
                 self.control = control
+                self.owners = ([control] + owners).reduce(into: []) { owners, owner in
+                    if !owners.contains(where: { $0.underlying.lowercased() == owner.underlying.lowercased() }) { owners.append(owner) }
+                }
                 self.http = http
                 self.token = token
                 self.hidden = hidden
@@ -38,6 +43,8 @@
     }
 
     extension Census.Refresh.Source {
+        public static var fleet: [GitHub.Owner.Login] { ["rule-codes", "rule-interfaces", "rule-works"] }
+
         var workflows: GitHub.Repository.Slug { .init(workflows: self) }
 
         func api(_ failure: (Swift.String) -> Census.Refresh.Failure) throws(Census.Refresh.Failure) -> GitHub.API {

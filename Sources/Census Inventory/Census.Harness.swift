@@ -31,11 +31,12 @@
                 let name = Swift.String(entry["name"])
                 let verdict = Swift.String(entry["verdict"])
                 guard
-                    !name.isEmpty, !verdict.isEmpty,
+                    !verdict.isEmpty,
+                    let repository = Census.Sweep.repository(name, owner: Swift.String(entry["owner"]), organization: organization),
                     let head = Git.Object.ID(rawValue: Swift.String(entry["sha"]))
                 else { return nil }
                 return .init(
-                    repository: .init("\(organization.underlying)/\(name)"),
+                    repository: repository,
                     head: head,
                     tool: tool,
                     verdict: verdict,
