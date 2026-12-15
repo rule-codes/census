@@ -107,8 +107,10 @@
             var counts: [Census.Allocation.Count] = []
             var uncounted: [Census.Allocation.Uncounted] = []
             var hops: [Census.Hop.Count] = []
+            var hidden: [Census.Hidden.Count] = []
+            var entries: [Census.Hidden.Entry] = []
             let keys: [(Census.Check.Kind, Swift.String)] = [
-                (.allocations, "allocations"), (.validate, "validate"), (.hops, "hops"), (.readme, "readme"),
+                (.allocations, "allocations"), (.validate, "validate"), (.hops, "hops"), (.hidden, "hidden"), (.readme, "readme"),
                 (.interface, "interface"), (.coverage, "coverage"), (.conformances, "conformances"), (.settings, "settings"),
             ]
             for (gate, key) in keys {
@@ -141,6 +143,22 @@
                                 at: at
                             )
                         )
+                    }
+                    if gate == .hidden, state == .green, let count = Self.hidden(result, repository: repository, head: head, run: run, at: at) {
+                        hidden.append(count)
+                        for entry in result["entries"].array ?? [] where !Swift.String(entry["function"]).isEmpty {
+                            entries.append(
+                                .init(
+                                    repository: repository,
+                                    head: head,
+                                    function: Swift.String(entry["function"]),
+                                    sources: (entry["sources"].array ?? []).map { Swift.String($0) },
+                                    lines: (entry["lines"].array ?? []).map { Swift.String($0) },
+                                    run: run,
+                                    at: at
+                                )
+                            )
+                        }
                     }
                     guard gate == .allocations else { continue }
                     for line in result["lines"].array ?? [] {
@@ -196,7 +214,46 @@
                 gates: gates,
                 counts: counts,
                 uncounted: uncounted,
-                hops: hops
+                hops: hops,
+                hidden: hidden,
+                entries: entries
+            )
+        }
+
+        static func hidden(
+            _ result: JSON,
+            repository: Census.Repository.ID,
+            head: Git.Object.ID,
+            run: Swift.String,
+            at: Time.Instant
+        ) -> Census.Hidden.Count? {
+            let named = Census.Hidden.Sources.names.compactMap { Self.cardinal(result[$0]) }
+            guard
+                let functions = Self.cardinal(result["functions"]),
+                let count = Self.cardinal(result["hidden"]),
+                let unknown = Self.cardinal(result["unknown"]),
+                let clean = Self.cardinal(result["clean"]),
+                named.count == Census.Hidden.Sources.names.count
+            else { return nil }
+            return .init(
+                repository: repository,
+                head: head,
+                functions: functions,
+                hidden: count,
+                unknown: unknown,
+                clean: clean,
+                sources: .init(
+                    taskLocal: named[0],
+                    global: named[1],
+                    clock: named[2],
+                    random: named[3],
+                    environment: named[4],
+                    files: named[5],
+                    network: named[6],
+                    processes: named[7]
+                ),
+                run: run,
+                at: at
             )
         }
 

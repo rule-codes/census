@@ -18,6 +18,8 @@ extension Census {
         public let counts: [Census.Allocation.Count]
         public let uncounted: [Census.Allocation.Uncounted]
         public let hops: [Census.Hop.Count]
+        public let hidden: [Census.Hidden.Count]
+        public let entries: [Census.Hidden.Entry]
 
         public init(
             kind: Census.Check.Kind,
@@ -35,7 +37,9 @@ extension Census {
             gates: [Census.Check] = [],
             counts: [Census.Allocation.Count] = [],
             uncounted: [Census.Allocation.Uncounted] = [],
-            hops: [Census.Hop.Count] = []
+            hops: [Census.Hop.Count] = [],
+            hidden: [Census.Hidden.Count] = [],
+            entries: [Census.Hidden.Entry] = []
         ) {
             self.kind = kind
             self.run = run
@@ -53,6 +57,8 @@ extension Census {
             self.counts = counts
             self.uncounted = uncounted
             self.hops = hops
+            self.hidden = hidden
+            self.entries = entries
         }
     }
 }

@@ -24,6 +24,7 @@
             public var allocations: [JSON]
             public var validate: [JSON]
             public var hops: [JSON]
+            public var hidden: [JSON]
             public var readme: [JSON]
             public var interface: [JSON]
             public var coverage: [JSON]
@@ -49,6 +50,7 @@
                 allocations: [JSON] = [],
                 validate: [JSON] = [],
                 hops: [JSON] = [],
+                hidden: [JSON] = [],
                 readme: [JSON] = [],
                 interface: [JSON] = [],
                 coverage: [JSON] = [],
@@ -73,6 +75,7 @@
                 self.allocations = allocations
                 self.validate = validate
                 self.hops = hops
+                self.hidden = hidden
                 self.readme = readme
                 self.interface = interface
                 self.coverage = coverage

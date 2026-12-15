@@ -1,5 +1,6 @@
 #if HTML
     public import Census
+    import Cardinal
     import Census_API
     import Git
     public import HTML
@@ -12,6 +13,8 @@
             let reasons: Table
             let calls: Table
             let hops: Table
+            let hidden: Table
+            let entries: Table
 
             public init(_ allocations: Census.Allocations) {
                 let counts = allocations.counts
@@ -64,6 +67,34 @@
                         )
                     }
                 )
+                hidden = Table(
+                    heads: ["Repository", "Functions", "Hidden"] + Census.Hidden.Sources.names.map { $0.prefix(1).uppercased() + $0.dropFirst() }
+                        + ["Unknown", "Clean", "Head"],
+                    rows: allocations.hidden.map { count in
+                        Row(
+                            cells: [
+                                count.repository.underlying, Swift.String(Swift.Int(clamping: count.functions)),
+                                Swift.String(Swift.Int(clamping: count.hidden)),
+                            ] + [Cardinal](count.sources).map { Swift.String(Swift.Int(clamping: $0)) } + [
+                                Swift.String(Swift.Int(clamping: count.unknown)), Swift.String(Swift.Int(clamping: count.clean)),
+                                count.head.description,
+                            ],
+                            link: (0, Census.Pages.address(counts: count.repository))
+                        )
+                    }
+                )
+                entries = Table(
+                    heads: ["Repository", "Function", "Reads", "Lines"],
+                    rows: allocations.entries.map { entry in
+                        Row(
+                            cells: [
+                                entry.repository.underlying, entry.function, entry.sources.joined(separator: ", "),
+                                entry.lines.joined(separator: " "),
+                            ],
+                            link: (0, Census.Pages.address(counts: entry.repository))
+                        )
+                    }
+                )
                 calls = Table(
                     heads: ["Repository", "Target", "Call", "Count", "Expected", "State"],
                     rows: counts.map { count in
@@ -93,6 +124,15 @@
                 "The Swift functions of each package's release build on macOS that can change executor, start a task, reach code the count cannot see, or do neither (rule codes hops)."
             }
             hops
+            HTML.h2 { "Hidden dependencies" }
+            HTML.p {
+                "The Swift functions of each package's release build on macOS, with its default traits, that read state no parameter gives them: a task local, global storage, the clock, randomness, the environment, files, the network or other processes (rule codes hidden). A global constant read lazily counts as global storage, so the count is an upper bound. An integration behind a trait that is not enabled by default is not compiled, so not counted."
+            }
+            hidden
+            if !entries.rows.isEmpty {
+                HTML.h2 { "Where hidden dependencies come in" }
+                entries
+            }
         }
     }
 #endif

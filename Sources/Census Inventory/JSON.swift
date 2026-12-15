@@ -51,6 +51,8 @@
                 ("counts", .array(allocations.counts.map(JSON.init))),
                 ("uncounted", .array(allocations.uncounted.map(JSON.init))),
                 ("hops", .array(allocations.hops.map(JSON.init))),
+                ("hidden", .array(allocations.hidden.map(JSON.init))),
+                ("entries", .array(allocations.entries.map(JSON.init))),
             ])
         }
 
@@ -629,6 +631,33 @@
             ])
         }
 
+        public init(_ count: Census.Hidden.Count) {
+            var columns: [(Swift.String, Census.Inventory.Field)] = [
+                ("repository", .text(count.repository.underlying)),
+                ("head", .text(count.head.rawValue)),
+                ("functions", .number(Int(clamping: count.functions))),
+                ("hidden", .number(Int(clamping: count.hidden))),
+                ("unknown", .number(Int(clamping: count.unknown))),
+                ("clean", .number(Int(clamping: count.clean))),
+            ]
+            for (name, value) in zip(Census.Hidden.Sources.names, [Cardinal](count.sources)) { columns.append((name, .number(Int(clamping: value)))) }
+            columns.append(("run", .text(count.run)))
+            columns.append(("at", .number(Int(clamping: count.at.seconds))))
+            self.init(columns)
+        }
+
+        public init(_ entry: Census.Hidden.Entry) {
+            self.init([
+                ("repository", .text(entry.repository.underlying)),
+                ("head", .text(entry.head.rawValue)),
+                ("function", .text(entry.function)),
+                ("sources", .list(entry.sources)),
+                ("lines", .list(entry.lines)),
+                ("run", .text(entry.run)),
+                ("at", .number(Int(clamping: entry.at.seconds))),
+            ])
+        }
+
         public init(_ uncounted: Census.Allocation.Uncounted) {
             self.init([
                 ("repository", .text(uncounted.repository.underlying)),
@@ -818,6 +847,7 @@
                 ("allocations", .array(work.allocations.sorted { Swift.String($0["name"]) < Swift.String($1["name"]) })),
                 ("validate", .array(work.validate.sorted { Swift.String($0["name"]) < Swift.String($1["name"]) })),
                 ("hops", .array(work.hops.sorted { Swift.String($0["name"]) < Swift.String($1["name"]) })),
+                ("hidden", .array(work.hidden.sorted { Swift.String($0["name"]) < Swift.String($1["name"]) })),
                 ("readme", .array(work.readme.sorted { Swift.String($0["name"]) < Swift.String($1["name"]) })),
                 ("interface", .array(work.interface.sorted { Swift.String($0["name"]) < Swift.String($1["name"]) })),
                 ("coverage", .array(work.coverage.sorted { Swift.String($0["name"]) < Swift.String($1["name"]) })),
@@ -897,6 +927,12 @@
                 .map { (Swift.String($0["name"]), $0["key"]) }
             if !counted.isEmpty {
                 members = Self.merged(members, [("hops", .object(Self.merged(Self.members(members, "hops"), counted)))])
+            }
+            let read: [(Swift.String, JSON)] = work.hidden
+                .filter { Swift.String($0["state"]) == "green" && !Swift.String($0["key"]).isEmpty }
+                .map { (Swift.String($0["name"]), $0["key"]) }
+            if !read.isEmpty {
+                members = Self.merged(members, [("hidden", .object(Self.merged(Self.members(members, "hidden"), read)))])
             }
             self = .object(members)
         }

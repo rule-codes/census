@@ -87,6 +87,29 @@ column harnessResults 006 before integer NOT NULL
 column harnessResults 007 after integer NOT NULL
 column harnessResults 008 run text NOT NULL
 column harnessResults 009 at timestamp with time zone NOT NULL
+column hiddenCounts 001 repository text NOT NULL
+column hiddenCounts 002 head text NOT NULL
+column hiddenCounts 003 functions integer NOT NULL
+column hiddenCounts 004 hidden integer NOT NULL
+column hiddenCounts 005 unknown integer NOT NULL
+column hiddenCounts 006 clean integer NOT NULL
+column hiddenCounts 007 taskLocal integer NOT NULL
+column hiddenCounts 008 global integer NOT NULL
+column hiddenCounts 009 clock integer NOT NULL
+column hiddenCounts 010 random integer NOT NULL
+column hiddenCounts 011 environment integer NOT NULL
+column hiddenCounts 012 files integer NOT NULL
+column hiddenCounts 013 network integer NOT NULL
+column hiddenCounts 014 processes integer NOT NULL
+column hiddenCounts 015 run text NOT NULL
+column hiddenCounts 016 at timestamp with time zone NOT NULL
+column hiddenEntries 001 repository text NOT NULL
+column hiddenEntries 002 head text NOT NULL
+column hiddenEntries 003 function text NOT NULL
+column hiddenEntries 004 sources text NOT NULL
+column hiddenEntries 005 lines text NOT NULL
+column hiddenEntries 006 run text NOT NULL
+column hiddenEntries 007 at timestamp with time zone NOT NULL
 column hopCounts 001 repository text NOT NULL
 column hopCounts 002 head text NOT NULL
 column hopCounts 003 functions integer NOT NULL
@@ -195,6 +218,8 @@ column placements 017 organization text
 column placements 018 tests integer
 column placements 019 passing integer
 column placements 020 differences text
+column placements 021 platform boolean NOT NULL DEFAULT false
+column placements 022 tagged text
 column products 001 revision integer NOT NULL
 column products 002 package text NOT NULL
 column products 003 name text NOT NULL
@@ -365,6 +390,8 @@ index coveragesKey CREATE UNIQUE INDEX "coveragesKey" ON public.coverages USING 
 index declarationsTarget CREATE INDEX "declarationsTarget" ON public.declarations USING btree (revision, package, target)
 index failuresPackage CREATE INDEX "failuresPackage" ON public.failures USING btree (revision, package)
 index harnessResultsKey CREATE UNIQUE INDEX "harnessResultsKey" ON public."harnessResults" USING btree (repository, tool)
+index hiddenCountsRepository CREATE INDEX "hiddenCountsRepository" ON public."hiddenCounts" USING btree (repository)
+index hiddenEntriesRepository CREATE INDEX "hiddenEntriesRepository" ON public."hiddenEntries" USING btree (repository)
 index hopCountsRepository CREATE INDEX "hopCountsRepository" ON public."hopCounts" USING btree (repository)
 index importsPackage CREATE INDEX "importsPackage" ON public.imports USING btree (revision, package, target)
 index interfaceSymbolsKey CREATE UNIQUE INDEX "interfaceSymbolsKey" ON public."interfaceSymbols" USING btree (repository, ordinal)

@@ -41,6 +41,7 @@
             try Census.Query.Ruling(sweep).run(connection)
             try Census.Query.Allocating(sweep).run(connection)
             try Census.Query.Hopping(sweep).run(connection)
+            try Census.Query.Hiding(sweep).run(connection)
             let recorded = { (results: Swift.Int) in
                 Census.Sweep.Recorded(checks: checked, lint: linted, results: Cardinal(Swift.UInt(results)))
             }

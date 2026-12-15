@@ -36,7 +36,11 @@
                     dependency the products and traits behind which it is taken, and per user the packages it resolves \
                     only for that, and those a trait keeps away. census_counts is the latest allocation count of each repository: each \
                     public call with its count, what it expects and whether it held, and each declaration not counted \
-                    with its reason. census_ready says whether each repository is ready for its tag at the head the \
+                    with its reason; with them the hop count and the hidden-dependency count of each repository: how \
+                    many functions of its default-trait release build read state no parameter gives them (a task \
+                    local, global storage, the clock, randomness, the environment, files, the network, other \
+                    processes), and for one repository each function where such a dependency comes in, with its lines. \
+                    census_ready says whether each repository is ready for its tag at the head the \
                     census read last, and names what is missing: lint findings, a platform check that is not green or \
                     excepted, validate not green, allocations not green or excepted. census_results is every result of \
                     one repository in the last 14 days, with its reason, tests and test seconds; census_days its \
@@ -224,7 +228,7 @@
                 },
                 Self.tool(
                     "census_counts",
-                    "The latest allocation count of each repository: each public call counted with its count, what it expects and whether it held, and each declaration not counted with its reason.",
+                    "The latest allocation count of each repository: each public call counted with its count, what it expects and whether it held, and each declaration not counted with its reason. With it the hop count, and the hidden-dependency count: how many functions read state no parameter gives them, by kind; for one repository also each function where a hidden dependency comes in, with its kinds and lines.",
                     [repository]
                 ) { arguments throws(Refusal) in
                     .counts(.init(repository: Self.text(arguments["repository"]).map { Census.Repository.ID($0) }))

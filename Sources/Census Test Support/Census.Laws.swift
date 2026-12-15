@@ -112,6 +112,7 @@
             violations += try await history(of: store)
             violations += try await allocations(of: store)
             violations += try await hops(of: store)
+            violations += try await hidden(of: store)
             return violations
         }
 
@@ -539,6 +540,87 @@
             expect(
                 "the hop count is no gate of readiness",
                 try await store.readiness(of: [mu]).first?.missing.contains { $0.hasPrefix("hops") },
+                false
+            )
+            return violations
+        }
+    }
+
+    extension Census.Laws {
+        static func hidden<Database: ISO.`9075`.Database>(
+            of store: Census.Store<Database>
+        ) async throws(ISO.`9075`.Error) -> [Violation] {
+            var violations: [Violation] = []
+            func expect<Value: Equatable>(_ law: String, _ actual: Value, _ expected: Value) {
+                if actual != expected { violations.append(.init(law: law, expected: "\(expected)", actual: "\(actual)")) }
+            }
+            let nu: Census.Repository.ID = "stack/nu"
+            let head = Git.Object.ID.invented(303)
+            func sweep(at seconds: Int64, hidden: Cardinal, clean: Cardinal, function: String) -> Census.Sweep {
+                let at = Time.Instant(secondsSinceUnixEpoch: seconds)
+                let run = "https://invented.example/hidden/\(seconds)"
+                return .init(
+                    kind: .macos,
+                    run: run,
+                    at: at,
+                    results: [],
+                    lint: [],
+                    gates: [.init(repository: nu, head: head, kind: .hidden, state: .green, detail: "invented", run: run, at: at)],
+                    hidden: [
+                        .init(
+                            repository: nu,
+                            head: head,
+                            functions: 10,
+                            hidden: hidden,
+                            unknown: 1,
+                            clean: clean,
+                            sources: .init(
+                                taskLocal: 0,
+                                global: hidden,
+                                clock: 1,
+                                random: 0,
+                                environment: 0,
+                                files: 0,
+                                network: 0,
+                                processes: 0
+                            ),
+                            run: run,
+                            at: at
+                        )
+                    ],
+                    entries: [
+                        .init(
+                            repository: nu,
+                            head: head,
+                            function: function,
+                            sources: ["global", "clock"],
+                            lines: ["Sources/Nu/Nu.swift:4"],
+                            run: run,
+                            at: at
+                        )
+                    ]
+                )
+            }
+            _ = try await store.record(sweep(at: 5_000, hidden: 4, clean: 5, function: "Nu.now()"))
+            expect(
+                "the hidden-dependency count is a check of its own kind",
+                try await store.checks(repository: nu).map { "\($0.kind.description) \($0.state.description)" },
+                ["hidden green"]
+            )
+            expect("a sweep's hidden-dependency count is held", try await store.allocations(repository: nu).hidden.map(\.hidden), [4])
+            expect(
+                "a sweep's entries are held with their kinds and lines",
+                try await store.allocations(repository: nu).entries.map { "\($0.function) \($0.sources) \($0.lines)" },
+                [#"Nu.now() ["global", "clock"] ["Sources/Nu/Nu.swift:4"]"#]
+            )
+            _ = try await store.record(sweep(at: 6_000, hidden: 2, clean: 7, function: "Nu.later()"))
+            expect("a later sweep's hidden-dependency count replaces the one held", try await store.allocations(repository: nu).hidden.map(\.hidden), [2])
+            expect("a later sweep's entries replace the ones held", try await store.allocations(repository: nu).entries.map(\.function), ["Nu.later()"])
+            _ = try await store.record(sweep(at: 5_500, hidden: 7, clean: 2, function: "Nu.earlier()"))
+            expect("an earlier sweep leaves the hidden-dependency count held", try await store.allocations(repository: nu).hidden.map(\.hidden), [2])
+            expect(
+                "the hidden-dependency count is no gate of readiness",
+                try await store.readiness(of: [nu]).first?.missing.contains { $0.hasPrefix("hidden") },
                 false
             )
             return violations

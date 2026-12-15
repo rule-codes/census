@@ -10,6 +10,7 @@ extension Census.Check {
         case allocations
         case validate
         case hops
+        case hidden
         case interface
         case coverage
         case conformances
@@ -37,7 +38,7 @@ extension Bool {
         self =
             switch kind {
             case .linux, .macos, .windows, .embedded, .linuxRelease, .linuxDefault, .ios, .tvos, .watchos, .visionos: true
-            case .allocations, .validate, .hops, .interface, .coverage, .conformances, .settings, .readme: false
+            case .allocations, .validate, .hops, .hidden, .interface, .coverage, .conformances, .settings, .readme: false
             }
     }
 
@@ -45,7 +46,7 @@ extension Bool {
         self =
             switch kind {
             case .linux, .macos, .windows, .embedded, .linuxRelease, .linuxDefault, .allocations, .validate: true
-            case .hops, .interface, .coverage, .conformances, .settings, .readme, .ios, .tvos, .watchos, .visionos: false
+            case .hops, .hidden, .interface, .coverage, .conformances, .settings, .readme, .ios, .tvos, .watchos, .visionos: false
             }
     }
 }
