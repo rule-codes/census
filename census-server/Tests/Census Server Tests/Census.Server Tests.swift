@@ -3,6 +3,7 @@ import Byte
 import Cardinal
 import Census
 import Census_Inventory
+import Census_Store
 @testable import Census_Server
 import Census_Test_Support
 import Command
@@ -14,6 +15,7 @@ import HTTP
 import HTTP_Router
 import HTTP_Router_Interface
 import IETF_RFC_9110
+import ISO_9075_Call_Level_Interface
 import JSON
 import Path
 import PostgreSQL
@@ -64,6 +66,26 @@ import Time
             #expect(try await again.runs().map(\.name) == ["sound", "unsound"])
             #expect(try await again.tally().revisions == 14)
             await again.close()
+        }
+    }
+
+    static func underived<Database: ISO.`9075`.Database>(in database: Database) async throws -> Census.Run.ID? {
+        try await Census.Store(database).derive()
+    }
+
+    @Test func `a placement the command writes leaves the run derived, with what the placement states`() async throws {
+        try await File.Directory.temporary { scratch in
+            let session = try await Census.Server.Session(try Census.Server.Database("\(scratch.path.string)/census.sqlite", password: nil))
+            _ = try await session.ingest(.unsound)
+            let listing = Census.Placement.Listing(
+                owners: [Census.Laws.organization],
+                placements: Census.Run.Reading.Unsound.placements,
+                at: Census.Run.Reading.unsound.at
+            )
+            _ = try await session.place(listing)
+            #expect(try await Self.underived(in: session.database) == nil)
+            #expect(try await session.findings() == Census.Run.Reading.Unsound.findings)
+            await session.close()
         }
     }
 

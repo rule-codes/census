@@ -304,6 +304,8 @@ TABLE "runMembers"
   "revision" INT NOT NULL
   "origin" TEXT
   "organization" TEXT NOT NULL
+TABLE "runUnsettled"
+  "run" INT NOT NULL
 TABLE "runs"
   "id" INT NOT NULL
   "name" TEXT NOT NULL

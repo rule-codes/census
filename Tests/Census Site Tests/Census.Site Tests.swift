@@ -103,6 +103,7 @@
                 placing: [.init(repository: slug, visibility: .public, archived: false, description: "Fresh placement line.")],
                 at: .init(secondsSinceUnixEpoch: 10)
             )
+            _ = try await store.derive()
             let updatedPage = Self.text(await Self.get("/packages", from: site))
             #expect(updatedPage.contains("Fresh placement line."))
             #expect(updatedPage.contains("Platform:"))

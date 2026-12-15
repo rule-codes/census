@@ -28,6 +28,10 @@
             Self.where { $0.run < oldest.underlying }.delete()
         }
 
+        public static var latest: some SQL::SQL.Statement<Int?> {
+            Self.select { $0.run.max() }
+        }
+
         public static var removal: SQL::SQL.DeleteOf<Self> {
             Self.delete()
         }

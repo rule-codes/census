@@ -19,7 +19,8 @@
     extension Census.Query.Placing: SQL::SQL.Transaction {
         public func run(_ connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable) throws(ISO.`9075`.Error) -> Cardinal {
             try Census.Query.Proceeding().run(connection)
-            var held = Census.Query.Inventory(try Census.Placement.Record.fetch.all(connection))
+            let before = Census.Query.Inventory(try Census.Placement.Record.fetch.all(connection))
+            var held = before
             let named = Swift.Set(listing.owners.map { $0.underlying.lowercased() })
             var listed: [Swift.String: Census.Placement.Record] = [:]
             for placement in listing.placements {
@@ -41,9 +42,11 @@
                     held.rows[key] = row
                 }
             }
+            let count = Cardinal(Swift.UInt(listed.count))
+            guard !held.states(as: before) else { return count }
             try held.run(connection)
-            try Census.Query.Refreshing().run(connection)
-            return Cardinal(Swift.UInt(listed.count))
+            try Census.Query.Unsettling().run(connection)
+            return count
         }
     }
 #endif

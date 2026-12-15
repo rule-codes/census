@@ -1,0 +1,27 @@
+#if SQL
+    public import Census
+    public import SQL
+    import SQL_Macros
+    public import Tagged
+
+    extension Census.Run {
+        @Table("runUnsettled")
+        public struct Unsettled: SQL::SQL.Table, Equatable, Sendable {
+            public let run: Int
+
+            public init(run: Census.Run.ID) {
+                self.run = run.underlying
+            }
+        }
+    }
+
+    extension Census.Run.Unsettled {
+        public static func of(_ run: Census.Run.ID) -> SQL::SQL.Where<Self> {
+            Self.where { $0.run.eq(run.underlying) }
+        }
+
+        public static func removal(of run: Census.Run.ID) -> SQL::SQL.DeleteOf<Self> {
+            Self.where { $0.run.eq(run.underlying) }.delete()
+        }
+    }
+#endif

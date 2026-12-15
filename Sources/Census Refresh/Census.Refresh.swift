@@ -90,6 +90,7 @@
                 group.addTask {
                     while !Task.isCancelled {
                         await self.list()
+                        await self.derive()
                         do { try await clock.sleep(for: interval) } catch { return }
                     }
                 }
@@ -192,11 +193,7 @@
         }
 
         static func derive<Database: ISO.`9075`.Database>(on database: Database) async throws(ISO.`9075`.Error) -> Census.Run.ID? {
-            try await database.write { connection throws(ISO.`9075`.Error) -> Census.Run.ID? in
-                guard let run = try Census.Query.Latest().run(connection) else { return nil }
-                try Census.Query.Deriving(run: run).run(connection)
-                return run
-            }
+            try await Census.Store(database).derive()
         }
 
         func enter() async {
@@ -379,7 +376,21 @@
                 throw .database("\(error)")
             }
             say("census: a listing of \(listing.owners.count) owners placed \(written) repositories")
+            stores += 1
+            derive()
             return written
+        }
+
+        public func state(
+            _ statements: [(GitHub.Repository.Slug, Census.Repository.Statement)],
+            placing placements: [Census.Placement] = [],
+            renaming renames: [Census.Placement.Rename] = [],
+            at: Time.Instant
+        ) async throws(ISO.`9075`.Error) -> Swift.Result<Cardinal, Census.Repository.Statement.Refusal> {
+            let stated = try await Self.state(statements, placing: placements, renaming: renames, at: at, on: database)
+            stores += 1
+            derive()
+            return stated
         }
     }
 
@@ -431,6 +442,16 @@
             on database: Database
         ) async throws(ISO.`9075`.Error) -> Census.Sweep.Recorded {
             try await Census.Store(database).record(sweep)
+        }
+
+        static func state<Database: ISO.`9075`.Database>(
+            _ statements: [(GitHub.Repository.Slug, Census.Repository.Statement)],
+            placing placements: [Census.Placement],
+            renaming renames: [Census.Placement.Rename],
+            at: Time.Instant,
+            on database: Database
+        ) async throws(ISO.`9075`.Error) -> Swift.Result<Cardinal, Census.Repository.Statement.Refusal> {
+            try await Census.Store(database).state(statements, placing: placements, renaming: renames, at: at)
         }
 
         static func place<Database: ISO.`9075`.Database>(

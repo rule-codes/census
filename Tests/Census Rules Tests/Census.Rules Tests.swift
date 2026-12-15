@@ -231,8 +231,10 @@
             )
             #expect(try await store.placements().map(\.statement.latest) == ["1.1.0"])
             _ = try await store.state([(slug, stated(latest: "1.0.0"))], at: reading.at)
+            _ = try await store.derive()
             #expect(try await rules.findings(of: [.staleFork], in: ingestion.run) == [])
             _ = try await store.state([(slug, stated(latest: nil))], at: reading.at)
+            _ = try await store.derive()
             #expect(try await rules.findings(of: [.staleFork], in: ingestion.run) == [])
         }
 
@@ -270,8 +272,10 @@
             )
             #expect(try await store.placements().map(\.statement.tagged) == [["1.17.2 abc"]])
             _ = try await store.state([(slug, stated([]))], at: reading.at)
+            _ = try await store.derive()
             #expect(try await rules.findings(of: [.upstreamTag], in: ingestion.run) == [])
             _ = try await store.state([(slug, stated(nil))], at: reading.at)
+            _ = try await store.derive()
             #expect(try await rules.findings(of: [.upstreamTag], in: ingestion.run) == [])
         }
 

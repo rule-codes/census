@@ -67,6 +67,7 @@
             expect("a new commit is a new revision", third, .init(run: 3, stored: count(unsound), known: 0))
             let placed = Census.Run.Reading.Unsound.placements
             _ = try await store.place(.init(owners: [Census.Laws.organization], placements: placed, at: unsound.at))
+            _ = try await store.derive()
             expect("each rule finds what breaks it, in the latest run", try await rules.findings(), Census.Run.Reading.Unsound.findings)
             for rule in Census.Rule.allCases {
                 expect(
@@ -791,6 +792,19 @@
                 try await store.placements().map(\.repository),
                 [renamed, other]
             )
+            expect("a write that changes a statement leaves the latest run to be derived", try await store.derive() != nil, true)
+            expect("a derived run has nothing left to derive", try await store.derive(), nil)
+            let held = try await store.placements()
+            _ = try await store.place(.init(owners: [organization], placements: held, at: at(6)))
+            expect("a listing that states nothing new, listed later, leaves the run derived", try await store.derive(), nil)
+            _ = try await store.state([(renamed, again)], at: at(7))
+            expect("a statement held already leaves the run derived", try await store.derive(), nil)
+            expect("a statement held already changes no row", try await store.placements(), held)
+            let described = held.map {
+                Census.Placement(repository: $0.repository, visibility: $0.visibility, archived: $0.archived, description: "Moved.", statement: $0.statement)
+            }
+            _ = try await store.place(.init(owners: [organization], placements: described, at: at(8)))
+            expect("a listing that changes a description leaves the run to be derived", try await store.derive() != nil, true)
             return violations
         }
     }

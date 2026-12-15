@@ -454,6 +454,7 @@ let package = Package(
                 .product(name: "IETF RFC 9110", package: "ietf-rfc-9110"),
                 .product(name: "ISO 9075 Call-Level Interface", package: "iso-9075"),
                 .product(name: "Time", package: "time"),
+                .product(name: "SQL", package: "sql"),
                 .product(name: "SQLite", package: "sqlite"),
                 .product(name: "Cardinal", package: "cardinal"),
                 .product(name: "Tagged", package: "tagged"),

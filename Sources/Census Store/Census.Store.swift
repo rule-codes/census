@@ -275,6 +275,10 @@
             try await Self.write(self, Census.Query.Placing(listing))
         }
 
+        public func derive() async throws(ISO.`9075`.Error) -> Census.Run.ID? {
+            try await Self.write(self, Census.Query.Settling())
+        }
+
         public func judge(_ verdicts: [Census.Verdict], at: Time.Instant) async throws(ISO.`9075`.Error) -> Cardinal {
             try await Self.write(self, Census.Query.Judging(verdicts, at: at))
         }

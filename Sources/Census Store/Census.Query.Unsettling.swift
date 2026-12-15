@@ -6,19 +6,17 @@
     import Census_SQL
 
     extension Census.Query {
-        public struct Refreshing: Sendable {
+        public struct Unsettling: Sendable {
             public init() {}
         }
     }
 
-    extension Census.Query.Refreshing: SQL::SQL.Transaction {
+    extension Census.Query.Unsettling: SQL::SQL.Transaction {
         public func run(_ connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable) throws(ISO.`9075`.Error) {
             try Census.Query.Proceeding().run(connection)
-            try Census.Query.Clearing().run(connection)
-            if let latest = try Census.Query.Latest().run(connection) {
-                try Census.Query.Proceeding().run(connection)
-                try Census.Query.Deriving(run: latest).run(connection)
-            }
+            guard let run = try Census.Query.Latest().run(connection) else { return }
+            try Census.Run.Unsettled.removal(of: run).execute(connection)
+            try Census.Run.Unsettled.insertion([Census.Run.Unsettled(run: run)]).execute(connection)
         }
     }
 #endif

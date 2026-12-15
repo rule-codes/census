@@ -223,7 +223,10 @@ extension Census.Server.Session {
         on database: Database
     ) async throws(Census.Server.Error) -> Cardinal {
         do throws(ISO.`9075`.Error) {
-            return try await Census.Store(database).place(listing)
+            // The command ends at once and no server request waits on it: it derives what its write changed itself.
+            let placed = try await Census.Store(database).place(listing)
+            _ = try await Census.Store(database).derive()
+            return placed
         } catch {
             throw .database("\(error)")
         }

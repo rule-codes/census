@@ -17,6 +17,14 @@
 
     extension Census.Query.Inventory {
         public static func key(_ row: Census.Placement.Record) -> Swift.String { "\(row.owner)/\(row.name.lowercased())" }
+
+        public func states(as other: Self) -> Swift.Bool {
+            guard rows.count == other.rows.count else { return false }
+            for (key, row) in rows {
+                guard let held = other.rows[key], Census.Placement(row) == Census.Placement(held) else { return false }
+            }
+            return true
+        }
     }
 
     extension Census.Query.Inventory: SQL::SQL.Transaction {

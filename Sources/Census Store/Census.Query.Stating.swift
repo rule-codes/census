@@ -38,7 +38,8 @@
     extension Census.Query.Stating: SQL::SQL.Transaction {
         public func run(_ connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable) throws(ISO.`9075`.Error) -> Swift.Result<Cardinal, Census.Repository.Statement.Refusal> {
             try Census.Query.Proceeding().run(connection)
-            var held = Census.Query.Inventory(try Census.Placement.Record.fetch.all(connection))
+            let before = Census.Query.Inventory(try Census.Placement.Record.fetch.all(connection))
+            var held = before
             let placing = Swift.Dictionary(
                 placements.map { (Census.Query.Inventory.key(Census.Placement.Record($0, at: at)), $0) },
                 uniquingKeysWith: { _, last in last }
@@ -84,13 +85,15 @@
                 )
             }
             guard unplaced.isEmpty else { return .failure(.init(unplaced: unplaced)) }
+            let count = Cardinal(Swift.UInt(statements.count))
+            guard !held.states(as: before) else { return .success(count) }
             try held.run(connection)
             for repository in statements.filter({ $0.1.class == nil }).map(\.0) {
                 try Census.Query.Proceeding().run(connection)
                 try Census.Revision.Record.unclassing(repository.description).execute(connection)
             }
-            try Census.Query.Refreshing().run(connection)
-            return .success(Cardinal(Swift.UInt(statements.count)))
+            try Census.Query.Unsettling().run(connection)
+            return .success(count)
         }
     }
 #endif
