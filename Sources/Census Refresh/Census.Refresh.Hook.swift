@@ -21,7 +21,7 @@
         }
 
         public static func pushed(_ body: [Swift.UInt8]) -> GitHub.Repository.Slug? {
-            guard let push = GitHub.Webhook.Push(body), !push.private, push.isDefault else { return nil }
+            guard let push = GitHub.Webhook.Push(body), push.isDefault else { return nil }
             return push.repository
         }
     }

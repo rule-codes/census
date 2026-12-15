@@ -259,9 +259,6 @@
             } catch {
                 throw .document("\(error)")
             }
-            if hides(interface.repository.underlying) {
-                throw .refused("\(interface.repository.underlying) is no repository of this census")
-            }
             let written: Cardinal
             do throws(ISO.`9075`.Error) {
                 written = try await Self.record(interface, on: database)
@@ -280,9 +277,6 @@
                 coverage = try Census.Coverage(parsing: bytes)
             } catch {
                 throw .document("\(error)")
-            }
-            if hides(coverage.repository.underlying) {
-                throw .refused("\(coverage.repository.underlying) is no repository of this census")
             }
             let written: Cardinal
             do throws(ISO.`9075`.Error) {
@@ -303,9 +297,6 @@
             } catch {
                 throw .document("\(error)")
             }
-            if hides(conformances.repository.underlying) {
-                throw .refused("\(conformances.repository.underlying) is no repository of this census")
-            }
             let written: Cardinal
             do throws(ISO.`9075`.Error) {
                 written = try await Self.record(conformances, on: database)
@@ -324,9 +315,6 @@
                 unused = try Census.Unused(parsing: bytes)
             } catch {
                 throw .document("\(error)")
-            }
-            if hides(unused.repository.underlying) {
-                throw .refused("\(unused.repository.underlying) is no repository of this census")
             }
             let written: Cardinal
             do throws(ISO.`9075`.Error) {
@@ -398,18 +386,14 @@
         func holds(_ repository: Swift.String) -> Swift.Bool {
             guard let slash = repository.firstIndex(of: "/") else { return false }
             let owner = repository[..<slash].lowercased()
-            return source.owners.contains { $0.underlying.lowercased() == owner } && !hides(repository)
-        }
-
-        func hides(_ repository: Swift.String) -> Swift.Bool {
-            source.hidden.contains { $0.underlying.lowercased() == repository.lowercased() }
+            return source.owners.contains { $0.underlying.lowercased() == owner }
         }
 
         func list() async {
             do throws(Census.Refresh.Failure) {
                 let listed = try await Self.listing(source)
-                fleet = Swift.Set(listed.map(\.description).filter { !hides($0) }.map { Census.Repository.ID($0) })
-                say("census: \(fleet.count) public repositories")
+                fleet = Swift.Set(listed.map { Census.Repository.ID($0.description) })
+                say("census: \(fleet.count) repositories")
             } catch {
                 say("census: the fleet could not be listed: \(error)")
             }
@@ -548,7 +532,7 @@
                 )
                 return
                     summaries
-                    .filter { !$0.archived && !$0.disabled && $0.visibility == .public }
+                    .filter { !$0.archived && !$0.disabled }
                     .map { GitHub.Repository.Slug(owner: owner, name: $0.name) }
             } catch {
                 throw .listing("cannot list the repositories of \(owner): \(error)")

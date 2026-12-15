@@ -106,8 +106,9 @@ its repository states the class of a library; without one every rule answers not
 ## Pages
 
 What a client may ask is one contract, `Census.Pages`: the work list, the findings, the runs, and the latest checks and
-lint counts of the sweeps. `Census Pages` answers it over the store, leaving out every package, check and lint count of
-the repositories it is told to hide. `Census Site` serves each answer as a page under `/repositories` and as its JSON
+lint counts of the sweeps. `Census Pages` answers it over the store, leaving out every package, check, lint count, edge and
+count of each repository the inventory does not hold as public: one placed private or internal, and one census holds
+that is not placed at all. `Census Site` serves each answer as a page under `/repositories` and as its JSON
 copy (the same path with `.json`): `/repositories`, `/repositories/<owner>/<name>`,
 `/repositories/findings?rule=package-cycle` and `/repositories/runs`, each with `?run=<number>` for an earlier run,
 and `/repositories/checks?repository=<owner>/<name>&kind=macos&state=red` and
@@ -163,12 +164,12 @@ written by `Census.Store.state(_:placing:at:)`, which a server mounts as the too
     census place --out placement.json                          # then: census post --kind placement placement.json
     census place --public --owners rule-codes --out placement.json
 
-`Census.Pages(_:hiding:showing:)` answers the placement of the visibilities it is told to show, public alone unless
+`Census.Pages(_:showing:)` answers every page and tool for the repositories of the visibilities it is told to show, public alone unless
 the composition names more: `/repositories/placement` (`?owner=<login>`), its JSON copy `{"placement": [...]}`, the
 tool `census_placement`, and the page of one repository, which shows its placement and answers for a public
 repository that no run holds. A repository not shown is not found, exactly as one that is not placed. A server that
 answers the people allowed to see every repository builds a second `Census.Pages` that shows them, and mounts its
-`Census.MCP.placement(_:)` where only they are answered.
+`Census.MCP.server(_:version:)` where only they are answered; that one also answers repositories no placement holds.
 
 A sweep is one workflow run that builds and tests every repository of the fleet on one kind of build (`linux`,
 `macos`, `windows`, `embedded`, `linux-release`, `linux-default`), and on some Linux sweeps counts each repository's
@@ -178,7 +179,8 @@ and kind (green, red, excepted, notbuilt or notrun), and a measured lint count p
 repository lowercased. A row is replaced by a sweep that finished at the same time or later, and kept against an earlier
 one; a `notbuilt` or `notrun` check, which says nothing of the head, never replaces a green, red or excepted one, and is
 always replaced by one. So records may arrive in any order and one sent twice changes nothing. A check's `since` is when
-its present state began. A record that names a hidden repository is refused whole.
+its present state began. A record that names a private repository is stored like any other; the public pages leave it
+out.
 
 `Census Refresh` keeps a server's census fresh, and reads no repository itself: reading needs git, a Swift
 toolchain and far more processor than serving does, so a reader on another machine does it. The server answers what
@@ -190,8 +192,8 @@ again changes nothing. The server stores one document at a time. A document not 
 (`deadline:`) of its arrival is answered with a failure, and its store is cancelled: it ends after the statement that
 runs, rolled back, before the next document is stored. So a reader that sends it again does not add to a slow store.
 The database copies the carried members and counts what each run holds; only a few rows a document come back. After a push its organization webhook names
-(`Census.Refresh.Hook`, signed with HMAC-SHA-256), and on a timer after it listed the organization's public
-repositories, it only starts the reader: a workflow of the organization's `.github` repository. The reader is
+(`Census.Refresh.Hook`, signed with HMAC-SHA-256), and on a timer after it listed the organization's
+repositories, public and private, it only starts the reader: a workflow of the organization's `.github` repository. The reader is
 `census read`: it compares the fleet's pushed heads with what the server holds, reads what differs, and writes
 documents (`Census.Inventory.Document`, the JSON tables in one object with the reader's version) of a few
 repositories each. So a missed push, a reader that failed and a server that holds nothing yet are mended by the next

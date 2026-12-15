@@ -29,8 +29,17 @@
             let store = Census.Store(database)
             try await store.install()
             _ = try await store.ingest(.unsound)
-            let pages = Census.Pages(database, hiding: hidden)
+            let pages = try await `Census.Site Tests`.pages(database, hiding: hidden)
             return (Census.Site(pages: pages), pages)
+        }
+
+        static func pages(
+            _ database: SQLite.Database,
+            hiding hidden: Set<Census.Repository.ID> = [],
+            now: (@Sendable () -> Time.Instant)? = nil
+        ) async throws -> Census.Pages {
+            try await Census.Store(database).place(holding: hidden)
+            return Census.Pages(database, now: now)
         }
 
         static func get(_ address: String, from site: Census.Site) async -> Census.Site.Answer? {
@@ -69,7 +78,7 @@
             var reading = Census.Run.Reading.unsound
             for index in reading.revisions.indices { reading.revisions[index].description = "An invented line." }
             _ = try await store.ingest(reading)
-            let pages = Census.Pages(database, hiding: [])
+            let pages = try await `Census.Site Tests`.pages(database)
             let licence = Census.Catalogue.Licence(text: "Free under an invented licence.", address: "/licence", label: "The licence")
             let site = Census.Site(pages: pages, licence: licence)
             let first = try #require(try await pages.catalogue(stated: nil, name: nil).entries.first)
@@ -93,7 +102,7 @@
             var reading = Census.Run.Reading.unsound
             for index in reading.revisions.indices { reading.revisions[index].description = "Old revision line." }
             _ = try await store.ingest(reading)
-            let pages = Census.Pages(database, hiding: [])
+            let pages = try await `Census.Site Tests`.pages(database)
             let site = Census.Site(pages: pages)
             let first = try #require(try await pages.catalogue(stated: nil, name: nil).entries.first)
             let slug = try #require(GitHub.Repository.Slug(first.repository.underlying))
@@ -278,7 +287,7 @@
                     )
                 )
                 _ = try await store.record(.invented(.macos, at: 1_100, checks: [(held, .invented(7), .green)]))
-                let pages = Census.Pages(database, hiding: hidden)
+                let pages = try await `Census.Site Tests`.pages(database, hiding: hidden)
                 return (Census.Site(pages: pages), pages)
             }
 
@@ -301,7 +310,8 @@
                 let expected = JSON(
                     try await pages.worklist(run: nil, repository: Self.held),
                     checks: try await pages.checks(repository: Self.held, kind: nil, state: nil),
-                    lint: try await pages.lint(repository: Self.held, tool: nil)
+                    lint: try await pages.lint(repository: Self.held, tool: nil),
+                    placement: try await pages.placement(owner: nil, repository: Self.held).first
                 )
                 #expect(Self.text(copy) == expected.serialize())
                 #expect(try await pages.checks(repository: Self.held, kind: nil, state: nil).map(\.state) == [.red, .green])
@@ -343,7 +353,7 @@
                 let store = Census.Store(database)
                 try await store.install()
                 _ = try await store.record(.invented(at: 1_000, checks: [(Self.held, .invented(7), .red)]))
-                #expect(try await Census.Pages(database, hiding: []).checks(repository: nil, kind: nil, state: nil).isEmpty)
+                #expect(try await `Census.Site Tests`.pages(database).checks(repository: nil, kind: nil, state: nil).isEmpty)
                 #expect(try await store.checks().count == 1)
             }
 
@@ -383,7 +393,7 @@
                         uncounted: [.init(repository: Self.held, head: .invented(7), target: "T", declaration: "T.map(_:)", reason: "generic", run: run, at: at)]
                     )
                 )
-                let gated = Census.Pages(database, hiding: [])
+                let gated = try await `Census.Site Tests`.pages(database)
                 let counts = try await gated.counts(repository: nil)
                 #expect(counts.counts.map(\.call) == ["T.a()"])
                 #expect(counts.uncounted.map(\.reason) == ["generic"])
@@ -477,11 +487,11 @@
                 )
                 try await Census.Sweep.Plan.record(running, in: database)
                 try await Census.Sweep.Plan.record(stale, in: database)
-                let pages = Census.Pages(database, hiding: [Self.other], now: { now })
+                let pages = try await `Census.Site Tests`.pages(database, hiding: [Self.other], now: { now })
                 let plans = try await pages.plans()
                 #expect(plans.map(\.run) == [running.run])
                 #expect(plans.first?.parts == [.init(id: "linux-1", repositories: [Self.held])])
-                await #expect(throws: Census.Absence.notFound) { try await Census.Pages(database, hiding: []).plans() }
+                await #expect(throws: Census.Absence.notFound) { try await `Census.Site Tests`.pages(database).plans() }
                 #expect(try await Census.MCP.answer(.plans(.init()), from: pages) == JSON(plans: plans))
                 #expect(Census.MCP.server(pages, version: "invented").tools.map(\.definition.name).contains("census_plans"))
             }
@@ -514,7 +524,7 @@
                 try await store.install()
                 _ = try await store.ingest(.unsound)
                 _ = try await store.place(try Census.Placement.Listing(parsing: Array(JSON(listing).serialize().utf8)))
-                let pages = Census.Pages(database, hiding: [], showing: shown)
+                let pages = Census.Pages(database, showing: shown)
                 return (Census.Site(pages: pages), pages)
             }
 
@@ -551,7 +561,7 @@
                 let alpha = Census.Placement(repository: .init("stack/alpha")!, visibility: .public, archived: false, statement: .init(class: .atom))
                 let kappa = Census.Placement(repository: .init("stack/kappa")!, visibility: .public, archived: false, statement: .init(class: .atom))
                 _ = try await store.place(.init(owners: ["stack", "invented"], placements: [alpha, kappa, Self.open], at: .init(secondsSinceUnixEpoch: 1)))
-                let pages = Census.Pages(database, hiding: [])
+                let pages = Census.Pages(database)
                 let placed = try await pages.placement(owner: nil, repository: nil)
                 #expect(placed == [Self.open, alpha.at(depth: 0), kappa.at(depth: 2)])
                 let copy = `Census.Site Tests`.text(await `Census.Site Tests`.get(Census.Pages.address(placement: nil, form: .json), from: Census.Site(pages: pages)))
@@ -612,8 +622,8 @@
             let after = Set(try await store.repositories(in: second.run).map(\.underlying))
             #expect(after == before)
             #expect(
-                try await Census.Pages(database, hiding: []).worklist(run: second.run, repository: nil)
-                    == Census.Pages(database, hiding: []).worklist(run: first.run, repository: nil)
+                try await `Census.Site Tests`.pages(database).worklist(run: second.run, repository: nil)
+                    == `Census.Site Tests`.pages(database).worklist(run: first.run, repository: nil)
             )
         }
 
@@ -667,7 +677,7 @@
                 _ = try await store.ingest(.unsound)
                 let listing = Census.Placement.Listing(owners: ["stack", "stack-forks"], placements: [fork, retired, vendor, app], at: .init(secondsSinceUnixEpoch: 1))
                 _ = try await store.place(listing)
-                let pages = Census.Pages(database, hiding: [])
+                let pages = try await `Census.Site Tests`.pages(database)
                 return (Census.Site(pages: pages), pages)
             }
 

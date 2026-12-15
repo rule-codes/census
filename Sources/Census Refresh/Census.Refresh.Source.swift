@@ -19,7 +19,6 @@
             public let owners: [GitHub.Owner.Login]
             public let http: HTTP.Client
             public let token: Swift.String
-            public let hidden: Swift.Set<Census.Repository.ID>
             public let workflow: Swift.String
 
             public init(
@@ -27,7 +26,6 @@
                 owners: [GitHub.Owner.Login] = Self.fleet,
                 http: HTTP.Client,
                 token: Swift.String,
-                hidden: Swift.Set<Census.Repository.ID>,
                 workflow: Swift.String = "census.yml"
             ) {
                 self.control = control
@@ -36,7 +34,6 @@
                 }
                 self.http = http
                 self.token = token
-                self.hidden = hidden
                 self.workflow = workflow
             }
         }

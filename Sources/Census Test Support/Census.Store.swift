@@ -18,5 +18,31 @@
                 at: .init(secondsSinceUnixEpoch: 0)
             )
         }
+
+        public func place(holding hidden: Swift.Set<Census.Repository.ID> = []) async throws(ISO.`9075`.Error) {
+            try await Self.place(self, holding: hidden)
+        }
+
+        static func place(_ store: Self, holding hidden: Swift.Set<Census.Repository.ID>) async throws(ISO.`9075`.Error) {
+            let placed = try await store.placements()
+            var held = Swift.Set(placed.map { $0.repository.description.lowercased() })
+            let closed = Swift.Set(hidden.map { $0.underlying.lowercased() })
+            var placements = placed.filter { closed.contains($0.repository.description.lowercased()) }.map { placement in
+                Census.Placement(
+                    repository: placement.repository,
+                    visibility: .private,
+                    archived: placement.archived,
+                    description: placement.description,
+                    statement: placement.statement
+                )
+            }
+            for repository in try await store.repositories() + Swift.Array(hidden) where held.insert(repository.underlying.lowercased()).inserted {
+                guard let slug = GitHub.Repository.Slug(repository.underlying) else { continue }
+                let visibility: GitHub.Repository.Visibility = closed.contains(repository.underlying.lowercased()) ? .private : .public
+                placements.append(.init(repository: slug, visibility: visibility, archived: false))
+            }
+            let owners = Swift.Set(placements.map { $0.repository.owner.underlying }).sorted().map { GitHub.Owner.Login($0) }
+            _ = try await store.place(.init(owners: owners, placements: placements, at: .init(secondsSinceUnixEpoch: 0), complete: false))
+        }
     }
 #endif
