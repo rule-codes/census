@@ -150,10 +150,24 @@ import Time
     }
 
     static func answer(_ status: IETF.RFC.`9110`.Status, _ json: JSON, link: Swift.String? = nil) -> HTTP.Router.Response {
+        Self.answer(status, bytes: json.serialize(as: [Swift.UInt8].self), link: link)
+    }
+
+    static func answer(_ status: IETF.RFC.`9110`.Status, bytes: [Swift.UInt8], link: Swift.String? = nil) -> HTTP.Router.Response {
         var response = HTTP.Router.Response(status: status)
         if let link { response.headers.append(IETF.RFC.`9110`.Field(name: .init(unchecked: "Link"), value: .init(unchecked: link))) }
-        response.content = json.serialize(as: [Swift.UInt8].self).map(Byte.init(bitPattern:))
+        response.content = bytes.map(Byte.init(bitPattern:))
         return response
+    }
+
+    static func answer(_ status: IETF.RFC.`9110`.Status, page: GitHub.Owner.Repositories.Page) -> HTTP.Router.Response {
+        var bytes: [Swift.UInt8] = []
+        do throws(JSON.Error) {
+            try GitHub.Owner.Repositories.Page.coder.serialize(page, into: &bytes)
+        } catch {
+            return Self.answer(IETF.RFC.`9110`.Status(500), .object([("message", .string("\(error)"))]))
+        }
+        return Self.answer(status, bytes: bytes)
     }
 
     static func summary(_ id: Swift.Int, _ name: Swift.String, archived: Bool = false, disabled: Bool = false, visibility: Swift.String = "public") -> JSON {
@@ -185,13 +199,12 @@ import Time
     static func owner(_ request: HTTP.Router.Request, pages: [Swift.String?: GitHub.Owner.Repositories.Page]) -> HTTP.Router.Response {
         guard
             let content = request.content,
-            let json = try? JSON.parse(content),
-            let asked = try? GitHub.Owner.Repositories.deserialize(json)
+            let asked = try? GitHub.Owner.Repositories.coder.parse(content.span)
         else { return Self.answer(.badRequest, .object([("message", .string("Bad"))])) }
         let none = GitHub.Owner.Repositories.Page(kind: nil, total: 0, entries: [], next: nil)
-        guard asked.owner == "invented" else { return Self.answer(.ok, GitHub.Owner.Repositories.Page.serialize(none)) }
+        guard asked.owner == "invented" else { return Self.answer(.ok, page: none) }
         let empty = GitHub.Owner.Repositories.Page(kind: .user, total: 3, entries: [], next: nil)
-        return Self.answer(.ok, GitHub.Owner.Repositories.Page.serialize(pages[asked.after] ?? empty))
+        return Self.answer(.ok, page: pages[asked.after] ?? empty)
     }
 
     @Test func `a repository is placed where GitHub holds it, page by page, and an owner GitHub does not know is gone`() async throws {
