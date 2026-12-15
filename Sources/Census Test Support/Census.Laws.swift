@@ -260,6 +260,7 @@
             let kappa: Census.Repository.ID = "stack/kappa"
             let head = Git.Object.ID.invented(201)
             func sweep(
+                _ kind: Census.Check.Kind = .linux,
                 at seconds: Int64,
                 _ results: [(Census.Repository.ID, Census.Check.State, Cardinal?)],
                 lint: [(Census.Repository.ID, Census.Lint.Tool, Bool, [(String, Census.Lint.Severity, Cardinal)])] = []
@@ -267,7 +268,7 @@
                 let at = Time.Instant(secondsSinceUnixEpoch: seconds)
                 let run = "https://invented.example/history/\(seconds)"
                 return .init(
-                    kind: .linux,
+                    kind: kind,
                     run: run,
                     at: at,
                     rule: "rule at \(seconds)",
@@ -278,7 +279,7 @@
                         .init(
                             repository: repository,
                             head: head,
-                            kind: .linux,
+                            kind: kind,
                             state: state,
                             detail: state == .red ? "a test fails: invented" : "invented",
                             tests: 3,
@@ -395,28 +396,56 @@
             let later = sweep(at: start + 15 * day, [(iota, .green, 2)])
             _ = try await store.record(later)
             expect(
-                "results older than 14 days are removed, and their days stay",
+                "results are kept by sweeps, not by days, and the days stay",
                 [try await store.results(repository: iota).map(\.run), try await store.days(repository: iota).map { "\($0.day.underlying)" }],
-                [[later.run], ["1015", "1000"]]
+                [[later.run, second.run, first.run], ["1015", "1000"]]
             )
-            expect("signals are of the results kept", try await store.signals(repository: iota).map(\.signal.rawValue), [])
+            expect("signals are of the results kept", try await store.signals(repository: iota).map(\.signal.rawValue), ["now and then"])
             expect("a sweep recorded again keeps nothing new", try await store.record(first).results, 0)
             let old = sweep(at: start - 30 * day, [(iota, .red, 1)])
-            expect("a sweep older than the results kept keeps no result", try await store.record(old).results, 0)
+            expect("a sweep within the newest of its kind keeps its results, however old", try await store.record(old).results, 1)
             expect(
-                "a sweep older than the results kept changes no day",
+                "a sweep before the newest day of its kind changes no day",
                 try await store.days(repository: iota).map { "\($0.day.underlying)" },
                 ["1015", "1000"]
             )
 
-            let much = sweep(at: start + 100 * day, [(iota, .green, 2)])
-            _ = try await store.record(much)
-            expect("days older than 90 are removed", try await store.days(repository: iota).map { "\($0.day.underlying)" }, ["1100", "1015"])
-            if let id = try await store.sweeps(kind: .linux).first(where: { $0.run == first.run })?.id {
-                expect("jobs older than 90 days are removed, and the sweep stays", try await store.sweeps(sweep: id).first?.jobs, [])
+            let macos = sweep(.macos, at: start + 16 * day, [(iota, .green, 2)])
+            _ = try await store.record(macos)
+            let daily = (0..<10).map { sweep(at: start + (20 + $0) * day, [(kappa, .green, 1)]) }
+            for each in daily { _ = try await store.record(each) }
+            expect(
+                "a repository checked only in an old sweep keeps its latest result",
+                try await store.results(repository: iota, kind: .linux).map(\.run),
+                [later.run]
+            )
+            expect(
+                "an 11th sweep of a kind removes the oldest one's other results",
+                try await store.results(repository: kappa).map(\.run),
+                daily.reversed().map(\.run)
+            )
+            expect("a sweep of another kind keeps its results", try await store.results(repository: iota, kind: .macos).map(\.run), [macos.run])
+            let held = try await store.sweeps(kind: .linux, limit: 100)
+            if let oldest = held.first(where: { $0.run == first.run })?.id, let newest = held.first(where: { $0.run == daily.last?.run })?.id {
+                let one = try await store.sweeps(sweep: oldest).first
+                expect("a sweep outside the newest of its kind keeps no jobs and no totals, and the sweep stays", [one?.jobs.count, one?.totals.count], [0, 0])
+                expect("a sweep among the newest of its kind keeps its jobs", try await store.sweeps(sweep: newest).first?.jobs.map(\.part), ["linux-1"])
             } else {
                 violations.append(.init(law: "a sweep is kept for good", expected: first.run, actual: "none"))
             }
+
+            let busy = (0..<11).map { sweep(at: start + 40 * day + Int64($0) * 3_600, [(kappa, .green, 1)]) }
+            for each in busy { _ = try await store.record(each) }
+            expect(
+                "the sweeps of the newest day of a kind keep their results, so that the day stays whole",
+                [try await store.results(repository: kappa).count, try await store.days(repository: kappa).first.map { Int(clamping: $0.sweeps) } ?? 0],
+                [11, 11]
+            )
+
+            let much = sweep(at: start + 100 * day, [(iota, .green, 2)])
+            _ = try await store.record(much)
+            expect("days older than 90 are removed", try await store.days(repository: iota).map { "\($0.day.underlying)" }, ["1100", "1016", "1015"])
+            expect("a later result replaces the latest kept of an old sweep", try await store.results(repository: iota, kind: .linux).map(\.run), [much.run])
             return violations
         }
     }

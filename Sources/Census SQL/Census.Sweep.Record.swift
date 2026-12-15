@@ -87,9 +87,5 @@
         public static var newest: some SQL::SQL.Statement<Time.Instant?> {
             Self.select { $0.at.max() }
         }
-
-        public static func before(_ at: Time.Instant) -> some SQL::SQL.Statement<Int> {
-            Self.where { $0.at.lt(at) }.select { $0.id }
-        }
     }
 #endif

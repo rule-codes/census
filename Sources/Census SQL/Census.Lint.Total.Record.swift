@@ -42,5 +42,9 @@
         public static func of(sweep: Census.Sweep.ID) -> SQL::SQL.Where<Self> {
             Self.where { $0.sweep.eq(sweep.underlying) }
         }
+
+        public static func removal(outside sweeps: [Int]) -> SQL::SQL.DeleteOf<Self> {
+            Self.where { !$0.sweep.in(sweeps) }.delete()
+        }
     }
 #endif

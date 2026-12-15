@@ -1,5 +1,5 @@
 #if Store
-    import Cardinal
+    public import Cardinal
     import Tagged
     import Time
     public import Census
@@ -11,12 +11,12 @@
     extension Census.Query {
         public struct Sweeping: Sendable {
             public let sweep: Census.Sweep
-            public let results: Swift.Int64
+            public let sweeps: Cardinal
             public let summaries: Swift.Int64
 
-            public init(_ sweep: Census.Sweep, results: Swift.Int64, summaries: Swift.Int64) {
+            public init(_ sweep: Census.Sweep, sweeps: Cardinal, summaries: Swift.Int64) {
                 self.sweep = sweep
-                self.results = results
+                self.sweeps = sweeps
                 self.summaries = summaries
             }
         }
@@ -51,22 +51,22 @@
             let id = Census.Sweep.ID((last ?? 0) + 1)
             try Census.Sweep.Record.insertion([Census.Sweep.Record(sweep, id: id)]).execute(connection)
             let newest = try Census.Sweep.Record.newest.fetch.one(connection).flatMap { $0 } ?? sweep.at
-            var kept = 0
+            let day = Census.Result.Day.day(sweep.at.seconds)
+            let latest = try Census.Sweep.Record.of(kind: sweep.kind.rawValue).fetch.all(connection).map(\.at.seconds).max() ?? sweep.at.seconds
             if sweep.at.seconds >= newest.seconds - summaries * 86_400 {
                 try Census.Query.Storing(sweep.jobs.map { Census.Sweep.Job.Record($0, sweep: id) }).run(connection)
-            }
-            if sweep.at.seconds >= newest.seconds - results * 86_400 {
                 var held: [Swift.String: Census.Result.Record] = [:]
                 for result in sweep.results.map({ Census.Result.Record($0, sweep: id) }) { held[result.repository] = result }
                 try Census.Query.Storing(Swift.Array(held.values)).run(connection)
-                kept = held.count
-                try Census.Query.Summarizing(sweep.kind, day: Census.Result.Day.day(sweep.at.seconds)).run(connection)
+                if day == Census.Result.Day.day(latest) { try Census.Query.Summarizing(sweep.kind, day: day).run(connection) }
             }
             if !sweep.lint.isEmpty {
                 let totals = Census.Lint.Total.of(try Census.Lint.Count.Record.fetch.all(connection).compactMap(Census.Lint.Count.init))
                 try Census.Query.Storing(totals.map { Census.Lint.Total.Record($0, sweep: id) }).run(connection)
             }
-            try Census.Query.Expiring(before: newest, results: results, summaries: summaries).run(connection)
+            try Census.Query.Expiring(before: newest, summaries: summaries).run(connection)
+            try Census.Query.Retaining(newest: sweeps).run(connection)
+            let kept = Swift.Int(clamping: try Census.Result.Record.of(sweep: id).fetch.count(connection))
             if kept > 0 { try Census.Query.Signalling(sweep.kind).run(connection) }
             return recorded(kept)
         }

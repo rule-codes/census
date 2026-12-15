@@ -15,7 +15,7 @@
             public init(_ results: [Census.Result]) {
                 summary =
                     Census.Check.State.allCases.map { state in Swift.String(results.count { $0.state == state }) + " " + state.description }
-                    .joined(separator: ", ") + ", in the last 14 days."
+                    .joined(separator: ", ") + ", in the results kept."
                 func number(_ value: Cardinal?) -> Swift.String { value.map { Swift.String(Swift.Int(clamping: $0)) } ?? "" }
                 table = Table(
                     heads: ["Repository", "Kind", "State", "Reason", "Finished", "Tests", "Test seconds", "Seconds", "Head", "Detail"],

@@ -217,7 +217,7 @@
 
         static func record(_ store: Self, _ sweep: Census.Sweep) async throws(ISO.`9075`.Error) -> Census.Sweep.Recorded {
             try await store.database.write { connection throws(ISO.`9075`.Error) -> Census.Sweep.Recorded in
-                try Census.Query.Sweeping(sweep, results: Kept.results, summaries: Kept.summaries).run(connection)
+                try Census.Query.Sweeping(sweep, sweeps: Kept.sweeps, summaries: Kept.summaries).run(connection)
             }
         }
 

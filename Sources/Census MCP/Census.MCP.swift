@@ -42,8 +42,9 @@
                     processes), and for one repository each function where such a dependency comes in, with its lines. \
                     census_ready says whether each repository is ready for its tag at the head the \
                     census read last, and names what is missing: lint findings, a platform check that is not green or \
-                    excepted, validate not green, allocations not green or excepted. census_results is every result of \
-                    one repository in the last 14 days, with its reason, tests and test seconds; census_days its \
+                    excepted, validate not green, allocations not green or excepted. census_results is every result kept \
+                    of one repository: those of the newest 10 sweeps of each kind and its latest of each kind, with \
+                    its reason, tests and test seconds; census_days its \
                     daily summaries over 90 days. census_catalogue is the fleet's libraries, by class, each with its \
                     class, its depth, its products, what it takes and what takes it; census_package is one of them; \
                     census_status is what the latest checks found, kind by kind. census_placement is census's \
@@ -220,7 +221,10 @@
                 },
                 Self.tool(
                     "census_results",
-                    "Every result of one repository in the sweeps of the last 14 days, newest first: state, reason, tests and test seconds.",
+                    """
+                    Every result of one repository in the newest 10 sweeps of each kind, and its latest result of \
+                    each kind, newest first: state, reason, tests and test seconds.
+                    """,
                     [needed, kind]
                 ) { arguments throws(Refusal) in
                     guard let repository = Self.text(arguments["repository"]) else { throw .unreadable("repository is needed") }

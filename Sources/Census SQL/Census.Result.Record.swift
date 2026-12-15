@@ -3,7 +3,6 @@
     public import Census
     import Git
     public import SQL
-    public import Time
     import SQL_Macros
     public import Tagged
 
@@ -66,8 +65,9 @@
             Self.where { $0.repository.eq(repository) }
         }
 
-        public static func removal(before at: Time.Instant) -> SQL::SQL.DeleteOf<Self> {
-            Self.where { $0.sweep.in(Census.Sweep.Record.before(at)) }.delete()
+        public static func removal(of sweep: Census.Sweep.ID, keeping repositories: [String]) -> SQL::SQL.DeleteOf<Self> {
+            if repositories.isEmpty { return Self.where { $0.sweep.eq(sweep.underlying) }.delete() }
+            return Self.where { $0.sweep.eq(sweep.underlying) && !$0.repository.in(repositories) }.delete()
         }
     }
 #endif

@@ -71,8 +71,8 @@
             Self.where { $0.sweep.eq(sweep.underlying) }
         }
 
-        public static func removal(before at: Time.Instant) -> SQL::SQL.DeleteOf<Self> {
-            Self.where { $0.sweep.in(Census.Sweep.Record.before(at)) }.delete()
+        public static func removal(outside sweeps: [Int]) -> SQL::SQL.DeleteOf<Self> {
+            Self.where { !$0.sweep.in(sweeps) }.delete()
         }
     }
 #endif
