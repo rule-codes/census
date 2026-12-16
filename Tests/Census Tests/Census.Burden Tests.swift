@@ -103,4 +103,50 @@ import Testing
     @Test func `every library some package takes has a burden`() {
         #expect(Self.traits.burdens.map(\.package) == ["stack/async", "stack/clock", "stack/dictionary", "stack/hash-table"])
     }
+
+    static func io(lockedBy user: [Census.Traits.Located], _ requirements: [Census.Requirement], lock target: Swift.String = "IO Lock") -> Census.Traits {
+        let (io, lock, app): (Census.Package.ID, Census.Package.ID, Census.Package.ID) = ("stack/io", "stack/lock", "stack/app")
+        let parts = [library(io, ["IO", target]), library(lock, ["Lock"]), library(app, ["App"])]
+        return Census.Traits(
+            dependencies: [located(io, takes: "lock"), located(app, takes: "io")] + user,
+            requirements: [
+                Self.takes(io, target, "Lock", from: "lock"), Self.takes(io, "\(target) Tests", "Lock", from: "lock"),
+                Self.takes(app, "App", "IO", from: "io"),
+            ] + requirements,
+            targets: parts.flatMap(\.0),
+            products: parts.flatMap(\.1),
+            traits: [],
+            exports: []
+        )
+    }
+
+    @Test func `a partial dependency behind no trait is found where a trait keeps packages from a user, named by what its target adds`() {
+        #expect(
+            Self.traits.findings(of: .untraitedPartialDependency) == [
+                .init(
+                    rule: .untraitedPartialDependency,
+                    package: "stack/async",
+                    detail: "stack/dictionary for Async Broadcast: a trait Broadcast keeps 2 packages from stack/json"
+                )
+            ]
+        )
+        #expect(
+            Self.io(lockedBy: [], []).findings(of: .untraitedPartialDependency) == [
+                .init(rule: .untraitedPartialDependency, package: "stack/io", detail: "stack/lock for IO Lock, IO Lock Tests: a trait Lock keeps 1 package from stack/app")
+            ]
+        )
+    }
+
+    @Test func `a gated target whose name does not start with the primary target's gives no name`() {
+        #expect(
+            Self.io(lockedBy: [], [], lock: "Locking").findings(of: .untraitedPartialDependency).map(\.detail) == [
+                "stack/lock for Locking, Locking Tests: a trait keeps 1 package from stack/app"
+            ]
+        )
+    }
+
+    @Test func `a partial dependency every user builds anyway is not found: a trait would keep 0 packages away`() {
+        let traits = Self.io(lockedBy: [Self.located("stack/app", takes: "lock")], [Self.takes("stack/app", "App", "Lock", from: "lock")])
+        #expect(traits.findings(of: .untraitedPartialDependency) == [])
+    }
 }

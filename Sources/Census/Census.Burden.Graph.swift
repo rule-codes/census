@@ -206,3 +206,85 @@ extension Census.Burden.Graph {
         }
     }
 }
+
+extension Census.Burden.Graph {
+    func untraited() -> [Census.Finding] {
+        var usersOf: [Census.Package.ID: [Census.Package.ID]] = [:]
+        for (package, located) in dependencies {
+            for library in Swift.Set(located.compactMap(\.from)) where library != package {
+                usersOf[library, default: []].append(package)
+            }
+        }
+        var resolutions: [Census.Package.ID: (Resolution, Swift.Set<Swift.String>)] = [:]
+        func resolved(_ root: Census.Package.ID) -> (Resolution, Swift.Set<Swift.String>) {
+            if let held = resolutions[root] { return held }
+            let resolution = self.resolution(of: root)
+            let built = self.built(by: root, under: resolution).values.reduce(into: Swift.Set<Swift.String>()) { $0.formUnion($1) }
+            resolutions[root] = (resolution, built)
+            return (resolution, built)
+        }
+        var findings: [Census.Finding] = []
+        for library in usersOf.keys.sorted(by: { $0.underlying < $1.underlying }) {
+            let shipped = Swift.Set((products[library] ?? [:]).keys)
+            for dependency in dependencies(of: library) where dependency.traits.isEmpty && !dependency.targets.isEmpty {
+                guard !shipped.subtracting(dependency.products).isEmpty else { continue }
+                var most: (user: Census.Package.ID, packages: Swift.Int)?
+                for user in (usersOf[library] ?? []).sorted(by: { $0.underlying < $1.underlying }) where judged(user, of: library) {
+                    let (resolution, built) = resolved(user)
+                    let enabled = resolution.enabled[library] ?? []
+                    let used = Swift.Set(self.used(by: library, under: enabled).map(Self.name))
+                    guard used.contains(dependency.name), !built.contains(dependency.name) else { continue }
+                    let without = self.resolution(of: user, dropping: [dependency.name], of: library)
+                    let packages = resolution.resolved.subtracting(without.resolved).count
+                    if packages > (most?.packages ?? 0) { most = (user, packages) }
+                }
+                guard let most else { continue }
+                findings.append(
+                    .init(
+                        rule: .untraitedPartialDependency,
+                        package: library,
+                        detail: Self.detail(dependency, of: library, saving: most.packages, for: most.user, named: trait(for: dependency, of: library))
+                    )
+                )
+            }
+        }
+        return findings
+    }
+
+    func judged(_ user: Census.Package.ID, of library: Census.Package.ID) -> Bool {
+        let declared = products[library] ?? [:]
+        let located = (dependencies[user] ?? []).filter { $0.from == library }
+        return (requirements[user] ?? [:]).values.joined().allSatisfy { requirement in
+            !located.contains { provides(requirement, $0) } || declared[requirement.name] != nil
+        }
+    }
+
+    func trait(for dependency: Census.Burden.Dependency, of library: Census.Package.ID) -> Swift.String? {
+        var shipped: Swift.Set<Swift.String> = []
+        var pending = (products[library] ?? [:]).values.joined().map(\.underlying)
+        while let next = pending.popLast() {
+            guard shipped.insert(next).inserted else { continue }
+            pending += (requirements[library]?[.init(next)] ?? []).filter { $0.kind == .target }.map(\.name)
+        }
+        let taking = dependency.targets.filter(shipped.contains)
+        guard taking.count == 1, let gated = taking.first else { return nil }
+        let concept = Package::Package.Concept(Census.Repository.ID(library.underlying))
+        let primaries = (targets[library] ?? []).filter { Package::Package.Concept($0) == concept }
+        for primary in primaries where gated.hasPrefix(primary.underlying + " ") {
+            return Swift.String(gated.dropFirst(primary.underlying.count + 1)).replacing(" ", with: "_")
+        }
+        return nil
+    }
+
+    static func detail(
+        _ dependency: Census.Burden.Dependency,
+        of library: Census.Package.ID,
+        saving packages: Swift.Int,
+        for user: Census.Package.ID,
+        named trait: Swift.String?
+    ) -> Swift.String {
+        let behind = trait.map { "a trait \($0)" } ?? "a trait"
+        let counted = packages == 1 ? "1 package" : "\(packages) packages"
+        return "\(dependency.name) for \(dependency.targets.joined(separator: ", ")): \(behind) keeps \(counted) from \(user.underlying)"
+    }
+}

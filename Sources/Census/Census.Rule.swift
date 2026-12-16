@@ -11,6 +11,7 @@ extension Census {
         case classPlacement = "class placement"
         case unnamedTrait = "unnamed trait"
         case unneededTrait = "unneeded trait"
+        case untraitedPartialDependency = "untraited partial dependency"
         case privateDependency = "private dependency"
         case upstreamFork = "upstream fork"
         case productBoundary = "product boundary"

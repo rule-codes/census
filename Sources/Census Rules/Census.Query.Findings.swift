@@ -27,7 +27,7 @@
             for rule in rules {
                 if let statement = Census.Rule.statement(for: rule, in: run) {
                     findings += Census.Rule.ordered(try statement.fetch.all(connection).compactMap(Census.Finding.init))
-                } else if rule == .unnamedTrait || rule == .unneededTrait {
+                } else if rule == .unnamedTrait || rule == .unneededTrait || rule == .untraitedPartialDependency {
                     let read = if let traits { traits } else { try Census.Query.Traits(of: run).run(connection) }
                     traits = read
                     findings += Census.Rule.ordered(read.findings(of: rule))
