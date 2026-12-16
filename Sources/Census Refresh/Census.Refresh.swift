@@ -395,12 +395,12 @@
         }
 
         public func state(
-            _ statements: [(GitHub.Repository.Slug, Census.Repository.Statement)],
+            _ changes: [(GitHub.Repository.Slug, Census.Repository.Statement.Change)],
             placing placements: [Census.Placement] = [],
             renaming renames: [Census.Placement.Rename] = [],
             at: Time.Instant
         ) async throws(ISO.`9075`.Error) -> Swift.Result<Cardinal, Census.Repository.Statement.Refusal> {
-            let stated = try await Self.state(statements, placing: placements, renaming: renames, at: at, on: database)
+            let stated = try await Self.state(changes, placing: placements, renaming: renames, at: at, on: database)
             stores += 1
             derive()
             return stated
@@ -462,13 +462,13 @@
         }
 
         static func state<Database: ISO.`9075`.Database>(
-            _ statements: [(GitHub.Repository.Slug, Census.Repository.Statement)],
+            _ changes: [(GitHub.Repository.Slug, Census.Repository.Statement.Change)],
             placing placements: [Census.Placement],
             renaming renames: [Census.Placement.Rename],
             at: Time.Instant,
             on database: Database
         ) async throws(ISO.`9075`.Error) -> Swift.Result<Cardinal, Census.Repository.Statement.Refusal> {
-            try await Census.Store(database).state(statements, placing: placements, renaming: renames, at: at)
+            try await Census.Store(database).state(changes, placing: placements, renaming: renames, at: at)
         }
 
         static func place<Database: ISO.`9075`.Database>(

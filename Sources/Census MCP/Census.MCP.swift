@@ -386,7 +386,7 @@
     extension Census.MCP {
         public typealias Stating =
             @Sendable (
-                _ statements: [(GitHub.Repository.Slug, Census.Repository.Statement)],
+                _ changes: [(GitHub.Repository.Slug, Census.Repository.Statement.Change)],
                 _ placing: [Census.Placement],
                 _ renames: [Census.Placement.Rename]
             ) async throws(Census.MCP.Fault) -> Swift.Result<Swift.Int, Census.Repository.Statement.Refusal>
@@ -420,7 +420,7 @@
                             "platform",
                             .object([
                                 ("type", "boolean"),
-                                ("description", "True for a platform package, one that binds an operating system or its standard; absent otherwise. A lint rule reads it."),
+                                ("description", "True for a platform package, one that binds an operating system or its standard; false when it is none. A lint rule reads it."),
                             ])
                         ),
                         (
@@ -454,7 +454,7 @@
             return MCP.Server.Tool(
                 name: "census_state",
                 description:
-                    "States what census's inventory holds of repositories: each one's class, README family, platforms, Embedded target, a fork's upstream, the version it matches, its upstream's newest version, the counts of its upstream's tests and its accepted differences, a fork's tags on its upstream's history, the organization it belongs in, whether it is a platform package, and how its CI runs, in the place of what was stated of it. A repository the inventory does not hold yet needs its visibility and whether it is archived; a renamed one needs the name it had instead (formerly), and keeps its one row.",
+                    "States what census's inventory holds of repositories: each one's class, README family, platforms, Embedded target, a fork's upstream, the version it matches, its upstream's newest version, the counts of its upstream's tests and its accepted differences, a fork's tags on its upstream's history, the organization it belongs in, whether it is a platform package, and how its CI runs. Each field a row names takes its value; each field it does not name keeps what was stated of it. A field named as null, an empty text or an empty list clears it. A repository the inventory does not hold yet needs its visibility and whether it is archived; a renamed one needs the name it had instead (formerly), and keeps its one row.",
                 input: .object([
                     ("type", "object"),
                     ("required", .array(["repositories"])),
@@ -462,7 +462,7 @@
                 ]),
                 environment: .modified,
                 call: { arguments in
-                    var statements: [(GitHub.Repository.Slug, Census.Repository.Statement)] = []
+                    var statements: [(GitHub.Repository.Slug, Census.Repository.Statement.Change)] = []
                     var placing: [Census.Placement] = []
                     var renames: [Census.Placement.Rename] = []
                     for (index, row) in (arguments["repositories"].array ?? []).enumerated() {
@@ -470,7 +470,7 @@
                             return failure("repository \(index) is no owner/name")
                         }
                         do throws(Census.Inventory.Error) {
-                            statements.append((repository, try Census.Repository.Statement(row, of: repository)))
+                            statements.append((repository, try Census.Repository.Statement.Change(row, of: repository)))
                         } catch {
                             return failure("\(error)")
                         }

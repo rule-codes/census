@@ -163,7 +163,7 @@
             let run = try #require(try await database.read { connection in try Census.Query.Latest().run(connection) })
             let before = try await Self.stored(in: database)
             let slug = try #require(Self.listing(described: "First.").placements.first?.repository)
-            let stated = try await refresh.state([(slug, .init(class: .atom, role: "Stated."))], at: .init(secondsSinceUnixEpoch: 1_800_000_200))
+            let stated = try await refresh.state([(slug, .init(.init(class: .atom, role: "Stated.")))], at: .init(secondsSinceUnixEpoch: 1_800_000_200))
             #expect(stated == .success(1))
             let answered = try await Self.stored(in: database)
             #expect(answered.derived == before.derived)

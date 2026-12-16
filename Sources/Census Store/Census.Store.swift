@@ -291,6 +291,15 @@
         }
 
         public func state(
+            _ changes: [(GitHub.Repository.Slug, Census.Repository.Statement.Change)],
+            placing placements: [Census.Placement] = [],
+            renaming renames: [Census.Placement.Rename] = [],
+            at: Time.Instant
+        ) async throws(ISO.`9075`.Error) -> Swift.Result<Cardinal, Census.Repository.Statement.Refusal> {
+            try await Self.write(self, Census.Query.Stating(changes, placing: placements, renaming: renames, at: at))
+        }
+
+        public func state(
             _ statements: [(GitHub.Repository.Slug, Census.Repository.Statement)],
             placing placements: [Census.Placement] = [],
             renaming renames: [Census.Placement.Rename] = [],

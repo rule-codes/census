@@ -96,7 +96,7 @@
             #expect(try await store.placements().map(\.statement) == [none])
         }
 
-        @Test func `a platform package is kept as one, and a statement without it is none`() async throws {
+        @Test func `a platform package is kept as one, and only a change that names it false makes it none`() async throws {
             let store = Census.Store(try SQLite.Database())
             try await store.install()
             let posix = GitHub.Repository.Slug(owner: "invented", name: "posix")
@@ -104,8 +104,36 @@
             let placed = Census.Placement(repository: posix, visibility: .public, archived: false)
             #expect(try await store.state([(posix, stated)], placing: [placed], at: .init(secondsSinceUnixEpoch: 1)) == .success(1))
             #expect(try await store.placements().map(\.statement.platform) == [true])
-            #expect(try await store.state([(posix, .init(class: .composition))], at: .init(secondsSinceUnixEpoch: 2)) == .success(1))
-            #expect(try await store.placements().map(\.statement.platform) == [false])
+            let classing = Census.Repository.Statement.Change(.init(class: .composition), naming: [.class])
+            #expect(try await store.state([(posix, classing)], at: .init(secondsSinceUnixEpoch: 2)) == .success(1))
+            #expect(try await store.placements().map(\.statement.platform) == [true])
+            let clearing = Census.Repository.Statement.Change(.init(), naming: [.platform])
+            #expect(try await store.state([(posix, clearing)], at: .init(secondsSinceUnixEpoch: 3)) == .success(1))
+            #expect(try await store.placements().map(\.statement) == [.init(class: .composition, organization: "invented")])
+        }
+
+        @Test func `a change that names only platforms keeps the class that was stated`() async throws {
+            let store = Census.Store(try SQLite.Database())
+            try await store.install()
+            let alpha = GitHub.Repository.Slug(owner: "invented", name: "alpha")
+            let placed = Census.Placement(repository: alpha, visibility: .public, archived: false)
+            let classing = Census.Repository.Statement.Change(.init(class: .atom), naming: [.class])
+            #expect(try await store.state([(alpha, classing)], placing: [placed], at: .init(secondsSinceUnixEpoch: 1)) == .success(1))
+            let platforms = Census.Repository.Statement.Change(.init(platforms: ["linux"]), naming: [.platforms])
+            #expect(try await store.state([(alpha, platforms)], at: .init(secondsSinceUnixEpoch: 2)) == .success(1))
+            #expect(try await store.placements().map(\.statement) == [.init(class: .atom, platforms: ["linux"])])
+        }
+
+        @Test func `a change that names the class with no value clears it and keeps the rest`() async throws {
+            let store = Census.Store(try SQLite.Database())
+            try await store.install()
+            let alpha = GitHub.Repository.Slug(owner: "invented", name: "alpha")
+            let placed = Census.Placement(repository: alpha, visibility: .public, archived: false)
+            let stated = Census.Repository.Statement(class: .atom, platforms: ["linux"])
+            #expect(try await store.state([(alpha, stated)], placing: [placed], at: .init(secondsSinceUnixEpoch: 1)) == .success(1))
+            let clearing = Census.Repository.Statement.Change(.init(), naming: [.class])
+            #expect(try await store.state([(alpha, clearing)], at: .init(secondsSinceUnixEpoch: 2)) == .success(1))
+            #expect(try await store.placements().map(\.statement) == [.init(platforms: ["linux"])])
         }
 
         @Test func `a listing keeps what the inventory states, and only a complete one removes a repository`() async throws {
