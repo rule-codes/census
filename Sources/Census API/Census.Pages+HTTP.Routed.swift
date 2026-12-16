@@ -77,6 +77,14 @@
         }
     }
 
+    extension Census.Pages.Loosenings: HTTP.Routed {
+        public static var route: HTTP.Route<Input> {
+            .get
+            "repositories/loosenings.json"
+            Census.Pages.Parameter.repository()
+        }
+    }
+
     extension Census.Pages.Traits: HTTP.Routed {
         public static var route: HTTP.Route<Input> {
             .get

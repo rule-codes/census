@@ -14,6 +14,7 @@
             case .rules(let repository, let tool, let rule): .rules(.init(repository: repository, tool: tool, rule: rule))
             case .sweeps(let kind, let sweep): .sweeps(.init(kind: kind, sweep: sweep))
             case .harness(let repository, let tool): .harness(.init(repository: repository, tool: tool))
+            case .loosenings(let repository): .loosenings(.init(repository: repository))
             case .traits(let repository, let run): .traits(.init(run: run, repository: repository))
             case .burden(let repository, let run): .burden(.init(run: run, repository: repository))
             case .counts(let repository): .counts(.init(repository: repository))
@@ -50,6 +51,7 @@
             case .sweeps(let asked): self = .sweeps(asked.input.kind, asked.input.sweep)
             case .plans: return nil
             case .harness(let asked): self = .harness(asked.input.repository, asked.input.tool)
+            case .loosenings(let asked): self = .loosenings(asked.input.repository)
             case .traits(let asked): self = .traits(asked.input.repository, asked.input.run)
             case .burden(let asked): self = .burden(asked.input.repository, asked.input.run)
             case .counts(let asked): self = .counts(asked.input.repository)

@@ -42,6 +42,10 @@
             ])
         }
 
+        public init(loosenings: [Census.Loosening]) {
+            self = .object([("loosenings", .array(loosenings.map(JSON.init)))])
+        }
+
         public init(harness: [Census.Harness.Result]) {
             self = .object([("harness", .array(harness.map(JSON.init)))])
         }
@@ -684,6 +688,20 @@
             ])
         }
 
+        public init(_ loosening: Census.Loosening) {
+            self.init([
+                ("repository", .text(loosening.repository.underlying)),
+                ("commit", .text(loosening.commit.rawValue)),
+                ("file", .text(loosening.file)),
+                ("line", .number(Int(clamping: loosening.line))),
+                ("kind", .text(loosening.kind)),
+                ("test", .text(loosening.test)),
+                ("named", .flag(loosening.named)),
+                ("run", .text(loosening.run)),
+                ("at", .number(Int(clamping: loosening.at.seconds))),
+            ])
+        }
+
         public init(_ uncounted: Census.Allocation.Uncounted) {
             self.init([
                 ("repository", .text(uncounted.repository.underlying)),
@@ -880,6 +898,15 @@
                 ("coverage", .array(work.coverage.sorted { Swift.String($0["name"]) < Swift.String($1["name"]) })),
                 ("conformances", .array(work.conformances.sorted { Swift.String($0["name"]) < Swift.String($1["name"]) })),
                 ("settings", .array(work.settings.sorted { Swift.String($0["name"]) < Swift.String($1["name"]) })),
+                (
+                    "expectations",
+                    .array(
+                        work.expectations.sorted {
+                            [Swift.String($0["name"]), Swift.String($0["commit"]), Swift.String($0["file"]), Swift.String($0["line"])]
+                                .lexicographicallyPrecedes([Swift.String($1["name"]), Swift.String($1["commit"]), Swift.String($1["file"]), Swift.String($1["line"])])
+                        }
+                    )
+                ),
             ])
         }
 

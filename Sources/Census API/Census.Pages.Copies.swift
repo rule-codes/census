@@ -36,6 +36,7 @@
             Census.Pages.Rules.router
             Census.Pages.Sweeps.router
             Census.Pages.Harness.router
+            Census.Pages.Loosenings.router
             Census.Pages.Traits.router
             Census.Pages.Burden.router
             Census.Pages.Counts.router

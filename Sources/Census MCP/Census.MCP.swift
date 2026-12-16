@@ -31,7 +31,9 @@
                     of the database; with a sweep number, its jobs and parts with their times and the lint totals \
                     after it. census_harness is the latest result of the harness (fix, rename, retire) in each \
                     repository: whether the tool's change was kept, why, and the findings before and after; a kept \
-                    change is in the repository only once it was applied there. census_traits is what each manifest of one repository asks of \
+                    change is in the repository only once it was applied there. census_loosenings is the test \
+                    expectations that commits removed or loosened, as the sweeps found them, newest first: each with \
+                    its repository, commit, file, line, kind and whether the commit's message names the test. census_traits is what each manifest of one repository asks of \
                     each dependency and what it has to: the traits behind each product it takes, and the traits it \
                     names without need. census_burden is what each library makes its users resolve and not build: per \
                     dependency the products and traits behind which it is taken, and per user the packages it resolves \
@@ -257,6 +259,13 @@
                     [repository, harnessTool]
                 ) { arguments throws(Refusal) in
                     .harness(.init(repository: Self.text(arguments["repository"]).map { Census.Repository.ID($0) }, tool: Self.text(arguments["tool"])))
+                },
+                Self.tool(
+                    "census_loosenings",
+                    "The test expectations that commits removed or loosened, as the sweeps found them, newest first and at most 100: each with its repository, commit, file, line and kind (expectation, test, suite, disabled, known issue, tolerance, reference), the test, and whether the commit's message names the test or its file.",
+                    [repository]
+                ) { arguments throws(Refusal) in
+                    .loosenings(.init(repository: Self.text(arguments["repository"]).map { Census.Repository.ID($0) }))
                 },
                 Self.tool(
                     "census_traits",
@@ -708,6 +717,9 @@
 
             case .harness(let application):
                 JSON(harness: try await pages.harness(repository: application.input.repository, tool: application.input.tool))
+
+            case .loosenings(let application):
+                JSON(loosenings: try await pages.loosenings(repository: application.input.repository))
 
             case .counts(let application):
                 JSON(allocations: try await pages.counts(repository: application.input.repository))

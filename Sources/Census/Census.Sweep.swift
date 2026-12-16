@@ -21,6 +21,7 @@ extension Census {
         public let hops: [Census.Hop.Count]
         public let hidden: [Census.Hidden.Count]
         public let entries: [Census.Hidden.Entry]
+        public let loosenings: [Census.Loosening]
 
         public init(
             kind: Census.Check.Kind,
@@ -40,7 +41,8 @@ extension Census {
             uncounted: [Census.Allocation.Uncounted] = [],
             hops: [Census.Hop.Count] = [],
             hidden: [Census.Hidden.Count] = [],
-            entries: [Census.Hidden.Entry] = []
+            entries: [Census.Hidden.Entry] = [],
+            loosenings: [Census.Loosening] = []
         ) {
             self.kind = kind
             self.run = run
@@ -60,6 +62,7 @@ extension Census {
             self.hops = hops
             self.hidden = hidden
             self.entries = entries
+            self.loosenings = loosenings
         }
     }
 }
@@ -88,6 +91,7 @@ extension Census.Sweep {
         let hopsOf = Dictionary(grouping: hops) { key($0.repository) }
         let hiddenOf = Dictionary(grouping: hidden) { key($0.repository) }
         let entriesOf = Dictionary(grouping: entries) { key($0.repository) }
+        let looseningsOf = Dictionary(grouping: loosenings) { key($0.repository) }
         let gated = Dictionary(grouping: gates, by: \.kind).mapValues { $0.map(\.repository) }
         var parts = results.map(Part.result)
         for repository in Self.repositories(lint.map(\.repository) + rules.map(\.repository)) {
@@ -103,6 +107,9 @@ extension Census.Sweep {
         }
         for repository in Self.repositories((gated[.hidden] ?? []) + hidden.map(\.repository)) {
             parts.append(.hidden(repository, hiddenOf[key(repository)] ?? [], entriesOf[key(repository)] ?? []))
+        }
+        for repository in Self.repositories(loosenings.map(\.repository)) {
+            parts.append(.loosenings(repository, looseningsOf[key(repository)] ?? []))
         }
         return parts
     }

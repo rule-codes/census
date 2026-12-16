@@ -206,6 +206,16 @@ TABLE "locks"
   "reason" TEXT NOT NULL
   "file" TEXT NOT NULL
   "line" INT NOT NULL
+TABLE "loosenings"
+  "repository" TEXT NOT NULL
+  "commit" TEXT NOT NULL
+  "file" TEXT NOT NULL
+  "line" INT NOT NULL
+  "kind" TEXT NOT NULL
+  "test" TEXT NOT NULL
+  "named" BOOL NOT NULL
+  "run" TEXT NOT NULL
+  "at" TIMESTAMP NOT NULL
 TABLE "packageDependencies"
   "revision" INT NOT NULL
   "package" TEXT NOT NULL

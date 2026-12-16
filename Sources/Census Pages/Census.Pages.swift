@@ -115,6 +115,17 @@
                         throw .unreadable
                     }
                 },
+                loosenings: { input throws(Census.Absence) in
+                    let hidden = try await Self.hidden(on: database, showing: visibilities)
+                    if let repository = input.repository, Self.hides(hidden, repository) { throw .notFound }
+                    do throws(ISO.`9075`.Error) {
+                        return try await Census.Store(database)
+                            .loosenings(repository: input.repository, limit: Census.Loosening.listed)
+                            .filter { !Self.hides(hidden, $0.repository) }
+                    } catch {
+                        throw .unreadable
+                    }
+                },
                 traits: { input throws(Census.Absence) in
                     let hidden = try await Self.hidden(on: database, showing: visibilities)
                     if Self.hides(hidden, input.repository) { throw .notFound }

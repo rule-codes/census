@@ -114,6 +114,7 @@
             violations += try await allocations(of: store)
             violations += try await hops(of: store)
             violations += try await hidden(of: store)
+            violations += try await loosenings(of: store)
             return violations
         }
 
@@ -653,6 +654,56 @@
                 try await store.readiness(of: [nu]).first?.missing.contains { $0.hasPrefix("hidden") },
                 false
             )
+            return violations
+        }
+    }
+
+    extension Census.Laws {
+        static func loosenings<Database: ISO.`9075`.Database>(
+            of store: Census.Store<Database>
+        ) async throws(ISO.`9075`.Error) -> [Violation] {
+            var violations: [Violation] = []
+            func expect<Value: Equatable>(_ law: String, _ actual: Value, _ expected: Value) {
+                if actual != expected { violations.append(.init(law: law, expected: "\(expected)", actual: "\(actual)")) }
+            }
+            let xi: Census.Repository.ID = "stack/xi"
+            func sweep(at seconds: Int64, _ found: [(commit: UInt, line: Cardinal, named: Bool)]) -> Census.Sweep {
+                let at = Time.Instant(secondsSinceUnixEpoch: seconds)
+                let run = "https://invented.example/loosenings/\(seconds)"
+                return .init(
+                    kind: .linux,
+                    run: run,
+                    at: at,
+                    results: [],
+                    lint: [],
+                    loosenings: found.map {
+                        .init(
+                            repository: xi,
+                            commit: .invented($0.commit),
+                            file: "Tests/Xi Tests/Xi Tests.swift",
+                            line: $0.line,
+                            kind: "expectation",
+                            test: "adds",
+                            named: $0.named,
+                            run: run,
+                            at: at
+                        )
+                    }
+                )
+            }
+            func listed() async throws(ISO.`9075`.Error) -> [String] {
+                try await store.loosenings(repository: xi).map { "\($0.commit.description.suffix(3)) \(Int(clamping: $0.line)) \($0.named) \($0.at.seconds)" }
+            }
+            _ = try await store.record(sweep(at: 7_000, [(0x401, 4, false)]))
+            expect("a sweep's loosened expectation is held with its commit and whether it is named", try await listed(), ["401 4 false 7000"])
+            _ = try await store.record(sweep(at: 8_000, [(0x401, 4, false), (0x402, 9, true)]))
+            expect(
+                "a later sweep adds what it found first, newest first, and keeps the first sweep of what it found again",
+                try await listed(),
+                ["402 9 true 8000", "401 4 false 7000"]
+            )
+            expect("a list of loosened expectations holds no more than it is told", try await store.loosenings(repository: xi, limit: Cardinal(1 as UInt)).count, 1)
+            expect("the loosened expectations of another repository are not listed", try await store.loosenings(repository: "stack/omicron").count, 0)
             return violations
         }
     }

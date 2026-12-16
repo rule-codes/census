@@ -39,6 +39,7 @@
             try Census.Query.Allocating(sweep).run(connection)
             try Census.Query.Hopping(sweep).run(connection)
             try Census.Query.Hiding(sweep).run(connection)
+            try Census.Query.Loosening(sweep).run(connection)
             if let id, !sweep.results.isEmpty {
                 var held: [Swift.String: Census.Result.Record] = [:]
                 for result in sweep.results.map({ Census.Result.Record($0, sweep: id) }) { held[result.repository] = result }

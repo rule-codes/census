@@ -130,6 +130,13 @@
             try await Self.harness(self, repository: repository, tool: tool)
         }
 
+        public func loosenings(
+            repository: Census.Repository.ID? = nil,
+            limit: Cardinal = Census.Loosening.listed
+        ) async throws(ISO.`9075`.Error) -> [Census.Loosening] {
+            try await Self.loosenings(self, repository: repository, limit: limit)
+        }
+
         public func record(_ sweep: Census.Sweep) async throws(ISO.`9075`.Error) -> Census.Sweep.Recorded {
             try await Self.record(self, Census.Query.Sweeping(sweep, sweeps: Kept.sweeps, summaries: Kept.summaries))
         }
@@ -223,6 +230,16 @@
         ) async throws(ISO.`9075`.Error) -> [Census.Harness.Result] {
             try await store.database.read { connection throws(ISO.`9075`.Error) -> [Census.Harness.Result] in
                 try Census.Query.Harness(repository: repository, tool: tool).run(connection)
+            }
+        }
+
+        static func loosenings(
+            _ store: Self,
+            repository: Census.Repository.ID?,
+            limit: Cardinal
+        ) async throws(ISO.`9075`.Error) -> [Census.Loosening] {
+            try await store.database.read { connection throws(ISO.`9075`.Error) -> [Census.Loosening] in
+                try Census.Query.Loosenings(repository: repository, limit: limit).run(connection)
             }
         }
 

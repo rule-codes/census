@@ -60,6 +60,28 @@
                         lint: [(Self.open, .invented(1), .swiftLinter, 1), (Self.closed, .invented(1), .swiftLinter, 3)]
                     )
                 )
+                _ = try await store.record(
+                    .init(
+                        kind: .linux,
+                        run: "https://invented.example/runs/3",
+                        at: .init(secondsSinceUnixEpoch: 3_000),
+                        results: [],
+                        lint: [],
+                        loosenings: [Self.open, Self.closed].map {
+                            .init(
+                                repository: $0,
+                                commit: .invented(3),
+                                file: "Tests/Plain Tests/Plain Tests.swift",
+                                line: 2,
+                                kind: "expectation",
+                                test: "holds",
+                                named: false,
+                                run: "https://invented.example/runs/3",
+                                at: .init(secondsSinceUnixEpoch: 3_000)
+                            )
+                        }
+                    )
+                )
                 _ = try await store.derive()
                 return database
             }
@@ -79,6 +101,8 @@
                     .rules(repository, nil, nil),
                     .sweeps(nil, nil),
                     .harness(nil, nil),
+                    .loosenings(nil),
+                    .loosenings(repository),
                     .traits(repository, nil),
                     .burden(nil, nil),
                     .burden(repository, nil),

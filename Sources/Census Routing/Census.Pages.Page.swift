@@ -18,6 +18,7 @@
             case rules(Census.Repository.ID?, Census.Lint.Tool?, Swift.String?)
             case sweeps(Census.Check.Kind?, Census.Sweep.ID?)
             case harness(Census.Repository.ID?, Swift.String?)
+            case loosenings(Census.Repository.ID?)
             case traits(Census.Repository.ID, Census.Run.ID?)
             case burden(Census.Repository.ID?, Census.Run.ID?)
             case counts(Census.Repository.ID?)

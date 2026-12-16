@@ -93,6 +93,12 @@
                 Census.Pages.Parameter.repository()
                 Census.Pages.Parameter.text("tool")
             }
+            Optic.Case.Coder(Census.Pages.Page.cases.loosenings) {
+                .get
+                HTTP.Segments("repositories/loosenings")
+                Census.Pages.End()
+                Census.Pages.Parameter.repository()
+            }
             Optic.Case.Coder(Census.Pages.Page.cases.traits) {
                 .get
                 HTTP.Segments("repositories/traits")

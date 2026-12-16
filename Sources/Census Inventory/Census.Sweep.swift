@@ -27,6 +27,7 @@
             var hops: [Census.Hop.Count] = []
             var hidden: [Census.Hidden.Count] = []
             var entries: [Census.Hidden.Entry] = []
+            var loosenings: [Census.Loosening] = []
             do throws(Census.Sweep.Failure<Never>) {
                 try Self.parts(reading: span, header: header, organization: organization) { (part: Part) throws(Never) in
                     switch part {
@@ -47,6 +48,8 @@
                     case .hidden(_, let counted, let found):
                         hidden += counted
                         entries += found
+
+                    case .loosenings(_, let found): loosenings += found
                     }
                 }
             } catch {
@@ -72,7 +75,8 @@
                 uncounted: uncounted,
                 hops: hops,
                 hidden: hidden,
-                entries: entries
+                entries: entries,
+                loosenings: loosenings
             )
         }
 
@@ -309,6 +313,34 @@
                     break
                 }
             }
+            func loosened(_ finding: JSON) {
+                guard
+                    let repository = repository(finding),
+                    let commit = Git.Object.ID(rawValue: Swift.String(finding["commit"])),
+                    let line = Self.cardinal(finding["line"])
+                else { return }
+                let file = Swift.String(finding["file"])
+                let kind = Swift.String(finding["kind"])
+                guard !file.isEmpty, !kind.isEmpty else { return }
+                emit(
+                    .loosenings(
+                        repository,
+                        [
+                            .init(
+                                repository: repository,
+                                commit: commit,
+                                file: file,
+                                line: line,
+                                kind: kind,
+                                test: Swift.String(finding["test"]),
+                                named: Swift.Bool(finding["named"]) == true,
+                                run: run,
+                                at: at
+                            )
+                        ]
+                    )
+                )
+            }
 
             do throws(JSON.Error) {
                 var events = JSON.Span.Stream(span)
@@ -317,6 +349,8 @@
                     var state = Walk.start
                     if key == "results" {
                         while failure == nil, let element = try Self.element(&events, &state) { result(element) }
+                    } else if key == "expectations" {
+                        while failure == nil, let element = try Self.element(&events, &state) { loosened(element) }
                     } else if key == "lint", events.peek() == UInt8(ascii: "{") {
                         try events.expect(.objectStart)
                         while failure == nil, let member = try Self.key(&events) {

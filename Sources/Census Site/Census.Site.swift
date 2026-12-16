@@ -147,6 +147,17 @@
                         content: Census.HTML.Harness(harness)
                     )
                 },
+                loosenings: { application in
+                    let loosenings = try await application.run(on: pages)
+                    let input = application.input
+                    if json { return Self.copy(JSON(loosenings: loosenings)) }
+                    return Self.page(
+                        in: setting,
+                        title: input.repository.map { "Loosened tests of \($0.underlying)" } ?? "Loosened tests",
+                        copy: asked.copy,
+                        content: Census.HTML.Loosenings(loosenings)
+                    )
+                },
                 traits: { application in
                     let traits = try await application.run(on: pages)
                     let input = application.input

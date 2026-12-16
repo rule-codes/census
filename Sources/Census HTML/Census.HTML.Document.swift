@@ -50,6 +50,7 @@
             .init("Namesakes", to: Census.Pages.address(namesakes: nil)),
             .init("Shapes", to: Census.Pages.address(shapes: nil)),
             .init("Locks", to: Census.Pages.address(locks: nil)),
+            .init("Loosened tests", to: Census.Pages.address(loosenings: nil)),
             .init("Runs", to: Census.Pages.Page.runs.address),
             .init("Checks", to: Census.Pages.address(checks: nil)),
             .init("Lint", to: Census.Pages.address(lint: nil)),

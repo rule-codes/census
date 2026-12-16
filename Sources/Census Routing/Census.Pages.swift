@@ -57,6 +57,10 @@
             Page.harness(repository, tool).address
         }
 
+        public static func address(loosenings repository: Census.Repository.ID?) -> Swift.String {
+            Page.loosenings(repository).address
+        }
+
         public static func address(traits repository: Census.Repository.ID, run: Census.Run.ID? = nil) -> Swift.String {
             Page.traits(repository, run).address
         }

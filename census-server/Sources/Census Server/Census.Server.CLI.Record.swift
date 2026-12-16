@@ -62,7 +62,8 @@ extension Census.Server.CLI.Record {
                 --work holds plan.json and heads.json, and what each part wrote: results-*.jsonl, timing-*.json and \
                 toolchain-*.json, lint-*.jsonl from the lint, and allocations-*.jsonl, validate-*.jsonl, hops-*.jsonl, \
                 hidden-*.jsonl, readme-*.jsonl, interface-*.jsonl, coverage-*.jsonl, conformances-*.jsonl and settings-*.jsonl from the \
-                checks, one line per repository. --sweeps is a checkout of the branch sweeps. The \
+                checks, one line per repository, and expectations-*.jsonl, one line of `rule codes sweep expectations` \
+                per loosened test expectation, with the repository as name. --sweeps is a checkout of the branch sweeps. The \
                 record is written to records/<platform>/<time>-<run>.json there, under <platform>-probe for --probe, and \
                 state/<platform>.json takes the sweep's heads, its green repositories and what it linted; a probe changes \
                 no state, and a --partial sweep keeps the heads of the last whole one. --run is the address of the \
@@ -139,7 +140,8 @@ extension Census.Server.CLI.Record {
                 interface: try await each("interface-", ".jsonl"),
                 coverage: try await each("coverage-", ".jsonl"),
                 conformances: try await each("conformances-", ".jsonl"),
-                settings: try await each("settings-", ".jsonl")
+                settings: try await each("settings-", ".jsonl"),
+                expectations: try await each("expectations-", ".jsonl")
             )
             let file = "records/\(sweep.kind)/\(Self.stamp(now))-\(run.split(separator: "/").last.map(Swift.String.init) ?? "run").json"
             let record = JSON(record: sweep)

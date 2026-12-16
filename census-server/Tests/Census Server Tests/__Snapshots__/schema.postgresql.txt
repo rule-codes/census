@@ -183,6 +183,15 @@ column locks 006 type text NOT NULL
 column locks 007 reason text NOT NULL
 column locks 008 file text NOT NULL
 column locks 009 line integer NOT NULL
+column loosenings 001 repository text NOT NULL
+column loosenings 002 commit text NOT NULL
+column loosenings 003 file text NOT NULL
+column loosenings 004 line integer NOT NULL
+column loosenings 005 kind text NOT NULL
+column loosenings 006 test text NOT NULL
+column loosenings 007 named boolean NOT NULL
+column loosenings 008 run text NOT NULL
+column loosenings 009 at timestamp with time zone NOT NULL
 column packageDependencies 001 revision integer NOT NULL
 column packageDependencies 002 package text NOT NULL
 column packageDependencies 003 identity text NOT NULL
@@ -412,6 +421,8 @@ index lintRulesKey CREATE UNIQUE INDEX "lintRulesKey" ON public."lintRules" USIN
 index lintRulesRule CREATE INDEX "lintRulesRule" ON public."lintRules" USING btree (rule)
 index lintTotalsSweep CREATE INDEX "lintTotalsSweep" ON public."lintTotals" USING btree (sweep)
 index locksRevision CREATE INDEX "locksRevision" ON public.locks USING btree (revision)
+index looseningsAt CREATE INDEX "looseningsAt" ON public.loosenings USING btree (at)
+index looseningsKey CREATE UNIQUE INDEX "looseningsKey" ON public.loosenings USING btree (repository, commit, file, line, kind)
 index packageDependenciesKey CREATE UNIQUE INDEX "packageDependenciesKey" ON public."packageDependencies" USING btree (revision, package, identity)
 index packageDependenciesRepository CREATE INDEX "packageDependenciesRepository" ON public."packageDependencies" USING btree (repository)
 index packageTraitsKey CREATE UNIQUE INDEX "packageTraitsKey" ON public."packageTraits" USING btree (revision, package, name)
