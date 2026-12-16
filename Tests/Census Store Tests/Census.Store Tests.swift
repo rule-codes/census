@@ -5,6 +5,7 @@
     import Census_Store
     import Census_Test_Support
     import Git
+    import ISO_9075_Call_Level_Interface
     import GitHub
     import Package
     import Package_Manager_Model
@@ -57,6 +58,21 @@
             #expect(try await store.request([asked, asked]) == 1)
             #expect(try await store.request([asked]) == 0)
             #expect(try await store.requests() == [asked])
+        }
+
+        @Test func `a head's candidacy reads only the newest verdict of an older head on each kind`() async throws {
+            let store = Census.Store(try SQLite.Database())
+            try await store.install()
+            _ = try await store.ingest(Census.Run.Reading.sound)
+            let (repository, _) = try #require(try await store.heads().min { $0.key.underlying < $1.key.underlying })
+            _ = try await store.record(.invented(.linux, at: 100, checks: [(repository, .invented(77), .green)]))
+            _ = try await store.record(.invented(.linux, at: 200, checks: [(repository, .invented(78), .red)]))
+            let verdicts = try await store.database.read { connection throws(ISO.`9075`.Error) -> [Census.Check.Record] in
+                try Census.Check.Record.verdicts(of: [repository.underlying.lowercased()]).fetch.all(connection)
+            }
+            #expect(verdicts.map(\.head) == [Git.Object.ID.invented(78).rawValue])
+            let candidacy = try #require(try await store.candidacy(of: [repository]).first)
+            #expect(candidacy.refused.contains("linux: red at an older head"))
         }
 
         @Test func `the organization of a repository and a fork's proof and differences are kept`() async throws {

@@ -110,9 +110,21 @@
             Self.where { $0.head.in(heads) }
         }
 
-        public static func verdicts(of repositories: [String]) -> SQL::SQL.Where<Self> {
+        public static func verdicts(of repositories: [String]) -> SQL.Expression<Self> {
             let verdicts = Census.Check.State.allCases.filter(\.isVerdict).map(\.description)
-            return Self.where { $0.repository.in(repositories) && $0.state.in(verdicts) }
+            let held = Self.where { $0.repository.in(repositories) && $0.state.in(verdicts) }
+            return SQL.Expression(
+                SQL::SQL.With {
+                    held
+                        .group { ($0.repository, $0.kind) }
+                        .select { Census.Check.Latest.Columns(repository: $0.repository, kind: $0.kind, at: $0.at.max()) }
+                } query: {
+                    held.join(Census.Check.Latest.all) { row, latest in
+                        row.repository.eq(latest.repository) && row.kind.eq(latest.kind) && latest.at.is(row.at)
+                    }
+                    .select { row, _ in row }
+                }
+            )
         }
     }
 #endif

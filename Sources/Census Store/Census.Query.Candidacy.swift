@@ -37,13 +37,7 @@
                 try Census.Query.Proceeding().run(connection)
                 let named = chunk.map(\.name)
                 let headed = chunk.map(\.head)
-                let verdicts = try Census.Check.Record.verdicts(of: named).fetch.all(connection)
-                var newest: [Swift.String: Swift.Int64] = [:]
-                for row in verdicts {
-                    let key = "\(row.repository)\u{0}\(row.kind)"
-                    newest[key] = Swift.max(newest[key] ?? row.at.seconds, row.at.seconds)
-                }
-                let latest = verdicts.filter { newest["\($0.repository)\u{0}\($0.kind)"] == $0.at.seconds }
+                let latest = try Census.Check.Record.verdicts(of: named).fetch.all(connection)
                 let rows = try latest + Census.Check.Record.of(heads: headed).fetch.all(connection)
                 var seen: Swift.Set<Swift.String> = []
                 for row in rows where seen.insert("\(row.repository)\u{0}\(row.head)\u{0}\(row.kind)").inserted {
