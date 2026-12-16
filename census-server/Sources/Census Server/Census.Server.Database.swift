@@ -1,5 +1,6 @@
 public import Census
 import Environment
+import ISO_9945_Kernel_Identity
 public import Path
 public import PostgreSQL
 
@@ -49,9 +50,26 @@ extension Census.Server.Database {
     /// trusts the local user as it does on the socket.
     static func local(_ text: Swift.String) throws(Census.Server.Error) -> Swift.String {
         guard let range = text.firstRange(of: ":///") else { return text }
-        guard let user = Environment.read("USER"), !user.isEmpty else {
-            throw .configuration("\(text) names no user, and USER is not set")
-        }
+        let user = try Self.user()
         return text[..<range.lowerBound] + "://" + user + "@localhost/" + text[range.upperBound...]
+    }
+}
+
+extension Census.Server.Database {
+    /// The name of the user the process runs as: USER when it is set, or else the account name of the process's real
+    /// user id in the system's user database, as in a container that sets no USER.
+    static func user() throws(Census.Server.Error) -> Swift.String {
+        if let user = Environment.read("USER"), !user.isEmpty { return user }
+        let id = ISO.`9945`.Kernel.User.Real.id()
+        let entry: ISO.`9945`.Kernel.User.Database.Entry?
+        do throws(ISO.`9945`.Kernel.User.Database.Error) {
+            entry = try ISO.`9945`.Kernel.User.Database.find(uid: id)
+        } catch {
+            throw .configuration("USER is not set, and the user database cannot be read: \(error)")
+        }
+        guard let name = entry?.name, !name.isEmpty else {
+            throw .configuration("USER is not set, and the user database names no user \(id)")
+        }
+        return name
     }
 }

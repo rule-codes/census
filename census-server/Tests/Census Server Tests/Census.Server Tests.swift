@@ -16,6 +16,7 @@ import HTTP_Router
 import HTTP_Router_Interface
 import IETF_RFC_9110
 import ISO_9075_Call_Level_Interface
+import ISO_9945_Kernel_Identity
 import JSON
 import Path
 import PostgreSQL
@@ -37,7 +38,8 @@ import Time
     }
 
     @Test func `a URL without a host names the server on this machine, as the user the process runs as`() throws {
-        let user = try #require(Environment.read("USER"))
+        let account = try ISO.`9945`.Kernel.User.Database.find(uid: ISO.`9945`.Kernel.User.Real.id())?.name
+        let user = try #require(Environment.read("USER").flatMap { $0.isEmpty ? nil : $0 } ?? account)
         let expected = PostgreSQL.Configuration(host: "localhost", user: user, database: "census")
         #expect(try Census.Server.Database("postgres:///census", password: nil) == .postgreSQL(expected))
     }
