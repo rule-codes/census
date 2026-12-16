@@ -21,6 +21,8 @@
             var repositories = Swift.Set(sweep.gates.filter { $0.kind == .allocations }.map { $0.repository.underlying.lowercased() })
             repositories.formUnion(sweep.counts.map { $0.repository.underlying.lowercased() })
             repositories.formUnion(sweep.uncounted.map { $0.repository.underlying.lowercased() })
+            let countsOf = Swift.Dictionary(grouping: sweep.counts) { $0.repository.underlying.lowercased() }
+            let uncountedOf = Swift.Dictionary(grouping: sweep.uncounted) { $0.repository.underlying.lowercased() }
             for repository in repositories.sorted() {
                 try Census.Query.Proceeding().run(connection)
                 let counted = try Census.Allocation.Count.Record.latest(of: repository).fetch.one(connection).flatMap { $0 }
@@ -31,11 +33,11 @@
                 try Census.Allocation.Count.Record.removal(of: repository).execute(connection)
                 try Census.Allocation.Uncounted.Record.removal(of: repository).execute(connection)
                 try Census.Query.Storing(
-                    sweep.counts.filter { $0.repository.underlying.lowercased() == repository }.map(Census.Allocation.Count.Record.init)
+                    (countsOf[repository] ?? []).map(Census.Allocation.Count.Record.init)
                 )
                 .run(connection)
                 try Census.Query.Storing(
-                    sweep.uncounted.filter { $0.repository.underlying.lowercased() == repository }.map(Census.Allocation.Uncounted.Record.init)
+                    (uncountedOf[repository] ?? []).map(Census.Allocation.Uncounted.Record.init)
                 )
                 .run(connection)
             }

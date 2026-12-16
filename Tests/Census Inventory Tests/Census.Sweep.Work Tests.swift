@@ -89,6 +89,16 @@
             #expect(sweep.lint.filter(\.measured).map(\.findings) == [5, 2, 0])
         }
 
+        @Test func `a record whose members come in any order reads as the same sweep`() throws {
+            let record = JSON(record: try Self.work())
+            let members = try #require(record.object).map { ($0.key, $0.value) }
+            let reversed = JSON.object(members.reversed())
+            let forward = try Census.Sweep(parsing: Array(record.serialize().utf8), organization: "stack")
+            let backward = try Census.Sweep(parsing: Array(reversed.serialize().utf8), organization: "stack")
+            #expect(backward == forward)
+            #expect(backward.lint.filter(\.measured).map(\.findings) == [5, 2, 0])
+        }
+
         @Test func `the state takes the heads, the green repositories and the lint, and keeps what it held`() throws {
             let held = try JSON.parse(#"{"heads": {"old": "1"}, "green": {"old": {"sha": "1", "run": "r0"}}, "record": "x"}"#)
             let state = JSON(state: held, after: try Self.work(), record: "records/linux/a.json")

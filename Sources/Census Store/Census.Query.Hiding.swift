@@ -20,6 +20,8 @@
         public func run(_ connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable) throws(ISO.`9075`.Error) {
             var repositories = Swift.Set(sweep.gates.filter { $0.kind == .hidden }.map { $0.repository.underlying.lowercased() })
             repositories.formUnion(sweep.hidden.map { $0.repository.underlying.lowercased() })
+            let hiddenOf = Swift.Dictionary(grouping: sweep.hidden) { $0.repository.underlying.lowercased() }
+            let entriesOf = Swift.Dictionary(grouping: sweep.entries) { $0.repository.underlying.lowercased() }
             for repository in repositories.sorted() {
                 try Census.Query.Proceeding().run(connection)
                 let counted = try Census.Hidden.Count.Record.latest(of: repository).fetch.one(connection).flatMap { $0 }
@@ -29,11 +31,11 @@
                 try Census.Hidden.Count.Record.removal(of: repository).execute(connection)
                 try Census.Hidden.Entry.Record.removal(of: repository).execute(connection)
                 try Census.Query.Storing(
-                    sweep.hidden.filter { $0.repository.underlying.lowercased() == repository }.map(Census.Hidden.Count.Record.init)
+                    (hiddenOf[repository] ?? []).map(Census.Hidden.Count.Record.init)
                 )
                 .run(connection)
                 try Census.Query.Storing(
-                    sweep.entries.filter { $0.repository.underlying.lowercased() == repository }.map(Census.Hidden.Entry.Record.init)
+                    (entriesOf[repository] ?? []).map(Census.Hidden.Entry.Record.init)
                 )
                 .run(connection)
             }
