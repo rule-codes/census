@@ -17,12 +17,16 @@ extension Census.Server {
 }
 
 extension Census.Server.Session {
-    public init(_ database: Census.Server.Database) async throws(Census.Server.Error) {
+    public init(
+        _ database: Census.Server.Database,
+        statements: Census.Server.Statements = .init(),
+        say: @escaping @Sendable (Swift.String) -> Swift.Void = { _ in }
+    ) async throws(Census.Server.Error) {
         switch database {
         case .postgreSQL(let configuration):
             let opened: PostgreSQL.Database
             do throws(PostgreSQL.Error) {
-                opened = try PostgreSQL.Database(configuration: configuration)
+                opened = try PostgreSQL.Database(configuration: configuration, observer: statements.observer(say))
             } catch {
                 throw .database("\(error)")
             }
@@ -223,7 +227,6 @@ extension Census.Server.Session {
         on database: Database
     ) async throws(Census.Server.Error) -> Cardinal {
         do throws(ISO.`9075`.Error) {
-            // The command ends at once and no server request waits on it: it derives what its write changed itself.
             let placed = try await Census.Store(database).place(listing)
             _ = try await Census.Store(database).derive()
             return placed
