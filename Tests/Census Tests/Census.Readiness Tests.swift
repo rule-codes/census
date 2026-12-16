@@ -26,7 +26,7 @@ import Time
 
     @Test func `a repository whose every gate holds at its head is ready`() {
         var checks = Self.green.filter { $0.kind != .windows && $0.kind != .allocations }
-        checks += [Self.check(.windows, .excepted), Self.check(.allocations, .excepted)]
+        checks += [Self.check(.windows, .offplatform), Self.check(.allocations, .empty)]
         let readiness = Census.Readiness(repository: "invented/alpha", head: Self.head, checks: checks, lint: Self.clean)
         #expect(readiness.missing == [])
         #expect(readiness.isReady)

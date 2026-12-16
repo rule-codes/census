@@ -30,6 +30,7 @@ extension Census.Repository.Statement {
             case .proof: stated.proof = values.proof
             case .differences: stated.differences = values.differences
             case .tagged: stated.tagged = values.tagged
+            case .exceptions: stated.exceptions = values.exceptions
             }
         }
         self = stated

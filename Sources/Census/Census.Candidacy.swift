@@ -34,7 +34,8 @@ extension Census.Candidacy {
         repository: Census.Repository.ID,
         head: Git.Object.ID?,
         checks: [Census.Check],
-        lint: [Census.Lint]
+        lint: [Census.Lint],
+        exceptions: [Census.Exception.Held] = []
     ) {
         guard let head else {
             self.init(repository: repository, head: nil, stale: [], refused: ["no head read"])
@@ -58,19 +59,20 @@ extension Census.Candidacy {
         }
         var stale: [Census.Check.Kind] = []
         for kind in Census.Check.Kind.allCases where kind.isGate {
-            let allowed: Set<Census.Check.State> = kind == .validate ? [.green] : [.green, .excepted]
             if let state = current[kind] {
-                if !allowed.contains(state) { refused.append("\(kind): \(state)") }
+                if let reason = Census.Check.State.refusal(of: state, kind: kind, repository: repository, exceptions: exceptions) {
+                    refused.append("\(kind): \(reason)")
+                }
                 continue
             }
             guard let latest = older[kind] else {
                 refused.append("\(kind): no check")
                 continue
             }
-            if allowed.contains(latest.state) {
-                stale.append(kind)
+            if let reason = Census.Check.State.refusal(of: latest.state, kind: kind, repository: repository, exceptions: exceptions) {
+                refused.append("\(kind): \(reason) at an older head")
             } else {
-                refused.append("\(kind): \(latest.state) at an older head")
+                stale.append(kind)
             }
         }
         self.init(repository: repository, head: head, stale: stale, refused: refused)

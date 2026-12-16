@@ -22,7 +22,8 @@
                     census_worklist is what there is to do, package by package, and for one repository also its latest \
                     checks and lint counts; census_findings what each rule finds; census_runs the runs stored. Every \
                     answer of these is the latest run unless a run number is given. census_checks is the latest check \
-                    of each repository on each kind of build (green, red or excepted), and census_lint the latest \
+                    of each repository on each kind of build (green, red, excepted, empty: nothing to judge, or \
+                    offplatform: the package is not for that platform), and census_lint the latest \
                     count of each lint tool's findings in each repository, both as the sweeps recorded them; a tool \
                     that could not measure a repository is unmeasured and has no count. census_rules is the lint by \
                     rule: the fleet's totals, a repository's counts, or the repositories that hold one rule. \
@@ -41,13 +42,15 @@
                     local, global storage, the clock, randomness, the environment, files, the network, other \
                     processes), and for one repository each function where such a dependency comes in, with its lines. \
                     census_ready says whether each repository is ready for its tag at the head the \
-                    census read last, and names what is missing: lint findings, a platform check that is not green or \
-                    excepted, validate not green, allocations not green or excepted. census_results is every result kept \
+                    census read last, and names what is missing: lint findings, a check that does not pass, validate not green; it lists the \
+                    repository's exceptions with their issues. A check passes when it is green, empty or offplatform, \
+                    or excepted while an exception whose issue is open excepts it; an excepted check with no such \
+                    exception is missing as an exception without an open issue. census_results is every result kept \
                     of one repository: those of the newest 10 sweeps of each kind and its latest of each kind, with \
                     its reason, tests and test seconds; census_days its \
                     daily summaries over 90 days. census_catalogue is the fleet's libraries, by class, each with its \
                     class, its depth, its products, what it takes and what takes it; census_package is one of them; \
-                    census_status is what the latest checks found, kind by kind. census_placement is census's \
+                    census_status is what the latest checks found, kind by kind, and every exception with its issue. census_placement is census's \
                     inventory of each public repository: where it is held, its class, the family of its README, its \
                     platforms, Embedded target, a fork's upstream and the version it matches, how its CI runs, and its depth. \
                     census_thinning surfaces top-layer thinning opportunities: top-heavy downstream repositories (leaves, \
@@ -158,7 +161,11 @@
                     guard let repository = Self.text(arguments["repository"]) else { throw .unreadable("repository is not given") }
                     return .entry(.init(repository: Census.Repository.ID(repository)))
                 },
-                Self.tool("census_status", "How the catalogue's libraries stand at their latest checks, platform by platform, and how many items the work list holds.", []) {
+                Self.tool(
+                    "census_status",
+                    "How the catalogue's libraries stand at their latest checks, platform by platform (excepted counted with those of them no exception with an open issue excepts, empty and offplatform apart), every exception with its issue, and how many items the work list holds.",
+                    []
+                ) {
                     _ throws(Refusal) in
                     .status(.init())
                 },
@@ -239,7 +246,7 @@
                 },
                 Self.tool(
                     "census_ready",
-                    "Whether each repository is ready for its tag at the head the census read last, and what is missing: lint findings, platform checks, validate and allocations.",
+                    "Whether each repository is ready for its tag at the head the census read last, what is missing (lint findings, platform checks, validate and allocations; an excepted check without an exception whose issue is open), and its exceptions with their issues.",
                     [repository]
                 ) { arguments throws(Refusal) in
                     .ready(.init(repository: Self.text(arguments["repository"]).map { Census.Repository.ID($0) }))
@@ -430,6 +437,31 @@
                         ("upstream-passing", .object([("type", "integer"), ("description", "How many of them passed.")])),
                         ("differences", .object([("type", "array"), ("items", word), ("description", "The accepted differences a fork's README lists, one text each; census fork reads them.")])),
                         (
+                            "exceptions",
+                            .object([
+                                ("type", "array"),
+                                (
+                                    "items",
+                                    .object([
+                                        ("type", "object"),
+                                        ("required", .array(["kind", "issue", "who"])),
+                                        (
+                                            "properties",
+                                            .object([
+                                                ("kind", .object([("type", "string"), ("enum", .array(Census.Check.Kind.allCases.map { .string($0.description) }))])),
+                                                ("issue", .object([("type", "string"), ("description", "The open issue whose work ends the exception, as owner/name#number.")])),
+                                                ("who", .object([("type", "string"), ("description", "Who states the exception.")])),
+                                            ])
+                                        ),
+                                    ])
+                                ),
+                                (
+                                    "description",
+                                    "The repository's exceptions, the whole list: each excepts it from one kind of check while its issue is open. An excepted check passes only with one. Empty when it has none."
+                                ),
+                            ])
+                        ),
+                        (
                             "tagged",
                             .object([
                                 ("type", "array"), ("items", word),
@@ -454,7 +486,7 @@
             return MCP.Server.Tool(
                 name: "census_state",
                 description:
-                    "States what census's inventory holds of repositories: each one's class, README family, platforms, Embedded target, a fork's upstream, the version it matches, its upstream's newest version, the counts of its upstream's tests and its accepted differences, a fork's tags on its upstream's history, the organization it belongs in, whether it is a platform package, and how its CI runs. Each field a row names takes its value; each field it does not name keeps what was stated of it. A field named as null, an empty text or an empty list clears it. A repository the inventory does not hold yet needs its visibility and whether it is archived; a renamed one needs the name it had instead (formerly), and keeps its one row.",
+                    "States what census's inventory holds of repositories: each one's class, README family, platforms, Embedded target, a fork's upstream, the version it matches, its upstream's newest version, the counts of its upstream's tests and its accepted differences, a fork's tags on its upstream's history, the organization it belongs in, whether it is a platform package, how its CI runs, and its exceptions, each from one kind of check with the open issue that ends it. Each field a row names takes its value; each field it does not name keeps what was stated of it. A field named as null, an empty text or an empty list clears it. A repository the inventory does not hold yet needs its visibility and whether it is archived; a renamed one needs the name it had instead (formerly), and keeps its one row.",
                 input: .object([
                     ("type", "object"),
                     ("required", .array(["repositories"])),

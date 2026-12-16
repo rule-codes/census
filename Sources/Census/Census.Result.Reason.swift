@@ -20,7 +20,7 @@ extension Census.Result.Reason {
     public init?(state: Census.Check.State, detail: String) {
         func says(_ words: String...) -> Bool { words.contains { detail.contains($0) } }
         switch state {
-        case .green, .excepted:
+        case .green, .excepted, .empty, .offplatform:
             return nil
 
         case .notbuilt:

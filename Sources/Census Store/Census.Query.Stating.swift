@@ -85,7 +85,12 @@
                     unplaced.append(repository.description)
                     continue
                 }
-                let statement = Census.Repository.Statement(stated, changing: change)
+                var statement = Census.Repository.Statement(stated, changing: change)
+                statement.exceptions = statement.exceptions.map { exception in
+                    if exception.at != nil { return exception }
+                    let held = stated.exceptions.first { $0.kind == exception.kind && $0.issue == exception.issue && $0.who == exception.who }
+                    return exception.at(held?.at ?? at)
+                }
                 if statement.class == nil { unclassed.append(repository) }
                 held.rows[key] = Census.Placement.Record(
                     Census.Placement(

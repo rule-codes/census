@@ -34,6 +34,10 @@
             #expect(violations == [])
         }
 
+        @Test func `an excepted check passes only with an exception whose issue is open, on SQLite`() async throws {
+            #expect(try await Census.Laws.exceptions(on: try SQLite.Database()) == [])
+        }
+
         @Test func `a head is a candidate from the verdicts of an older head, and a check is asked of a head once`() async throws {
             let store = Census.Store(try SQLite.Database())
             try await store.install()

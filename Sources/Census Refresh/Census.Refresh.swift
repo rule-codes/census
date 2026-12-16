@@ -90,6 +90,7 @@
                 group.addTask {
                     while !Task.isCancelled {
                         await self.list()
+                        await self.issues()
                         await self.derive()
                         do { try await clock.sleep(for: interval) } catch { return }
                     }
@@ -425,6 +426,60 @@
             signal.yield()
         }
 
+        func issues() async {
+            let held: [Census.Exception.Held]
+            do throws(ISO.`9075`.Error) {
+                held = try await Self.exceptions(on: database)
+            } catch {
+                say("census: the exceptions could not be read: \(error)")
+                return
+            }
+            var asked: [Census.Exception.Issue] = []
+            for issue in held.map(\.exception.issue) where !asked.contains(issue) { asked.append(issue) }
+            guard !asked.isEmpty else { return }
+            let read = await Self.issues(asked, of: source, say: say)
+            do throws(ISO.`9075`.Error) {
+                _ = try await Self.issues(read, at: now(), on: database)
+            } catch {
+                say("census: the states of \(read.count) issues could not be kept: \(error)")
+            }
+        }
+
+        static func issues(
+            _ issues: [Census.Exception.Issue],
+            of source: Source,
+            say: @Sendable (Swift.String) -> Void
+        ) async -> [(Census.Exception.Issue, GitHub.Issue.State)] {
+            let github: GitHub.API
+            do throws(Census.Refresh.Failure) {
+                github = try source.api { reason in .issues(reason) }
+            } catch {
+                say("census: the issues of exceptions could not be read: \(error)")
+                return []
+            }
+            var read: [(Census.Exception.Issue, GitHub.Issue.State)] = []
+            for issue in issues {
+                do throws(GitHub.Failure) {
+                    read.append((issue, try await github.issues.read(issue.repository, number: issue.number.underlying).state))
+                } catch {
+                    say("census: issue \(issue) could not be read: \(Self.text(error, reading: "issue \(issue)"))")
+                }
+            }
+            return read
+        }
+
+        static func exceptions<Database: ISO.`9075`.Database>(on database: Database) async throws(ISO.`9075`.Error) -> [Census.Exception.Held] {
+            try await Census.Store(database).exceptions()
+        }
+
+        static func issues<Database: ISO.`9075`.Database>(
+            _ states: [(Census.Exception.Issue, GitHub.Issue.State)],
+            at: Time.Instant,
+            on database: Database
+        ) async throws(ISO.`9075`.Error) -> Swift.Int {
+            try await Census.Store(database).issues(states, at: at)
+        }
+
         func start() async {
             do throws(Census.Refresh.Failure) {
                 if try await Self.waits(source) {
@@ -706,7 +761,7 @@
                 case .refused(let reason):
                     return Self.json(.init(422), .object([("error", .string(reason))]))
 
-                case .listing, .start, .database:
+                case .listing, .start, .database, .issues:
                     return Self.json(.serviceUnavailable, .object([("error", .string("the census could not be written just now"))]))
                 }
             }

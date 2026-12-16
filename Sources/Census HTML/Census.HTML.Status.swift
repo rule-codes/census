@@ -11,6 +11,7 @@
             let table: Table
             let classes: Table
             let depths: Table
+            let exceptions: Table
 
             public init(_ status: Census.Status, catalogue: Census.Catalogue = .init([])) {
                 self.status = status
@@ -37,18 +38,32 @@
                     numbers: [2, 3, 4, 5]
                 )
                 table = Table(
-                    heads: ["Check", "Green", "Red", "Excepted", "Not checked"],
+                    heads: ["Check", "Green", "Red", "Excepted", "Excepted without an open issue", "Empty", "Off platform", "Not checked"],
                     rows: status.platforms.map { platform in
                         Row(
                             cells: [
                                 platform.kind.description, Self.number(platform.green), Self.number(platform.red),
-                                Self.number(platform.excepted),
+                                Self.number(platform.excepted), Self.number(platform.unexcepted),
+                                Self.number(platform.empty), Self.number(platform.offplatform),
                                 Self.number(platform.unchecked),
                             ],
                             link: (0, Census.Pages.address(checks: nil, kind: platform.kind))
                         )
                     },
-                    numbers: [1, 2, 3, 4]
+                    numbers: [1, 2, 3, 4, 5, 6, 7]
+                )
+                exceptions = Table(
+                    heads: ["Repository", "Check", "Issue", "Issue state", "Who"],
+                    rows: status.exceptions.map { held in
+                        Row(
+                            cells: [
+                                held.repository.underlying, held.exception.kind.description, held.exception.issue.description,
+                                held.state.map { "\($0)" } ?? "not read", held.exception.who,
+                            ],
+                            link: (0, Census.Pages.address(entry: held.repository))
+                        )
+                    },
+                    numbers: []
                 )
             }
         }
@@ -71,9 +86,16 @@
                 table
             }
             HTML.p {
-                "Excepted means the package itself states that it is not built that way. What is still to do is on the "
+                "Excepted counts only while an exception whose issue is open excepts the package; the issue is the work that ends it. "
+                "Empty means the check had nothing to judge; off platform, that the package is not for that platform. What is still to do is on the "
                 HTML.a(href: .init(value: Census.Pages.address(worklist: nil))) { "work list" }
                 ": \(Self.number(status.work)) items."
+            }
+            HTML.h2 { "Exceptions" }
+            if status.exceptions.isEmpty {
+                HTML.p { "No exception is held." }
+            } else {
+                exceptions
             }
             HTML.h2 { "Classes" }
             classes

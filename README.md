@@ -175,11 +175,19 @@ A sweep is one workflow run that builds and tests every repository of the fleet 
 `macos`, `windows`, `embedded`, `linux-release`, `linux-default`), and on some Linux sweeps counts each repository's
 lint findings. `Census.Refresh.swept(_:)` takes its record (`Census.Sweep(parsing:organization:)` reads it, naming
 each repository under the control organization) and `Census.Store.record(_:)` keeps a check per repository, head
-and kind (green, red, excepted, notbuilt or notrun), and a measured lint count per repository, head and tool, the
-repository lowercased. A row is replaced by a sweep that finished at the same time or later, and kept against an earlier
-one; a `notbuilt` or `notrun` check, which says nothing of the head, never replaces a green, red or excepted one, and is
-always replaced by one. So records may arrive in any order and one sent twice changes nothing. A check's `since` is when
-its present state began. A record that names a private repository is stored like any other; the public pages leave it
+and kind (green, red, excepted, empty, offplatform, notbuilt or notrun), and a measured lint count per repository, head
+and tool, the repository lowercased. `empty` says the check had nothing to judge, and `offplatform` that the package is
+not for the check's platform: both pass, and neither is an exception. A row is replaced by a sweep that finished at the
+same time or later, and kept against an earlier one; a `notbuilt` or `notrun` check, which says nothing of the head,
+never replaces a verdict, and is always replaced by one. So records may arrive in any order and one sent twice changes
+nothing. A check's `since` is when its present state began.
+
+An exception is held only with an open issue that ends it. `census_state` states a repository's exceptions, each a kind
+of check, an issue (`owner/name#number`) and who states it, with the time it was stated (`Census.Exception`). The server
+reads the state of each exception's issue from GitHub on its timer and keeps it. An `excepted` check passes readiness
+and candidacy only while an exception of that repository and kind has an issue GitHub last read as open; otherwise it
+is missing as an exception without an open issue. `census_status` counts those apart, and it and `census_ready` list
+each exception with its issue. A record that names a private repository is stored like any other; the public pages leave it
 out.
 
 `Census Refresh` keeps a server's census fresh, and reads no repository itself: reading needs git, a Swift

@@ -58,7 +58,7 @@ extension Census.Signal {
                 }
             }
 
-        case .excepted, .notrun:
+        case .excepted, .empty, .offplatform, .notrun:
             break
         }
         var greens: Set<Git.Object.ID> = []

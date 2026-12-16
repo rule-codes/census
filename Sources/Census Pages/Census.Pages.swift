@@ -233,8 +233,11 @@
                     let catalogue = try await Self.catalogue(on: database, hiding: hidden)
                     let listed = Swift.Set(catalogue.entries.map { $0.repository.underlying.lowercased() })
                     let checks: [Census.Check]
+                    let exceptions: [Census.Exception.Held]
                     do throws(ISO.`9075`.Error) {
                         checks = try await Census.Store(database).checks(repository: nil, kind: nil, state: nil)
+                            .filter { listed.contains($0.repository.underlying.lowercased()) }
+                        exceptions = try await Census.Store(database).exceptions()
                             .filter { listed.contains($0.repository.underlying.lowercased()) }
                     } catch {
                         throw .unreadable
@@ -242,7 +245,7 @@
                     let (findings, depths) = try await Self.worklist(on: database, in: nil, hiding: hidden)
                     let signals = try await Self.signals(on: database, of: nil, hiding: hidden)
                     let work = Cardinal(Swift.UInt(Census.Worklist(findings, signals: signals, depths: depths).items.count))
-                    return Census.Status(packages: Cardinal(Swift.UInt(catalogue.entries.count)), checks: checks, work: work)
+                    return Census.Status(packages: Cardinal(Swift.UInt(catalogue.entries.count)), checks: checks, exceptions: exceptions, work: work)
                 },
                 placement: { input throws(Census.Absence) in
                     let hidden = try await Self.hidden(on: database, showing: visibilities)

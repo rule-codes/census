@@ -82,11 +82,13 @@
             if !page.rawChecks.isEmpty {
                 let green = page.rawChecks.count { $0.state == .green }
                 let red = page.rawChecks.count { $0.state == .red }
-                let excepted = page.rawChecks.count { $0.state == .excepted }
                 var states: [Swift.String] = []
                 if green > 0 { states.append("\(green) green") }
                 if red > 0 { states.append("\(red) red") }
-                if excepted > 0 { states.append("\(excepted) excepted") }
+                for state in [Census.Check.State.excepted, .empty, .offplatform] {
+                    let count = page.rawChecks.count { $0.state == state }
+                    if count > 0 { states.append("\(count) \(state)") }
+                }
                 if !states.isEmpty { parts.append("Checks: " + states.joined(separator: ", ")) }
             }
             if let statement = page.placement?.statement {

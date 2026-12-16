@@ -50,7 +50,7 @@
     extension Census.Inventory.Report {
         static func state(of report: Self) throws(Census.Inventory.Error) -> Census.Check.State {
             guard let state = Census.Check.State(rawValue: Swift.String(report.package["state"])), state.isVerdict else {
-                throw .report("the package's state is not green, red or excepted")
+                throw .report("the package's state is not green, red, excepted, empty or offplatform")
             }
             return state
         }

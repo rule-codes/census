@@ -39,9 +39,16 @@
                     lint[count.repository.underlying.lowercased(), default: []].append(count)
                 }
             }
+            let exceptions = try Census.Query.Exceptions().run(connection)
             return repositories.map { repository in
                 let key = repository.underlying.lowercased()
-                return Census.Readiness(repository: repository, head: heads[key], checks: checks[key] ?? [], lint: lint[key] ?? [])
+                return Census.Readiness(
+                    repository: repository,
+                    head: heads[key],
+                    checks: checks[key] ?? [],
+                    lint: lint[key] ?? [],
+                    exceptions: exceptions.filter { $0.repository.underlying.lowercased() == key }
+                )
             }
         }
     }

@@ -323,6 +323,14 @@
             try await Self.read(self, Census.Query.Allocations(repository: repository))
         }
 
+        public func exceptions() async throws(ISO.`9075`.Error) -> [Census.Exception.Held] {
+            try await Self.read(self, Census.Query.Exceptions())
+        }
+
+        public func issues(_ states: [(Census.Exception.Issue, GitHub.Issue.State)], at: Time.Instant) async throws(ISO.`9075`.Error) -> Swift.Int {
+            try await Self.write(self, Census.Query.Issuing(states, at: at))
+        }
+
         public func readiness(of repositories: [Census.Repository.ID]) async throws(ISO.`9075`.Error) -> [Census.Readiness] {
             try await Self.read(self, Census.Query.Readiness(of: repositories))
         }

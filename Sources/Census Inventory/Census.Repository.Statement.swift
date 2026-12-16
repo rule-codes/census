@@ -3,6 +3,7 @@
     public import Census
     public import GitHub
     public import JSON
+    import Time
 
     extension Census.Repository.Statement {
         public init(_ row: JSON, of repository: GitHub.Repository.Slug) throws(Census.Inventory.Error) {
@@ -55,6 +56,26 @@
                 }
                 tagged = listed.map { Swift.String($0) }
             }
+            var exceptions: [Census.Exception] = []
+            if !row["exceptions"].isNull {
+                guard let listed = row["exceptions"].array else {
+                    throw .placement("\(repository) states exceptions that are no list")
+                }
+                for item in listed {
+                    guard let kind = Census.Check.Kind(rawValue: Swift.String(item["kind"])) else {
+                        throw .placement("\(repository) states an exception from a kind of check this census does not know")
+                    }
+                    guard let issue = Census.Exception.Issue(Swift.String(item["issue"])) else {
+                        throw .placement("\(repository) states an exception whose issue is no owner/name#number")
+                    }
+                    let who = item["who"].isString ? Swift.String(item["who"]) : ""
+                    guard !who.isEmpty else {
+                        throw .placement("\(repository) states an exception that does not say who states it")
+                    }
+                    let at = Swift.Int(item["at"]).map { Time.Instant(secondsSinceUnixEpoch: Swift.Int64($0)) }
+                    exceptions.append(.init(kind: kind, issue: issue, who: who, at: at))
+                }
+            }
             self.init(
                 class: stated,
                 readme: text("readme"),
@@ -69,7 +90,8 @@
                 platform: platform,
                 proof: proof,
                 differences: differences,
-                tagged: tagged
+                tagged: tagged,
+                exceptions: exceptions
             )
         }
     }

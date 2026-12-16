@@ -13,14 +13,16 @@
             public init(_ ready: [Census.Readiness]) {
                 summary =
                     Swift.String(ready.count(where: \.isReady)) + " of " + Swift.String(ready.count)
-                    + " repositories are ready: at the head the census read last, their lint finds nothing, every platform check is green or excepted, validate is green and allocations green or excepted."
+                    + " repositories are ready: at the head the census read last, their lint finds nothing, every platform check and allocations pass, and validate is green. A check passes when it is green, empty or off platform, or excepted while an exception whose issue is open excepts it."
                 table = Table(
-                    heads: ["Repository", "Ready", "Head", "Missing"],
+                    heads: ["Repository", "Ready", "Head", "Missing", "Exceptions"],
                     rows: ready.map { readiness in
                         Row(
                             cells: [
                                 readiness.repository.underlying, readiness.isReady ? "yes" : "no", readiness.head?.description ?? "",
                                 readiness.missing.joined(separator: "; "),
+                                readiness.exceptions.map { "\($0.exception.kind): \($0.exception.issue) (\($0.state.map { "\($0)" } ?? "not read"))" }
+                                    .joined(separator: "; "),
                             ],
                             link: (0, Census.Pages.address(worklist: readiness.repository))
                         )

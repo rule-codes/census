@@ -8,6 +8,7 @@
             case document(Swift.String)
             case refused(Swift.String)
             case database(Swift.String)
+            case issues(Swift.String)
         }
     }
 #endif

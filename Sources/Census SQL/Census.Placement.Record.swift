@@ -31,6 +31,7 @@
             public let passing: Int?
             public let differences: String?
             public let tagged: String?
+            public let exceptions: String?
             public let at: Time.Instant
 
             public init(_ placement: Census.Placement, at: Time.Instant) {
@@ -55,6 +56,7 @@
                 passing = statement.proof.map { Int(clamping: $0.passing) }
                 differences = statement.differences.map { JSON.array($0.map(JSON.string)).serialize() }
                 tagged = statement.tagged.map { JSON.array($0.map(JSON.string)).serialize() }
+                exceptions = statement.exceptions.isEmpty ? nil : JSON.array(statement.exceptions.map(JSON.init(stored:))).serialize()
                 self.at = at
             }
         }
@@ -88,6 +90,14 @@
                     return nil
                 }
             }
+            var exceptions: [Census.Exception] = []
+            if let text = record.exceptions {
+                do throws(JSON.Error) {
+                    exceptions = (try JSON.parse(text).array ?? []).compactMap(Census.Exception.init(stored:))
+                } catch {
+                    return nil
+                }
+            }
             self.init(
                 repository: GitHub.Repository.Slug(owner: .init(record.owner), name: .init(record.name)),
                 visibility: visibility,
@@ -107,9 +117,31 @@
                     platform: record.platform,
                     proof: proof,
                     differences: differences,
-                    tagged: tagged
+                    tagged: tagged,
+                    exceptions: exceptions
                 )
             )
+        }
+    }
+
+    extension JSON {
+        init(stored exception: Census.Exception) {
+            self = .object([
+                ("kind", .string(exception.kind.rawValue)),
+                ("issue", .string(exception.issue.description)),
+                ("who", .string(exception.who)),
+                ("at", exception.at.map { .number(Int(clamping: $0.seconds)) } ?? .null),
+            ])
+        }
+    }
+
+    extension Census.Exception {
+        init?(stored json: JSON) {
+            guard
+                let kind = Census.Check.Kind(rawValue: String(json["kind"])),
+                let issue = Census.Exception.Issue(String(json["issue"]))
+            else { return nil }
+            self.init(kind: kind, issue: issue, who: String(json["who"]), at: Int(json["at"]).map { Time.Instant(secondsSinceUnixEpoch: Int64($0)) })
         }
     }
 

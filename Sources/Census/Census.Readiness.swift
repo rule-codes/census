@@ -8,12 +8,14 @@ extension Census {
         public let repository: Census.Repository.ID
         public let head: Git.Object.ID?
         public let missing: [String]
+        public let exceptions: [Census.Exception.Held]
         public let isReady: Bool
 
-        public init(repository: Census.Repository.ID, head: Git.Object.ID?, missing: [String]) {
+        public init(repository: Census.Repository.ID, head: Git.Object.ID?, missing: [String], exceptions: [Census.Exception.Held] = []) {
             self.repository = repository
             self.head = head
             self.missing = missing
+            self.exceptions = exceptions
             self.isReady = head != nil && missing.isEmpty
         }
     }
@@ -24,10 +26,13 @@ extension Census.Readiness {
         repository: Census.Repository.ID,
         head: Git.Object.ID?,
         checks: [Census.Check],
-        lint: [Census.Lint]
+        lint: [Census.Lint],
+        exceptions: [Census.Exception.Held] = []
     ) {
+        let key = repository.underlying.lowercased()
+        let exceptions = exceptions.filter { $0.repository.underlying.lowercased() == key }
         guard let head else {
-            self.init(repository: repository, head: nil, missing: ["no head read"])
+            self.init(repository: repository, head: nil, missing: ["no head read"], exceptions: exceptions)
             return
         }
         var missing: [String] = []
@@ -47,13 +52,30 @@ extension Census.Readiness {
             states[check.kind] = check.state
         }
         for kind in Census.Check.Kind.allCases where kind.isGate {
-            let allowed: Set<Census.Check.State> = kind == .validate ? [.green] : [.green, .excepted]
             guard let state = states[kind] else {
                 missing.append("\(kind): no check")
                 continue
             }
-            if !allowed.contains(state) { missing.append("\(kind): \(state)") }
+            if let reason = Census.Check.State.refusal(of: state, kind: kind, repository: repository, exceptions: exceptions) {
+                missing.append("\(kind): \(reason)")
+            }
         }
-        self.init(repository: repository, head: head, missing: missing)
+        self.init(repository: repository, head: head, missing: missing, exceptions: exceptions)
+    }
+}
+
+extension Census.Check.State {
+    public static func refusal(
+        of state: Self,
+        kind: Census.Check.Kind,
+        repository: Census.Repository.ID,
+        exceptions: [Census.Exception.Held]
+    ) -> String? {
+        if kind == .validate { return state == .green ? nil : state.description }
+        if state.isPassing { return nil }
+        if state == .excepted {
+            return exceptions.excepts(repository, from: kind) ? nil : "exception without an open issue"
+        }
+        return state.description
     }
 }

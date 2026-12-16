@@ -62,6 +62,17 @@ struct `Census.Laws on PostgreSQL: the store` {
 @Suite(
     .enabled(if: postgreSQL, "POSTGRES_HOST is not set: no PostgreSQL server to ask"),
     .postgreSQL(configuration: .test, setUp: []),
+    .timeLimit(.minutes(1))
+)
+struct `Census.Laws on PostgreSQL: the exceptions` {
+    @Test func `an excepted check passes only with an exception whose issue is open`() async throws {
+        #expect(try await Census.Laws.exceptions(on: PostgreSQL.Test.Database.database) == [])
+    }
+}
+
+@Suite(
+    .enabled(if: postgreSQL, "POSTGRES_HOST is not set: no PostgreSQL server to ask"),
+    .postgreSQL(configuration: .test, setUp: []),
     .serialized,
     .timeLimit(.minutes(1))
 )

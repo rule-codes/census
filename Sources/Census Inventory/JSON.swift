@@ -88,11 +88,15 @@
                                 ("green", .number(Int(clamping: platform.green))),
                                 ("red", .number(Int(clamping: platform.red))),
                                 ("excepted", .number(Int(clamping: platform.excepted))),
+                                ("excepted without an open issue", .number(Int(clamping: platform.unexcepted))),
+                                ("empty", .number(Int(clamping: platform.empty))),
+                                ("offplatform", .number(Int(clamping: platform.offplatform))),
                                 ("unchecked", .number(Int(clamping: platform.unchecked))),
                             ])
                         }
                     )
                 ),
+                ("exceptions", .array(status.exceptions.map(JSON.init))),
             ])
         }
 
@@ -403,7 +407,29 @@
             if let differences = statement.differences { fields.append(("differences", .list(differences))) }
             if let tagged = statement.tagged { fields.append(("tagged", .list(tagged))) }
             if let depth = placement.depth { fields.append(("depth", .number(Int(clamping: depth)))) }
-            self.init(fields)
+            var members = fields.map { column, field in (column, field.json) }
+            if !statement.exceptions.isEmpty { members.append(("exceptions", .array(statement.exceptions.map(JSON.init)))) }
+            self = .object(members)
+        }
+
+        public init(_ exception: Census.Exception) {
+            self = .object([
+                ("kind", .string(exception.kind.rawValue)),
+                ("issue", .string(exception.issue.description)),
+                ("who", .string(exception.who)),
+                ("at", exception.at.map { .number(Int(clamping: $0.seconds)) } ?? .null),
+            ])
+        }
+
+        public init(_ held: Census.Exception.Held) {
+            self = .object([
+                ("repository", .string(held.repository.underlying)),
+                ("kind", .string(held.exception.kind.rawValue)),
+                ("issue", .string(held.exception.issue.description)),
+                ("issue state", held.state.map { .string("\($0)") } ?? .null),
+                ("who", .string(held.exception.who)),
+                ("at", held.exception.at.map { .number(Int(clamping: $0.seconds)) } ?? .null),
+            ])
         }
 
         public init(_ listing: Census.Placement.Listing) {
@@ -676,6 +702,7 @@
                 ("head", readiness.head.map(\.rawValue).map(JSON.string) ?? .null),
                 ("ready", .bool(readiness.isReady)),
                 ("missing", .array(readiness.missing.map(JSON.string))),
+                ("exceptions", .array(readiness.exceptions.map(JSON.init))),
             ])
         }
 
