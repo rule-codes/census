@@ -1,6 +1,5 @@
 #if Store
     public import Tagged
-    import Time
     public import Census
     public import Census_Rules
     import Census_SQL
@@ -21,15 +20,7 @@
 
     extension Census.Query.Summarizing: SQL::SQL.Transaction {
         public func run(_ connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable) throws(ISO.`9075`.Error) {
-            let from = Time.Instant(secondsSinceUnixEpoch: Swift.Int64(day.underlying) * 86_400)
-            let to = Time.Instant(secondsSinceUnixEpoch: Swift.Int64(day.underlying + 1) * 86_400)
-            var results: [Swift.String: [Census.Result]] = [:]
-            for row in try Census.Result.Swept.of(kind: kind.rawValue, from: from, to: to).fetch.all(connection) {
-                guard let result = Census.Result(row, kind: kind) else { continue }
-                results[result.repository.underlying, default: []].append(result)
-            }
-            try Census.Result.Day.Record.removal(kind: kind.rawValue, day: day).execute(connection)
-            try Census.Query.Storing(results.values.compactMap { Census.Result.Day($0, day: day) }.map(Census.Result.Day.Record.init)).run(connection)
+            try Census.Result.Day.Record.summary(kind: kind.rawValue, day: day).execute(connection)
         }
     }
 #endif

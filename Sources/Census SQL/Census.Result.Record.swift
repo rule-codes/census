@@ -78,14 +78,6 @@
 
 #if SQL
     extension Census.Result.Record {
-        public static func repositories(in sweeps: [Int]) -> some SQL::SQL.Statement<String> {
-            Self.where { $0.sweep.in(sweeps) }.group { $0.repository }.select { $0.repository }
-        }
-
-        public static func removal(of sweep: Int, repositories: [String]) -> SQL::SQL.DeleteOf<Self> {
-            Self.where { $0.sweep.eq(sweep) && $0.repository.in(repositories) }.delete()
-        }
-
         public static func upsertion(_ rows: [Self]) -> SQL::SQL.Insert<Self, ()> {
             Self.insert(
                 values: { rows },

@@ -59,6 +59,12 @@ import Time
         #expect(Census.Signal.found(in: old + [Self.result(.green, day: 20, seconds: 40)]).map(\.signal) == [.budget])
     }
 
+    @Test func `the usual time of an even count of results is the upper of the two middle ones`() {
+        let usual = [20, 50].enumerated().map { Self.result(.green, day: Int64($0.offset), seconds: Cardinal(UInt($0.element))) }
+        #expect(Census.Signal.found(in: usual + [Self.result(.green, day: 2, seconds: 90)]).map(\.signal) == [.budget])
+        #expect(Census.Signal.found(in: usual + [Self.result(.green, day: 2, seconds: 100)]).map(\.signal) == [.budget, .slowdown])
+    }
+
     @Test func `a head with a green result and a red one from a failing test fails now and then`() {
         let failing = Census.Result(
             repository: "invented/alpha",

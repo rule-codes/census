@@ -59,10 +59,6 @@
             Self.where { $0.repository.eq(repository) }
         }
 
-        public static func removal(kind: String, day: Census.Result.Day.Number) -> SQL::SQL.DeleteOf<Self> {
-            Self.where { $0.kind.eq(kind) && $0.day.eq(day.underlying) }.delete()
-        }
-
         public static func removal(before day: Census.Result.Day.Number) -> SQL::SQL.DeleteOf<Self> {
             Self.where { $0.day.lt(day.underlying) }.delete()
         }
