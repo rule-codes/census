@@ -127,7 +127,14 @@
         }
 
         public func record(_ sweep: Census.Sweep) async throws(ISO.`9075`.Error) -> Census.Sweep.Recorded {
-            try await Self.record(self, sweep)
+            try await Self.record(self, Census.Query.Sweeping(sweep, sweeps: Kept.sweeps, summaries: Kept.summaries))
+        }
+
+        public func record(
+            _ header: Census.Sweep.Header,
+            parts: @escaping @Sendable (_ each: (Census.Sweep.Part) throws(ISO.`9075`.Error) -> Void) throws(ISO.`9075`.Error) -> Void
+        ) async throws(ISO.`9075`.Error) -> Census.Sweep.Recorded {
+            try await Self.record(self, Census.Query.Sweeping(header, sweeps: Kept.sweeps, summaries: Kept.summaries, parts: parts))
         }
 
         public func sweeps(
@@ -215,9 +222,9 @@
             }
         }
 
-        static func record(_ store: Self, _ sweep: Census.Sweep) async throws(ISO.`9075`.Error) -> Census.Sweep.Recorded {
+        static func record(_ store: Self, _ sweeping: Census.Query.Sweeping) async throws(ISO.`9075`.Error) -> Census.Sweep.Recorded {
             try await store.database.write { connection throws(ISO.`9075`.Error) -> Census.Sweep.Recorded in
-                try Census.Query.Sweeping(sweep, sweeps: Kept.sweeps, summaries: Kept.summaries).run(connection)
+                try sweeping.run(connection)
             }
         }
 

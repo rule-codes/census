@@ -1,3 +1,4 @@
+import Tagged
 public import Time
 
 extension Census {
@@ -70,5 +71,44 @@ extension Census.Sweep {
 extension Array where Element == Census.Check {
     init(checks sweep: Census.Sweep) {
         self = sweep.results.map(\.check) + sweep.gates
+    }
+}
+
+extension Census.Sweep {
+    public var header: Header {
+        .init(kind: kind, run: run, started: started, at: at, partial: partial, rule: rule, swift: swift, image: image, jobs: jobs)
+    }
+
+    public var parts: [Part] {
+        func key(_ repository: Census.Repository.ID) -> String { repository.underlying.lowercased() }
+        let lintOf = Dictionary(grouping: lint) { key($0.repository) }
+        let rulesOf = Dictionary(grouping: rules) { key($0.repository) }
+        let countsOf = Dictionary(grouping: counts) { key($0.repository) }
+        let uncountedOf = Dictionary(grouping: uncounted) { key($0.repository) }
+        let hopsOf = Dictionary(grouping: hops) { key($0.repository) }
+        let hiddenOf = Dictionary(grouping: hidden) { key($0.repository) }
+        let entriesOf = Dictionary(grouping: entries) { key($0.repository) }
+        let gated = Dictionary(grouping: gates, by: \.kind).mapValues { $0.map(\.repository) }
+        var parts = results.map(Part.result)
+        for repository in Self.repositories(lint.map(\.repository) + rules.map(\.repository)) {
+            parts.append(.lint(repository, lintOf[key(repository)] ?? [], rulesOf[key(repository)] ?? []))
+        }
+        parts += gates.map(Part.check)
+        let allocated = (gated[.allocations] ?? []) + counts.map(\.repository) + uncounted.map(\.repository)
+        for repository in Self.repositories(allocated) {
+            parts.append(.allocations(repository, countsOf[key(repository)] ?? [], uncountedOf[key(repository)] ?? []))
+        }
+        for repository in Self.repositories((gated[.hops] ?? []) + hops.map(\.repository)) {
+            parts.append(.hops(repository, hopsOf[key(repository)] ?? []))
+        }
+        for repository in Self.repositories((gated[.hidden] ?? []) + hidden.map(\.repository)) {
+            parts.append(.hidden(repository, hiddenOf[key(repository)] ?? [], entriesOf[key(repository)] ?? []))
+        }
+        return parts
+    }
+
+    static func repositories(_ named: [Census.Repository.ID]) -> [Census.Repository.ID] {
+        var seen: Set<String> = []
+        return named.filter { seen.insert($0.underlying.lowercased()).inserted }
     }
 }

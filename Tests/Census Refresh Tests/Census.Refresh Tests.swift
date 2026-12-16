@@ -354,6 +354,70 @@
             #expect(try await refresh.unused(Self.report("stack/private", Self.unused)) == 2)
         }
 
+        static func large(_ count: Int, named: String = "stack") -> [UInt8] {
+            func sha(_ n: Int) -> String { String(repeating: "0", count: 40 - String(n, radix: 16).count) + String(n, radix: 16) }
+            var results = (0..<count).map { #"{"name": "\#(named)/r\#($0)", "sha": "\#(sha($0 + 1))", "state": "\#($0 % 3 == 0 ? "red" : "green")", "detail": "d", "test_seconds": \#($0)}"# }
+            results.append(#"{"name": "\#(named)/r0", "sha": "\#(sha(1))", "state": "green", "detail": "again", "test_seconds": 7}"#)
+            let lint = (0..<count).map {
+                #"{"name": "\#(named)/r\#($0)", "sha": "\#(sha($0 + 1))", "measured": true, "findings": {"swiftlint": \#($0 % 4)}, "rules": [{"tool": "swiftlint", "rule": "line_length", "severity": "warning", "findings": \#($0 % 4)}]}"#
+            }
+            let allocations = (0..<count).filter { $0 % 10 == 0 }.map {
+                #"{"name": "\#(named)/r\#($0)", "sha": "\#(sha($0 + 1))", "state": "green", "detail": "", "lines": [{"target": "T", "call": "T.f()", "count": 1, "expected": 1}]}"#
+            }
+            let hops = (0..<count).filter { $0 % 7 == 0 }.map {
+                #"{"name": "\#(named)/r\#($0)", "sha": "\#(sha($0 + 1))", "state": "green", "detail": "", "functions": 9, "switches": 3, "spawns": 1, "unknown": 2, "neither": 3}"#
+            }
+            return Array(
+                #"""
+                {"platform": "linux", "run": "https://invented.example/runs/large", "finished": "2026-01-02T04:05:06Z",
+                 "results": [\#(results.joined(separator: ","))],
+                 "lint": {"results": [\#(lint.joined(separator: ","))]},
+                 "allocations": [\#(allocations.joined(separator: ","))],
+                 "hops": [\#(hops.joined(separator: ","))]}
+                """#.utf8
+            )
+        }
+
+        @Test func `a sweep read part by part leaves what the whole sweep leaves`() async throws {
+            let bytes = Self.large(250)
+            let streamed = try SQLite.Database()
+            let whole = try SQLite.Database()
+            try await Census.Store(streamed).install()
+            try await Census.Store(whole).install()
+            let recorded = try await Self.refresh(over: streamed).swept(bytes)
+            let sweep = try Census.Sweep(parsing: bytes, organization: "stack")
+            #expect(try await Census.Store(whole).record(sweep) == recorded)
+            #expect(recorded.results == 250)
+            for store in [Census.Store(streamed), Census.Store(whole)] {
+                #expect(try await store.results(repository: "stack/r0").map(\.testSeconds) == [7])
+            }
+            let a = Census.Store(streamed)
+            let b = Census.Store(whole)
+            #expect(try await a.checks() == b.checks())
+            #expect(try await a.lint() == b.lint())
+            #expect(try await a.counts() == b.counts())
+            #expect(try await a.sweeps().map(\.results) == [251])
+            #expect(try await a.sweeps().map(\.red) == b.sweeps().map(\.red))
+            #expect(try await a.signals() == b.signals())
+            #expect(try await a.results(repository: "stack/r249") == b.results(repository: "stack/r249"))
+            #expect(try await a.days(repository: "stack/r3") == b.days(repository: "stack/r3"))
+        }
+
+        @Test func `a sweep that names a repository of another owner writes nothing, however late it is named`() async throws {
+            let database = try SQLite.Database()
+            try await Census.Store(database).install()
+            var bytes = Self.large(150)
+            let late = Array(#"{"name": "elsewhere/x", "sha": "000000000000000000000000000000000000000a", "state": "red", "detail": ""},"#.utf8)
+            let marker = Array(#""hops": ["#.utf8)
+            let start = try #require(bytes.indices.first { bytes[$0...].starts(with: marker) })
+            bytes.insert(contentsOf: late, at: start + marker.count)
+            await #expect(throws: Census.Refresh.Failure.refused("elsewhere/x is no repository of this census")) {
+                try await Self.refresh(over: database).swept(bytes)
+            }
+            #expect(try await Census.Store(database).checks().isEmpty)
+            #expect(try await Census.Store(database).sweeps().isEmpty)
+        }
+
         @Test func `a sweep that names a private repository is recorded like any other, and no sweep is not`() async throws {
             let database = try SQLite.Database()
             try await Census.Store(database).install()

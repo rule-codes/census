@@ -18,21 +18,21 @@
 
     extension Census.Query.Hopping: SQL::SQL.Transaction {
         public func run(_ connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable) throws(ISO.`9075`.Error) {
-            var repositories = Swift.Set(sweep.gates.filter { $0.kind == .hops }.map { $0.repository.underlying.lowercased() })
-            repositories.formUnion(sweep.hops.map { $0.repository.underlying.lowercased() })
-            let hopsOf = Swift.Dictionary(grouping: sweep.hops) { $0.repository.underlying.lowercased() }
-            for repository in repositories.sorted() {
-                try Census.Query.Proceeding().run(connection)
-                let counted = try Census.Hop.Count.Record.latest(of: repository).fetch.one(connection).flatMap { $0 }
-                let checked = try Census.Check.Record.latest(of: repository, kind: .hops).fetch.one(connection).flatMap { $0 }
-                let latest = [counted, checked].compactMap { $0 }.map(\.seconds).max()
-                if let latest, latest > sweep.at.seconds { continue }
-                try Census.Hop.Count.Record.removal(of: repository).execute(connection)
-                try Census.Query.Storing(
-                    (hopsOf[repository] ?? []).map(Census.Hop.Count.Record.init)
-                )
-                .run(connection)
-            }
+            var named = Swift.Set(sweep.gates.filter { $0.kind == .hops }.map { $0.repository.underlying.lowercased() })
+            named.formUnion(sweep.hops.map { $0.repository.underlying.lowercased() })
+            guard !named.isEmpty else { return }
+            let repositories = Swift.Array(named).sorted()
+            try Census.Query.Proceeding().run(connection)
+            var later = Swift.Set(try Census.Hop.Count.Record.later(than: sweep.at, in: repositories).fetch.all(connection))
+            later.formUnion(try Census.Check.Record.later(than: sweep.at, kind: .hops, in: repositories).fetch.all(connection))
+            let fresh = repositories.filter { !later.contains($0) }
+            guard !fresh.isEmpty else { return }
+            let kept = Swift.Set(fresh)
+            try Census.Hop.Count.Record.removal(of: fresh).execute(connection)
+            try Census.Query.Storing(
+                sweep.hops.filter { kept.contains($0.repository.underlying.lowercased()) }.map(Census.Hop.Count.Record.init)
+            )
+            .run(connection)
         }
     }
 #endif

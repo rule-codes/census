@@ -89,3 +89,41 @@
         }
     }
 #endif
+
+#if SQL
+    extension Census.Sweep.Record {
+        public static func latest(kind: String) -> some SQL::SQL.Statement<Time.Instant?> {
+            Self.where { $0.kind.eq(kind) }.select { $0.at.max() }
+        }
+
+        public static func newest(kind: String, count: Int) -> some SQL::SQL.Statement<Int> {
+            Self.where { $0.kind.eq(kind) }
+                .order { ($0.at.desc(), $0.id.desc()) }
+                .limit(count)
+                .select { $0.id }
+        }
+
+        public static func ids(kind: String, from: Time.Instant, to: Time.Instant) -> some SQL::SQL.Statement<Int> {
+            Self.where { $0.kind.eq(kind) && $0.at.gte(from) && $0.at.lt(to) }.select { $0.id }
+        }
+    }
+#endif
+
+#if SQL
+    extension Census.Sweep.Record {
+        public init(_ header: Census.Sweep.Header, id: Census.Sweep.ID, results: Int, green: Int, red: Int) {
+            self.id = id.underlying
+            kind = header.kind.rawValue
+            run = header.run
+            started = header.started
+            at = header.at
+            partial = header.partial
+            rule = header.rule
+            swift = header.swift
+            image = header.image
+            self.results = results
+            self.green = green
+            self.red = red
+        }
+    }
+#endif

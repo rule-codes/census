@@ -230,24 +230,49 @@
 
     extension Census.Refresh {
         public func swept(_ bytes: [Swift.UInt8]) async throws(Census.Refresh.Failure) -> Census.Sweep.Recorded {
-            let sweep: Census.Sweep
-            do throws(Census.Inventory.Error) {
-                sweep = try Census.Sweep(parsing: bytes, organization: source.control)
-            } catch {
-                throw .document("\(error)")
-            }
-            let named = sweep.checks.map(\.repository) + sweep.lint.map(\.repository)
-            if let hidden = named.first(where: { !holds($0.underlying) }) {
-                throw .refused("\(hidden.underlying) is no repository of this census")
+            let organization = source.control
+            let header = try bytes.span.bytes { (span: borrowing Swift.Span<Byte>) throws(Census.Refresh.Failure) -> Census.Sweep.Header in
+                try self.checked(span, organization: organization)
             }
             let recorded: Census.Sweep.Recorded
             do throws(ISO.`9075`.Error) {
-                recorded = try await Self.record(sweep, on: database)
+                recorded = try await Self.record(header, on: database) { each throws(ISO.`9075`.Error) in
+                    try bytes.span.bytes { (span: borrowing Swift.Span<Byte>) throws(ISO.`9075`.Error) in
+                        do throws(Census.Sweep.Failure<ISO.`9075`.Error>) {
+                            try Census.Sweep.parts(reading: span, header: header, organization: organization, each)
+                        } catch {
+                            switch error {
+                            case .part(let failure): throw failure
+                            case .document(let failure): throw .execution("the sweep read once could not be read again: \(failure)")
+                            }
+                        }
+                    }
+                }
             } catch {
                 throw .database("\(error)")
             }
-            say("census: the \(sweep.kind.rawValue) sweep \(sweep.run) wrote \(recorded.checks) checks, \(recorded.lint) lint counts and \(recorded.results) results")
+            say("census: the \(header.kind.rawValue) sweep \(header.run) wrote \(recorded.checks) checks, \(recorded.lint) lint counts and \(recorded.results) results")
             return recorded
+        }
+
+        func checked(_ span: borrowing Swift.Span<Byte>, organization: GitHub.Owner.Login) throws(Census.Refresh.Failure) -> Census.Sweep.Header {
+            let header: Census.Sweep.Header
+            do throws(Census.Inventory.Error) {
+                header = try Census.Sweep.header(reading: span)
+            } catch {
+                throw .document("\(error)")
+            }
+            do throws(Census.Sweep.Failure<Census.Refresh.Failure>) {
+                try Census.Sweep.parts(reading: span, header: header, organization: organization) { part throws(Census.Refresh.Failure) in
+                    guard holds(part.repository.underlying) else { throw .refused("\(part.repository.underlying) is no repository of this census") }
+                }
+            } catch {
+                switch error {
+                case .document(let failure): throw .document("\(failure)")
+                case .part(let failure): throw failure
+                }
+            }
+            return header
         }
     }
 
@@ -419,6 +444,14 @@
 
         static func heads<Database: ISO.`9075`.Database>(on database: Database) async throws(ISO.`9075`.Error) -> [Census.Repository.ID: Swift.String] {
             try await Census.Store(database).heads()
+        }
+
+        static func record<Database: ISO.`9075`.Database>(
+            _ header: Census.Sweep.Header,
+            on database: Database,
+            parts: @escaping @Sendable (_ each: (Census.Sweep.Part) throws(ISO.`9075`.Error) -> Void) throws(ISO.`9075`.Error) -> Void
+        ) async throws(ISO.`9075`.Error) -> Census.Sweep.Recorded {
+            try await Census.Store(database).record(header, parts: parts)
         }
 
         static func record<Database: ISO.`9075`.Database>(

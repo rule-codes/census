@@ -54,3 +54,15 @@
         }
     }
 #endif
+
+#if SQL
+    extension Census.Hidden.Entry.Record {
+        public static func later(than at: Time.Instant, in repositories: [String]) -> some SQL::SQL.Statement<String> {
+            Self.where { $0.repository.in(repositories) && $0.at.gt(at) }.group { $0.repository }.select { $0.repository }
+        }
+
+        public static func removal(of repositories: [String]) -> SQL::SQL.DeleteOf<Self> {
+            Self.where { $0.repository.in(repositories) }.delete()
+        }
+    }
+#endif

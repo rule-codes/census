@@ -155,6 +155,7 @@ let package = Package(
             name: "Census Inventory",
             dependencies: [
                 .target(name: "Census"),
+                .product(name: "Byte", package: "byte"),
                 .product(name: "JSON", package: "json"),
                 .product(name: "File System", package: "file-system"),
                 .product(name: "Cardinal", package: "cardinal"),
@@ -317,8 +318,10 @@ let package = Package(
             name: "Census Test Support",
             dependencies: [
                 .target(name: "Census"),
+                .target(name: "Census SQL"),
                 .target(name: "Census Store"),
                 .target(name: "Census Rules"),
+                .product(name: "SQL", package: "sql"),
                 .product(name: "Tagged Test Support", package: "tagged"),
             ]
         ),

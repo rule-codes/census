@@ -71,3 +71,23 @@
         }
     }
 #endif
+
+#if SQL
+    extension Census.Result.Record {
+        public static func upsertion(_ rows: [Self]) -> SQL::SQL.Insert<Self, ()> {
+            Self.insert(
+                values: { rows },
+                onConflict: { ($0.repository, $0.sweep) },
+                doUpdate: { row, excluded in
+                    row.head = excluded.head
+                    row.state = excluded.state
+                    row.reason = excluded.reason
+                    row.detail = excluded.detail
+                    row.tests = excluded.tests
+                    row.testSeconds = excluded.testSeconds
+                    row.seconds = excluded.seconds
+                }
+            )
+        }
+    }
+#endif

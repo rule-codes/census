@@ -18,29 +18,28 @@
 
     extension Census.Query.Allocating: SQL::SQL.Transaction {
         public func run(_ connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable) throws(ISO.`9075`.Error) {
-            var repositories = Swift.Set(sweep.gates.filter { $0.kind == .allocations }.map { $0.repository.underlying.lowercased() })
-            repositories.formUnion(sweep.counts.map { $0.repository.underlying.lowercased() })
-            repositories.formUnion(sweep.uncounted.map { $0.repository.underlying.lowercased() })
-            let countsOf = Swift.Dictionary(grouping: sweep.counts) { $0.repository.underlying.lowercased() }
-            let uncountedOf = Swift.Dictionary(grouping: sweep.uncounted) { $0.repository.underlying.lowercased() }
-            for repository in repositories.sorted() {
-                try Census.Query.Proceeding().run(connection)
-                let counted = try Census.Allocation.Count.Record.latest(of: repository).fetch.one(connection).flatMap { $0 }
-                let uncounted = try Census.Allocation.Uncounted.Record.latest(of: repository).fetch.one(connection).flatMap { $0 }
-                let checked = try Census.Check.Record.latest(of: repository, kind: .allocations).fetch.one(connection).flatMap { $0 }
-                let latest = [counted, uncounted, checked].compactMap { $0 }.map(\.seconds).max()
-                if let latest, latest > sweep.at.seconds { continue }
-                try Census.Allocation.Count.Record.removal(of: repository).execute(connection)
-                try Census.Allocation.Uncounted.Record.removal(of: repository).execute(connection)
-                try Census.Query.Storing(
-                    (countsOf[repository] ?? []).map(Census.Allocation.Count.Record.init)
-                )
-                .run(connection)
-                try Census.Query.Storing(
-                    (uncountedOf[repository] ?? []).map(Census.Allocation.Uncounted.Record.init)
-                )
-                .run(connection)
-            }
+            var named = Swift.Set(sweep.gates.filter { $0.kind == .allocations }.map { $0.repository.underlying.lowercased() })
+            named.formUnion(sweep.counts.map { $0.repository.underlying.lowercased() })
+            named.formUnion(sweep.uncounted.map { $0.repository.underlying.lowercased() })
+            guard !named.isEmpty else { return }
+            let repositories = Swift.Array(named).sorted()
+            try Census.Query.Proceeding().run(connection)
+            var later = Swift.Set(try Census.Allocation.Count.Record.later(than: sweep.at, in: repositories).fetch.all(connection))
+            later.formUnion(try Census.Allocation.Uncounted.Record.later(than: sweep.at, in: repositories).fetch.all(connection))
+            later.formUnion(try Census.Check.Record.later(than: sweep.at, kind: .allocations, in: repositories).fetch.all(connection))
+            let fresh = repositories.filter { !later.contains($0) }
+            guard !fresh.isEmpty else { return }
+            let kept = Swift.Set(fresh)
+            try Census.Allocation.Count.Record.removal(of: fresh).execute(connection)
+            try Census.Allocation.Uncounted.Record.removal(of: fresh).execute(connection)
+            try Census.Query.Storing(
+                sweep.counts.filter { kept.contains($0.repository.underlying.lowercased()) }.map(Census.Allocation.Count.Record.init)
+            )
+            .run(connection)
+            try Census.Query.Storing(
+                sweep.uncounted.filter { kept.contains($0.repository.underlying.lowercased()) }.map(Census.Allocation.Uncounted.Record.init)
+            )
+            .run(connection)
         }
     }
 #endif

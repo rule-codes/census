@@ -128,3 +128,13 @@
         }
     }
 #endif
+
+#if SQL
+    extension Census.Check.Record {
+        public static func later(than at: Time.Instant, kind: Census.Check.Kind, in repositories: [String]) -> some SQL::SQL.Statement<String> {
+            Self.where { $0.repository.in(repositories) && $0.kind.eq(kind.rawValue) && $0.at.gt(at) }
+                .group { $0.repository }
+                .select { $0.repository }
+        }
+    }
+#endif

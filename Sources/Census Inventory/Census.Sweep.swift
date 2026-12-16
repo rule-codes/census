@@ -1,4 +1,5 @@
 #if Inventory
+    public import Byte
     import Cardinal
     public import Census
     import Git
@@ -16,6 +17,68 @@
         }
 
         init(reading span: borrowing Swift.Span<Byte>, organization: GitHub.Owner.Login) throws(Census.Inventory.Error) {
+            let header = try Self.header(reading: span)
+            var results: [Census.Result] = []
+            var lint: [Census.Lint] = []
+            var rules: [Census.Lint.Count] = []
+            var gated: [Census.Check.Kind: [Census.Check]] = [:]
+            var counts: [Census.Allocation.Count] = []
+            var uncounted: [Census.Allocation.Uncounted] = []
+            var hops: [Census.Hop.Count] = []
+            var hidden: [Census.Hidden.Count] = []
+            var entries: [Census.Hidden.Entry] = []
+            do throws(Census.Sweep.Failure<Never>) {
+                try Self.parts(reading: span, header: header, organization: organization) { (part: Part) throws(Never) in
+                    switch part {
+                    case .result(let result): results.append(result)
+
+                    case .lint(_, let counted, let ruled):
+                        lint += counted
+                        rules += ruled
+
+                    case .check(let check): gated[check.kind, default: []].append(check)
+
+                    case .allocations(_, let lines, let declarations):
+                        counts += lines
+                        uncounted += declarations
+
+                    case .hops(_, let counted): hops += counted
+
+                    case .hidden(_, let counted, let found):
+                        hidden += counted
+                        entries += found
+                    }
+                }
+            } catch {
+                switch error {
+                case .document(let failure): throw failure
+                }
+            }
+            self.init(
+                kind: header.kind,
+                run: header.run,
+                started: header.started,
+                at: header.at,
+                partial: header.partial,
+                rule: header.rule,
+                swift: header.swift,
+                image: header.image,
+                jobs: header.jobs,
+                results: results,
+                lint: lint,
+                rules: rules,
+                gates: Self.order.flatMap { gated[$0] ?? [] },
+                counts: counts,
+                uncounted: uncounted,
+                hops: hops,
+                hidden: hidden,
+                entries: entries
+            )
+        }
+
+        static let described: Swift.Set<Swift.String> = ["platform", "run", "started", "finished", "partial", "rule", "swift", "image", "jobs", "parts"]
+
+        public static func header(reading span: borrowing Swift.Span<Byte>) throws(Census.Inventory.Error) -> Header {
             let record: JSON
             do throws(JSON.Error) {
                 var events = JSON.Span.Stream(span)
@@ -23,7 +86,7 @@
                 try events.expect(.objectStart)
                 var members: [(Swift.String, JSON)] = []
                 while let key = try Self.key(&events) {
-                    if Self.walked.contains(key) { try events.skip() } else { members.append((key, try JSON(events: &events))) }
+                    if Self.described.contains(key) { members.append((key, try JSON(events: &events))) } else { try events.skip() }
                 }
                 record = .object(members)
             } catch {
@@ -40,37 +103,57 @@
             } catch {
                 throw .sweep("finished is no RFC 3339 time: \(error)")
             }
+            return Header(
+                kind: kind,
+                run: run,
+                started: Self.instant(record["started"]),
+                at: at,
+                partial: Swift.Bool(record["partial"]) == true,
+                rule: Swift.String(record["rule"]),
+                swift: Swift.String(record["swift"]),
+                image: Swift.String(record["image"]),
+                jobs: Self.jobs(record)
+            )
+        }
+
+        public static func parts<Written: Swift.Error>(
+            reading span: borrowing Swift.Span<Byte>,
+            header: Header,
+            organization: GitHub.Owner.Login,
+            _ each: (Part) throws(Written) -> Void
+        ) throws(Census.Sweep.Failure<Written>) {
+            let kind = header.kind
+            let run = header.run
+            let at = header.at
+            var failure: Written?
+            func emit(_ part: Part) {
+                guard failure == nil else { return }
+                do throws(Written) { try each(part) } catch { failure = error }
+            }
             func repository(_ result: JSON) -> Census.Repository.ID? {
                 Self.repository(Swift.String(result["name"]), owner: Swift.String(result["owner"]), organization: organization)
             }
-            var results: [Census.Result] = []
-            var lint: [Census.Lint] = []
-            var rules: [Census.Lint.Count] = []
-            var gated: [Census.Check.Kind: [Census.Check]] = [:]
-            var counts: [Census.Allocation.Count] = []
-            var uncounted: [Census.Allocation.Uncounted] = []
-            var hops: [Census.Hop.Count] = []
-            var hidden: [Census.Hidden.Count] = []
-            var entries: [Census.Hidden.Entry] = []
             func result(_ result: JSON) {
                 guard
                     let repository = repository(result),
                     let head = Git.Object.ID(rawValue: Swift.String(result["sha"])),
                     let state = Census.Check.State(rawValue: Swift.String(result["state"]))
                 else { return }
-                results.append(
-                    .init(
-                        repository: repository,
-                        head: head,
-                        kind: kind,
-                        state: state,
-                        reason: Census.Result.Reason(rawValue: Swift.String(result["reason"])),
-                        detail: Swift.String(result["detail"]),
-                        tests: Self.cardinal(result["tests"]),
-                        testSeconds: Self.cardinal(result["test_seconds"]),
-                        seconds: Self.cardinal(result["seconds"]),
-                        run: run,
-                        at: at
+                emit(
+                    .result(
+                        .init(
+                            repository: repository,
+                            head: head,
+                            kind: kind,
+                            state: state,
+                            reason: Census.Result.Reason(rawValue: Swift.String(result["reason"])),
+                            detail: Swift.String(result["detail"]),
+                            tests: Self.cardinal(result["tests"]),
+                            testSeconds: Self.cardinal(result["test_seconds"]),
+                            seconds: Self.cardinal(result["seconds"]),
+                            run: run,
+                            at: at
+                        )
                     )
                 )
             }
@@ -82,6 +165,7 @@
                 let named = result["unmeasured_tools"].array
                 let unmeasured = Swift.Set((named ?? []).map { Swift.String($0) })
                 var measured: Swift.Set<Census.Lint.Tool> = []
+                var lint: [Census.Lint] = []
                 for tool in Census.Lint.Tool.allCases {
                     let findings = Self.cardinal(result["findings"][tool.rawValue])
                     let counted =
@@ -102,6 +186,7 @@
                         )
                     )
                 }
+                var rules: [Census.Lint.Count] = []
                 for count in result["rules"].array ?? [] {
                     guard
                         let tool = Census.Lint.Tool(rawValue: Swift.String(count["tool"])),
@@ -124,6 +209,7 @@
                         )
                     )
                 }
+                emit(.lint(repository, lint, rules))
             }
             func gate(_ gate: Census.Check.Kind, _ result: JSON) {
                 guard
@@ -131,131 +217,126 @@
                     let head = Git.Object.ID(rawValue: Swift.String(result["sha"])),
                     let state = Census.Check.State(rawValue: Swift.String(result["state"]))
                 else { return }
-                gated[gate, default: []].append(
-                    .init(repository: repository, head: head, kind: gate, state: state, detail: Swift.String(result["detail"]), run: run, at: at)
-                )
-                if gate == .hops, state == .green,
-                    let functions = Self.cardinal(result["functions"]),
-                    let switches = Self.cardinal(result["switches"]),
-                    let spawns = Self.cardinal(result["spawns"]),
-                    let unknown = Self.cardinal(result["unknown"]),
-                    let neither = Self.cardinal(result["neither"])
-                {
-                    hops.append(
-                        .init(
-                            repository: repository,
-                            head: head,
-                            functions: functions,
-                            switches: switches,
-                            spawns: spawns,
-                            unknown: unknown,
-                            neither: neither,
-                            run: run,
-                            at: at
-                        )
-                    )
-                }
-                if gate == .hidden, state == .green, let count = Self.hidden(result, repository: repository, head: head, run: run, at: at) {
-                    hidden.append(count)
-                    for entry in result["entries"].array ?? [] where !Swift.String(entry["function"]).isEmpty {
-                        entries.append(
+                emit(.check(.init(repository: repository, head: head, kind: gate, state: state, detail: Swift.String(result["detail"]), run: run, at: at)))
+                switch gate {
+                case .hops:
+                    var hops: [Census.Hop.Count] = []
+                    if state == .green,
+                        let functions = Self.cardinal(result["functions"]),
+                        let switches = Self.cardinal(result["switches"]),
+                        let spawns = Self.cardinal(result["spawns"]),
+                        let unknown = Self.cardinal(result["unknown"]),
+                        let neither = Self.cardinal(result["neither"])
+                    {
+                        hops.append(
                             .init(
                                 repository: repository,
                                 head: head,
-                                function: Swift.String(entry["function"]),
-                                sources: (entry["sources"].array ?? []).map { Swift.String($0) },
-                                lines: (entry["lines"].array ?? []).map { Swift.String($0) },
+                                functions: functions,
+                                switches: switches,
+                                spawns: spawns,
+                                unknown: unknown,
+                                neither: neither,
                                 run: run,
                                 at: at
                             )
                         )
                     }
-                }
-                guard gate == .allocations else { return }
-                for line in result["lines"].array ?? [] {
-                    let target = Swift.String(line["target"])
-                    let call = Swift.String(line["call"])
-                    let declaration = Swift.String(line["declaration"])
-                    if !call.isEmpty, let count = Self.cardinal(line["count"]), let expected = Self.cardinal(line["expected"]) {
-                        let verdict = Swift.String(line["verdict"])
-                        let word = verdict.isEmpty ? Swift.String(line["state"]) : verdict
-                        counts.append(
-                            .init(
-                                repository: repository,
-                                head: head,
-                                target: target,
-                                call: call,
-                                count: count,
-                                expected: expected,
-                                held: word.isEmpty ? (expected == 0 ? count == 0 : count <= expected) : word == "held",
-                                run: run,
-                                at: at
+                    emit(.hops(repository, hops))
+
+                case .hidden:
+                    var hidden: [Census.Hidden.Count] = []
+                    var entries: [Census.Hidden.Entry] = []
+                    if state == .green, let count = Self.hidden(result, repository: repository, head: head, run: run, at: at) {
+                        hidden.append(count)
+                        for entry in result["entries"].array ?? [] where !Swift.String(entry["function"]).isEmpty {
+                            entries.append(
+                                .init(
+                                    repository: repository,
+                                    head: head,
+                                    function: Swift.String(entry["function"]),
+                                    sources: (entry["sources"].array ?? []).map { Swift.String($0) },
+                                    lines: (entry["lines"].array ?? []).map { Swift.String($0) },
+                                    run: run,
+                                    at: at
+                                )
                             )
-                        )
-                    } else if !declaration.isEmpty {
-                        let reason = Swift.String(line["reason"])
-                        uncounted.append(
-                            .init(
-                                repository: repository,
-                                head: head,
-                                target: target,
-                                declaration: declaration,
-                                reason: reason.isEmpty ? "unknown" : reason,
-                                run: run,
-                                at: at
-                            )
-                        )
+                        }
                     }
+                    emit(.hidden(repository, hidden, entries))
+
+                case .allocations:
+                    var counts: [Census.Allocation.Count] = []
+                    var uncounted: [Census.Allocation.Uncounted] = []
+                    for line in result["lines"].array ?? [] {
+                        let target = Swift.String(line["target"])
+                        let call = Swift.String(line["call"])
+                        let declaration = Swift.String(line["declaration"])
+                        if !call.isEmpty, let count = Self.cardinal(line["count"]), let expected = Self.cardinal(line["expected"]) {
+                            let verdict = Swift.String(line["verdict"])
+                            let word = verdict.isEmpty ? Swift.String(line["state"]) : verdict
+                            counts.append(
+                                .init(
+                                    repository: repository,
+                                    head: head,
+                                    target: target,
+                                    call: call,
+                                    count: count,
+                                    expected: expected,
+                                    held: word.isEmpty ? (expected == 0 ? count == 0 : count <= expected) : word == "held",
+                                    run: run,
+                                    at: at
+                                )
+                            )
+                        } else if !declaration.isEmpty {
+                            let reason = Swift.String(line["reason"])
+                            uncounted.append(
+                                .init(
+                                    repository: repository,
+                                    head: head,
+                                    target: target,
+                                    declaration: declaration,
+                                    reason: reason.isEmpty ? "unknown" : reason,
+                                    run: run,
+                                    at: at
+                                )
+                            )
+                        }
+                    }
+                    emit(.allocations(repository, counts, uncounted))
+
+                default:
+                    break
                 }
             }
 
             do throws(JSON.Error) {
                 var events = JSON.Span.Stream(span)
                 try events.expect(.objectStart)
-                while let key = try Self.key(&events) {
+                while failure == nil, let key = try Self.key(&events) {
                     var state = Walk.start
                     if key == "results" {
-                        while let each = try Self.element(&events, &state) { result(each) }
+                        while failure == nil, let element = try Self.element(&events, &state) { result(element) }
                     } else if key == "lint", events.peek() == UInt8(ascii: "{") {
                         try events.expect(.objectStart)
-                        while let member = try Self.key(&events) {
+                        while failure == nil, let member = try Self.key(&events) {
                             guard member == "results" else {
                                 try events.skip()
                                 continue
                             }
                             var inner = Walk.start
-                            while let each = try Self.element(&events, &inner) { linted(each) }
+                            while failure == nil, let element = try Self.element(&events, &inner) { linted(element) }
                         }
-                    } else if let kind = Self.gates[key] {
-                        while let each = try Self.element(&events, &state) { gate(kind, each) }
+                    } else if let gated = Self.gates[key] {
+                        while failure == nil, let element = try Self.element(&events, &state) { gate(gated, element) }
                     } else {
                         try events.skip()
                     }
                 }
             } catch {
-                throw .sweep("\(error)")
+                throw .document(.sweep("\(error)"))
             }
-            let gates = Self.order.flatMap { gated[$0] ?? [] }
-            self.init(
-                kind: kind,
-                run: run,
-                started: Self.instant(record["started"]),
-                at: at,
-                partial: Swift.Bool(record["partial"]) == true,
-                rule: Swift.String(record["rule"]),
-                swift: Swift.String(record["swift"]),
-                image: Swift.String(record["image"]),
-                jobs: Self.jobs(record),
-                results: results,
-                lint: lint,
-                rules: rules,
-                gates: gates,
-                counts: counts,
-                uncounted: uncounted,
-                hops: hops,
-                hidden: hidden,
-                entries: entries
-            )
+            if let failure { throw .part(failure) }
         }
 
         static let gates: [Swift.String: Census.Check.Kind] = [
@@ -264,8 +345,6 @@
         ]
 
         static let order: [Census.Check.Kind] = [.allocations, .validate, .hops, .hidden, .readme, .interface, .coverage, .conformances, .settings]
-
-        static var walked: Swift.Set<Swift.String> { Swift.Set(gates.keys).union(["results", "lint"]) }
 
         @_lifetime(events: copy events)
         static func key(_ events: inout JSON.Span.Stream) throws(JSON.Error) -> Swift.String? {

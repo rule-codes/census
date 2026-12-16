@@ -86,3 +86,15 @@ struct `Census.Laws on PostgreSQL: the rules` {
         #expect(try await Census.Store(database).tally() == Census.Tally())
     }
 }
+
+@Suite(
+    .enabled(if: postgreSQL, "POSTGRES_HOST is not set: no PostgreSQL server to ask"),
+    .postgreSQL(configuration: .test, setUp: []),
+    .timeLimit(.minutes(1))
+)
+struct `Census.Laws on PostgreSQL: growth` {
+    @Test func `the sweep post's reads return no more rows when unrelated rows are added`() async throws {
+        try await Census.Store(PostgreSQL.Test.Database.database).install()
+        #expect(try await Census.Laws.growth(on: PostgreSQL.Test.Database.database) == [])
+    }
+}

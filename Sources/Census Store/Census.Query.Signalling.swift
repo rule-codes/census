@@ -18,15 +18,10 @@
 
     extension Census.Query.Signalling: SQL::SQL.Transaction {
         public func run(_ connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable) throws(ISO.`9075`.Error) {
-            let sweeps = try Census.Sweep.Record.of(kind: kind.rawValue)
-                .fetch.all(connection)
-                .compactMap(Census.Sweep.Held.init)
             var results: [Swift.String: [Census.Result]] = [:]
-            for held in sweeps {
-                let rows = try Census.Result.Record.of(sweep: held.id).fetch.all(connection)
-                for result in rows.compactMap({ Census.Result($0, of: held) }) {
-                    results[result.repository.underlying, default: []].append(result)
-                }
+            for row in try Census.Result.Swept.of(kind: kind.rawValue).fetch.all(connection) {
+                guard let result = Census.Result(row, kind: kind) else { continue }
+                results[result.repository.underlying, default: []].append(result)
             }
             try Census.Signal.Record.removal(kind: kind.rawValue).execute(connection)
             try Census.Query.Storing(results.values.flatMap(Census.Signal.found(in:)).map(Census.Signal.Record.init)).run(connection)
