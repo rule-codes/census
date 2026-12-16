@@ -1,4 +1,5 @@
 #if MCP
+    import Cardinal
     public import Census
     import Census_API
     import Census_Inventory
@@ -75,6 +76,12 @@
             )
         }
 
+        static func limit(_ arguments: JSON) throws(Refusal) -> Cardinal? {
+            if arguments["limit"].isNull { return nil }
+            guard let value = Swift.Int(arguments["limit"]), value > 0 else { throw .unreadable("limit is no positive number") }
+            return Cardinal(UInt(value))
+        }
+
         static func tools(_ pages: Census.Pages) -> [MCP.Server.Tool] {
             let run: (Swift.String, JSON) = ("run", .object([("type", "integer"), ("description", "The run asked; the latest when not given.")]))
             let repository: (Swift.String, JSON) = (
@@ -106,6 +113,9 @@
             )
             let sweep: (Swift.String, JSON) = (
                 "sweep", .object([("type", "integer"), ("description", "One sweep's number: that sweep with its jobs and lint totals.")])
+            )
+            let limit: (Swift.String, JSON) = (
+                "limit", .object([("type", "integer"), ("description", "At most this many newest rows (for results: of each kind); every row when not given.")])
             )
             let harnessTool: (Swift.String, JSON) = (
                 "tool",
@@ -212,14 +222,14 @@
                 Self.tool(
                     "census_sweeps",
                     "The sweeps kept, newest first, and the size of census's database; one sweep with its jobs, their times and its lint totals.",
-                    [kind, sweep]
+                    [kind, sweep, limit]
                 ) { arguments throws(Refusal) in
                     var number: Census.Sweep.ID?
                     if !arguments["sweep"].isNull {
                         guard let value = Swift.Int(arguments["sweep"]), value > 0 else { throw .unreadable("sweep is no sweep number") }
                         number = Census.Sweep.ID(value)
                     }
-                    return .sweeps(.init(kind: try Self.word(arguments, "kind", as: Census.Check.Kind.self), sweep: number))
+                    return .sweeps(.init(kind: try Self.word(arguments, "kind", as: Census.Check.Kind.self), sweep: number, limit: try Self.limit(arguments)))
                 },
                 Self.tool(
                     "census_plans",
@@ -234,10 +244,10 @@
                     Every result of one repository in the newest 10 sweeps of each kind, and its latest result of \
                     each kind, newest first: state, reason, tests and test seconds.
                     """,
-                    [needed, kind]
+                    [needed, kind, limit]
                 ) { arguments throws(Refusal) in
                     guard let repository = Self.text(arguments["repository"]) else { throw .unreadable("repository is needed") }
-                    return .results(.init(repository: .init(repository), kind: try Self.word(arguments, "kind", as: Census.Check.Kind.self)))
+                    return .results(.init(repository: .init(repository), kind: try Self.word(arguments, "kind", as: Census.Check.Kind.self), limit: try Self.limit(arguments)))
                 },
                 Self.tool(
                     "census_counts",
@@ -715,7 +725,7 @@
                 )
 
             case .sweeps(let application):
-                JSON(sweeps: try await pages.sweeps(kind: application.input.kind, sweep: application.input.sweep))
+                JSON(sweeps: try await pages.sweeps(kind: application.input.kind, sweep: application.input.sweep, limit: application.input.limit))
 
             case .plans: JSON(plans: try await pages.plans())
 
@@ -738,7 +748,7 @@
                 JSON(burdens: try await pages.burden(run: application.input.run, repository: application.input.repository))
 
             case .results(let application):
-                JSON(results: try await pages.results(repository: application.input.repository, kind: application.input.kind))
+                JSON(results: try await pages.results(repository: application.input.repository, kind: application.input.kind, limit: application.input.limit))
 
             case .days(let application):
                 JSON(days: try await pages.days(repository: application.input.repository, kind: application.input.kind))

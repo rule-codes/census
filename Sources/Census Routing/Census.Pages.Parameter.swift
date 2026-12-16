@@ -1,4 +1,5 @@
 #if IETF_RFC_9110
+    import Cardinal
     public import Census
     public import Coder
     public import GitHub
@@ -22,6 +23,13 @@
             HTTP.Query.Field<Swift.Int>.Optional("sweep").map(
                 to: { number throws(HTTP.Router.Error) in try Self.positive(number).map { Census.Sweep.ID($0) } },
                 from: { sweep throws(HTTP.Router.Error) in sweep?.underlying }
+            )
+        }
+
+        public static var limit: some HTTP.Router.`Protocol`<Cardinal?> {
+            HTTP.Query.Field<Swift.Int>.Optional("limit").map(
+                to: { number throws(HTTP.Router.Error) in try Self.positive(number).map { Cardinal(UInt($0)) } },
+                from: { limit throws(HTTP.Router.Error) in limit.map { Swift.Int(clamping: $0) } }
             )
         }
 

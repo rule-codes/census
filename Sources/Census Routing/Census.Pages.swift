@@ -117,12 +117,12 @@
             Page.rules(repository, tool, rule).address
         }
 
-        public static func address(sweeps kind: Census.Check.Kind?, sweep: Census.Sweep.ID? = nil) -> Swift.String {
-            Page.sweeps(kind, sweep).address
+        public static func address(sweeps kind: Census.Check.Kind?, sweep: Census.Sweep.ID? = nil, limit: Cardinal? = nil) -> Swift.String {
+            Page.sweeps(kind, sweep, limit).address
         }
 
-        public static func address(results repository: Census.Repository.ID, kind: Census.Check.Kind? = nil) -> Swift.String {
-            Page.results(repository, kind).address
+        public static func address(results repository: Census.Repository.ID, kind: Census.Check.Kind? = nil, limit: Cardinal? = nil) -> Swift.String {
+            Page.results(repository, kind, limit).address
         }
 
         public static func address(days repository: Census.Repository.ID, kind: Census.Check.Kind? = nil) -> Swift.String {

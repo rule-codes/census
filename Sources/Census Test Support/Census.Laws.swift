@@ -427,6 +427,12 @@
                 daily.reversed().map(\.run)
             )
             expect("a sweep of another kind keeps its results", try await store.results(repository: iota, kind: .macos).map(\.run), [macos.run])
+            expect("a limit of 1 keeps the newest sweep", try await store.sweeps(limit: 1).count, 1)
+            expect(
+                "a limit of 1 keeps the newest result of each kind",
+                try await store.results(repository: iota, limit: 1).map(\.run),
+                [macos.run, later.run]
+            )
             let held = try await store.sweeps(kind: .linux, limit: 100)
             if let oldest = held.first(where: { $0.run == first.run })?.id, let newest = held.first(where: { $0.run == daily.last?.run })?.id {
                 let one = try await store.sweeps(sweep: oldest).first

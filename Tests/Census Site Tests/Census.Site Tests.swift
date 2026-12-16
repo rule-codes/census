@@ -126,6 +126,15 @@
             #expect(badPlatform == nil)
         }
 
+        @Test func `a limit gives the MCP tools one sweep and one result of each kind`() async throws {
+            let (_, pages) = try await Self.site()
+            let sweeps = try await Census.MCP.answer(.sweeps(.init(kind: nil, sweep: nil, limit: 1)), from: pages)
+            #expect(sweeps == JSON(sweeps: try await pages.sweeps(kind: nil, sweep: nil, limit: 1)))
+            #expect(try await pages.sweeps(kind: nil, sweep: nil, limit: 1).sweeps.count <= 1)
+            let results = try await pages.results(repository: "stack/buffer", kind: nil, limit: 1)
+            #expect(Set(results.map(\.kind)).count == results.count)
+        }
+
         @Test func `thinning is served as HTML, JSON and an MCP tool`() async throws {
             let (site, pages) = try await Self.site()
             let page = Self.text(await Self.get("/repositories/thinning", from: site))
@@ -365,7 +374,7 @@
                 #expect(Self.text(checks).contains(Self.other.underlying))
                 #expect(await Self.get(Census.Pages.address(lint: nil), from: site)?.status == .ok)
                 #expect(await Self.get(Census.Pages.address(rules: nil), from: site)?.status == .ok)
-                #expect(await Self.get(Census.Pages.Page.sweeps(nil, nil).copy, from: site)?.status == .ok)
+                #expect(await Self.get(Census.Pages.Page.sweeps(nil, nil, nil).copy, from: site)?.status == .ok)
                 #expect(await Self.get(Census.Pages.address(sweeps: nil, sweep: 999), from: site)?.status == .notFound)
                 #expect(await Self.get(Census.Pages.address(results: Self.other), from: site)?.status == .ok)
                 #expect(await Self.get(Census.Pages.Page.days(Self.other, nil).copy, from: site)?.status == .ok)
@@ -449,16 +458,16 @@
                     return
                 }
                 #expect(plus.input.rule == "compound type name")
-                guard case .sweeps(let sweeps) = asked(Census.Pages.Page.sweeps(.linux, 3).copy)?.call else {
+                guard case .sweeps(let sweeps) = asked(Census.Pages.Page.sweeps(.linux, 3, nil).copy)?.call else {
                     Issue.record("the address of a sweep asks no sweeps")
                     return
                 }
-                #expect(sweeps.input == .init(kind: .linux, sweep: 3))
+                #expect(sweeps.input == .init(kind: .linux, sweep: 3, limit: nil))
                 guard case .results(let results) = asked(Census.Pages.address(results: repository, kind: .macos))?.call else {
                     Issue.record("the address of the results asks no results")
                     return
                 }
-                #expect(results.input == .init(repository: repository, kind: .macos))
+                #expect(results.input == .init(repository: repository, kind: .macos, limit: nil))
                 guard case .days(let days) = asked(Census.Pages.address(days: repository))?.call else {
                     Issue.record("the address of the days asks no days")
                     return

@@ -1,3 +1,4 @@
+public import Cardinal
 public import GitHub
 public import Interface
 
@@ -23,7 +24,7 @@ extension Census {
                 tool: Census.Lint.Tool?,
                 rule: Swift.String?
             ) async throws(Census.Absence) -> Census.Lint.Rules
-            func sweeps(kind: Census.Check.Kind?, sweep: Census.Sweep.ID?) async throws(Census.Absence) -> Census.Sweeps
+            func sweeps(kind: Census.Check.Kind?, sweep: Census.Sweep.ID?, limit: Cardinal?) async throws(Census.Absence) -> Census.Sweeps
             func plans() async throws(Census.Absence) -> [Census.Sweep.Plan]
             func harness(repository: Census.Repository.ID?, tool: Swift.String?) async throws(Census.Absence) -> [Census.Harness.Result]
             func loosenings(repository: Census.Repository.ID?) async throws(Census.Absence) -> [Census.Loosening]
@@ -31,7 +32,7 @@ extension Census {
             func burden(run: Census.Run.ID?, repository: Census.Repository.ID?) async throws(Census.Absence) -> [Census.Burden]
             func counts(repository: Census.Repository.ID?) async throws(Census.Absence) -> Census.Allocations
             func ready(repository: Census.Repository.ID?) async throws(Census.Absence) -> [Census.Readiness]
-            func results(repository: Census.Repository.ID, kind: Census.Check.Kind?) async throws(Census.Absence) -> [Census.Result]
+            func results(repository: Census.Repository.ID, kind: Census.Check.Kind?, limit: Cardinal?) async throws(Census.Absence) -> [Census.Result]
             func days(repository: Census.Repository.ID, kind: Census.Check.Kind?) async throws(Census.Absence) -> [Census.Result.Day]
             func catalogue(stated: Census.Repository.Class?, name: Swift.String?) async throws(Census.Absence) -> Census.Catalogue
             func entry(repository: Census.Repository.ID) async throws(Census.Absence) -> Census.Catalogue.Entry

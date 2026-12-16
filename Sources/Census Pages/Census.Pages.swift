@@ -86,7 +86,7 @@
                 sweeps: { input throws(Census.Absence) in
                     let sweeps: [Census.Sweep.Held]
                     do throws(ISO.`9075`.Error) {
-                        sweeps = try await Census.Store(database).sweeps(kind: input.kind, sweep: input.sweep)
+                        sweeps = try await Census.Store(database).sweeps(kind: input.kind, sweep: input.sweep, limit: input.limit ?? 60)
                     } catch {
                         throw .unreadable
                     }
@@ -199,7 +199,7 @@
                     let hidden = try await Self.hidden(on: database, showing: visibilities)
                     if Self.hides(hidden, input.repository) { throw .notFound }
                     do throws(ISO.`9075`.Error) {
-                        return try await Census.Store(database).results(repository: input.repository, kind: input.kind)
+                        return try await Census.Store(database).results(repository: input.repository, kind: input.kind, limit: input.limit)
                     } catch {
                         throw .unreadable
                     }

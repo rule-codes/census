@@ -158,9 +158,10 @@
 
         public func results(
             repository: Census.Repository.ID,
-            kind: Census.Check.Kind? = nil
+            kind: Census.Check.Kind? = nil,
+            limit: Cardinal? = nil
         ) async throws(ISO.`9075`.Error) -> [Census.Result] {
-            try await Self.results(self, repository: repository, kind: kind)
+            try await Self.results(self, repository: repository, kind: kind, limit: limit)
         }
 
         public func signals(repository: Census.Repository.ID? = nil) async throws(ISO.`9075`.Error) -> [Census.Signal.Found] {
@@ -263,10 +264,11 @@
         static func results(
             _ store: Self,
             repository: Census.Repository.ID,
-            kind: Census.Check.Kind?
+            kind: Census.Check.Kind?,
+            limit: Cardinal?
         ) async throws(ISO.`9075`.Error) -> [Census.Result] {
             try await store.database.read { connection throws(ISO.`9075`.Error) -> [Census.Result] in
-                try Census.Query.Results(repository: repository, kind: kind).run(connection)
+                try Census.Query.Results(repository: repository, kind: kind, limit: limit).run(connection)
             }
         }
 

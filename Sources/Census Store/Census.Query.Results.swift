@@ -1,5 +1,6 @@
 #if Store
     import Time
+    public import Cardinal
     public import Tagged
     public import Census
     public import Census_Rules
@@ -11,10 +12,12 @@
         public struct Results: Sendable {
             public let repository: Census.Repository.ID
             public let kind: Census.Check.Kind?
+            public let limit: Cardinal?
 
-            public init(repository: Census.Repository.ID, kind: Census.Check.Kind?) {
+            public init(repository: Census.Repository.ID, kind: Census.Check.Kind?, limit: Cardinal? = nil) {
                 self.repository = repository
                 self.kind = kind
+                self.limit = limit
             }
         }
     }
@@ -28,11 +31,17 @@
                     sweeps[id] = held
                 }
             }
-            return
+            let newest =
                 rows
                 .compactMap { row in sweeps[row.sweep].flatMap { Census.Result(row, of: $0) } }
                 .filter { kind == nil || $0.kind == kind }
                 .sorted { $0.at.seconds != $1.at.seconds ? $0.at.seconds > $1.at.seconds : $0.kind.rawValue < $1.kind.rawValue }
+            guard let limit else { return newest }
+            var taken: [Census.Check.Kind: Swift.Int] = [:]
+            return newest.filter { result in
+                taken[result.kind, default: 0] += 1
+                return taken[result.kind, default: 0] <= Swift.Int(clamping: limit)
+            }
         }
     }
 #endif

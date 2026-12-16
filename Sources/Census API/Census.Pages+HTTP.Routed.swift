@@ -65,6 +65,7 @@
             "repositories/sweeps.json"
             Census.Pages.Parameter.kind
             Census.Pages.Parameter.sweep
+            Census.Pages.Parameter.limit
         }
     }
 
@@ -125,6 +126,7 @@
             "repositories/results.json"
             Census.Pages.Parameter.required
             Census.Pages.Parameter.kind
+            Census.Pages.Parameter.limit
         }
     }
 

@@ -85,6 +85,7 @@
                 Census.Pages.End()
                 Census.Pages.Parameter.kind
                 Census.Pages.Parameter.sweep
+                Census.Pages.Parameter.limit
             }
             Optic.Case.Coder(Census.Pages.Page.cases.harness) {
                 .get
@@ -131,6 +132,7 @@
                 Census.Pages.End()
                 Census.Pages.Parameter.required
                 Census.Pages.Parameter.kind
+                Census.Pages.Parameter.limit
             }
             Optic.Case.Coder(Census.Pages.Page.cases.days) {
                 .get
