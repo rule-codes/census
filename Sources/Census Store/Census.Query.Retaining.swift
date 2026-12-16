@@ -29,7 +29,14 @@
                 let to = Time.Instant(secondsSinceUnixEpoch: (day + 1) * 86_400)
                 var own = try Census.Sweep.Record.newest(kind: kind.rawValue, count: newest).fetch.all(connection)
                 own += try Census.Sweep.Record.ids(kind: kind.rawValue, from: from, to: to).fetch.all(connection)
-                try Census.Result.Record.removal(superseded: kind.rawValue, outside: own).execute(connection)
+                var seen = Swift.Set(try Census.Result.Record.repositories(in: own).fetch.all(connection))
+                var superseded: [Swift.Int: [Swift.String]] = [:]
+                for row in try Census.Result.Swept.of(kind: kind.rawValue, outside: own).fetch.all(connection) where !seen.insert(row.repository).inserted {
+                    superseded[row.sweep, default: []].append(row.repository)
+                }
+                for (sweep, repositories) in superseded.sorted(by: { $0.key < $1.key }) {
+                    try Census.Result.Record.removal(of: sweep, repositories: repositories).execute(connection)
+                }
                 kept += own
             }
             try Census.Sweep.Job.Record.removal(outside: kept).execute(connection)

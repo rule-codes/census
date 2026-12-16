@@ -65,6 +65,13 @@
                 .select { r, s in Self.columns(r, s) }
         }
 
+        public static func of(kind: String, outside kept: [Int]) -> some SQL::SQL.Statement<Self> {
+            Census.Result.Record
+                .join(Census.Sweep.Record.all) { r, s in r.sweep.eq(s.id) && s.kind.eq(kind) && !s.id.in(kept) }
+                .order { r, s in (s.at.desc(), s.id.desc(), r.repository) }
+                .select { r, s in Self.columns(r, s) }
+        }
+
         static func columns(_ r: Census.Result.Record.TableColumns, _ s: Census.Sweep.Record.TableColumns) -> Columns {
             Columns(
                 sweep: r.sweep,

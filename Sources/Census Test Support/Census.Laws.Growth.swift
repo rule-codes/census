@@ -37,6 +37,12 @@
                     try Census.Sweep.Record.newest(kind: kind.rawValue, count: count).fetch.all(connection).count
                 }
             }
+            func outside(_ kind: Census.Check.Kind, newest count: Int) async throws(ISO.`9075`.Error) -> Int {
+                try await database.read { connection throws(ISO.`9075`.Error) -> Int in
+                    let kept = try Census.Sweep.Record.newest(kind: kind.rawValue, count: count).fetch.all(connection)
+                    return try Census.Result.Swept.of(kind: kind.rawValue, outside: kept).fetch.all(connection).count
+                }
+            }
             func latest(_ repositories: [String]) async throws(ISO.`9075`.Error) -> Int {
                 try await database.read { connection throws(ISO.`9075`.Error) -> Int in
                     try Census.Lint.Record.latest(in: repositories).fetch.all(connection).count
@@ -86,6 +92,15 @@
                 "the newest sweeps of a kind are at most as many as asked",
                 try await newest(.macos, count: 2),
                 2
+            )
+
+            for index in 0..<12 {
+                _ = try await store.record(.invented(at: day + Int64(10 + index) * 86_400, checks: [(alpha, head, .green)]))
+            }
+            expect(
+                "outside the kept sweeps a kind holds one result per repository it no longer sweeps, however many sweeps there are",
+                try await outside(.linux, newest: Swift.Int(clamping: Census.Store<Database>.Kept.sweeps)),
+                1
             )
             return violations
         }
