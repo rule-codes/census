@@ -62,6 +62,28 @@
             Swift.Array(JSON(listing).serialize().utf8)
         }
 
+        struct Stored: Equatable {
+            let placements: [Census.Placement.Record]
+            let derived: [Census.Run.Derived]
+            let unsettled: [Census.Run.Unsettled]
+            let latest: Census.Run.ID?
+            let catalogue: Int
+            let findings: Int
+        }
+
+        static func stored(in database: SQLite.Database) async throws -> Stored {
+            try await database.read { connection throws(ISO.`9075`.Error) in
+                Stored(
+                    placements: try Census.Placement.Record.fetch.all(connection),
+                    derived: try Census.Run.Derived.fetch.all(connection),
+                    unsettled: try Census.Run.Unsettled.fetch.all(connection),
+                    latest: try Census.Query.Latest().run(connection),
+                    catalogue: try Census.Catalogue.Record.fetch.all(connection).count,
+                    findings: try Census.Finding.Stored.fetch.all(connection).count
+                )
+            }
+        }
+
         static func rows(in database: SQLite.Database) async throws -> (catalogue: Int, findings: Int) {
             try await database.read { connection throws(ISO.`9075`.Error) in
                 (try Census.Catalogue.Record.fetch.all(connection).count, try Census.Finding.Stored.fetch.all(connection).count)
@@ -126,6 +148,33 @@
             #expect(try await database.read { connection in try Census.Query.Derived(run).run(connection) })
             await refresh.deriving?.value
             #expect(derivations.total == 0)
+        }
+
+        @Test func `a placement post equal to the one before writes nothing`() async throws {
+            let (database, refresh, _) = try await Self.derived(settling: .zero)
+            let before = try await Self.stored(in: database)
+            _ = try await refresh.placed(Self.bytes(Self.listing(described: "First.", at: 1_800_000_100)))
+            await refresh.deriving?.value
+            #expect(try await Self.stored(in: database) == before)
+        }
+
+        @Test func `a census_state call answers before a derived row is cleared, and derives the run once`() async throws {
+            let (database, refresh, derivations) = try await Self.derived(settling: .milliseconds(500))
+            let run = try #require(try await database.read { connection in try Census.Query.Latest().run(connection) })
+            let before = try await Self.stored(in: database)
+            let slug = try #require(Self.listing(described: "First.").placements.first?.repository)
+            let stated = try await refresh.state([(slug, .init(class: .atom, role: "Stated."))], at: .init(secondsSinceUnixEpoch: 1_800_000_200))
+            #expect(stated == .success(1))
+            let answered = try await Self.stored(in: database)
+            #expect(answered.derived == before.derived)
+            #expect(answered.catalogue == before.catalogue)
+            #expect(answered.findings == before.findings)
+            #expect(answered.unsettled == [Census.Run.Unsettled(run: run)])
+            await refresh.deriving?.value
+            #expect(derivations.total == 1)
+            #expect(try await Self.stored(in: database).unsettled.isEmpty)
+            #expect(try await database.read { connection in try Census.Query.Derived(run).run(connection) })
+            #expect(try await Census.Store(database).placements(repository: .init(slug.description)).first?.statement.role == "Stated.")
         }
     }
 #endif
