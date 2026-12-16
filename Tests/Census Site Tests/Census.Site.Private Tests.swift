@@ -4,6 +4,7 @@
     import Census_Inventory
     import Census_MCP
     import Census_Pages
+    import Census_Routing
     import Census_Site
     import Census_Store
     import Census_Test_Support
@@ -64,47 +65,45 @@
             }
 
             static func addresses(_ repository: Census.Repository.ID) -> [String] {
-                let forms: [Census.Pages.Form] = [.page, .json]
-                return forms.flatMap { form in
-                    [
-                        Census.Pages.address(worklist: nil, form: form),
-                        Census.Pages.address(worklist: repository, form: form),
-                        Census.Pages.address(findings: nil, form: form),
-                        Census.Pages.address(runs: form),
-                        Census.Pages.address(checks: nil, form: form),
-                        Census.Pages.address(checks: repository, form: form),
-                        Census.Pages.address(checks: nil, state: .red, form: form),
-                        Census.Pages.address(lint: nil, form: form),
-                        Census.Pages.address(lint: repository, form: form),
-                        Census.Pages.address(rules: nil, form: form),
-                        Census.Pages.address(rules: repository, form: form),
-                        Census.Pages.address(sweeps: nil, form: form),
-                        Census.Pages.address(harness: nil, form: form),
-                        Census.Pages.address(traits: repository, form: form),
-                        Census.Pages.address(burden: nil, form: form),
-                        Census.Pages.address(burden: repository, form: form),
-                        Census.Pages.address(counts: nil, form: form),
-                        Census.Pages.address(ready: nil, form: form),
-                        Census.Pages.address(ready: repository, form: form),
-                        Census.Pages.address(placement: nil, form: form),
-                        Census.Pages.address(placement: "stack", form: form),
-                        Census.Pages.address(thinning: nil, form: form),
-                        Census.Pages.address(shapes: nil, form: form),
-                        Census.Pages.address(locks: nil, form: form),
-                        Census.Pages.address(namesakes: nil, form: form),
-                        Census.Pages.address(settled: nil, form: form),
-                        Census.Pages.address(roles: nil, form: form),
-                        Census.Pages.address(results: repository, form: form),
-                        Census.Pages.address(days: repository, form: form),
-                        Census.Pages.address(catalogue: nil, form: form),
-                        Census.Pages.address(entry: repository, form: form),
-                        Census.Pages.address(interface: repository, form: form),
-                        Census.Pages.address(coverage: repository, form: form),
-                        Census.Pages.address(conformances: repository, form: form),
-                        Census.Pages.address(unused: repository, form: form),
-                        Census.Pages.address(status: form),
-                    ]
-                }
+                let pages: [Census.Pages.Page] = [
+                    .worklist(nil),
+                    .repository(repository, nil),
+                    .findings(nil, nil),
+                    .runs,
+                    .checks(nil, nil, nil),
+                    .checks(repository, nil, nil),
+                    .checks(nil, nil, .red),
+                    .lint(nil, nil),
+                    .lint(repository, nil),
+                    .rules(nil, nil, nil),
+                    .rules(repository, nil, nil),
+                    .sweeps(nil, nil),
+                    .harness(nil, nil),
+                    .traits(repository, nil),
+                    .burden(nil, nil),
+                    .burden(repository, nil),
+                    .counts(nil),
+                    .ready(nil),
+                    .ready(repository),
+                    .placement(nil),
+                    .placement("stack"),
+                    .thinning(nil, nil),
+                    .shapes(nil, nil),
+                    .locks(nil, nil),
+                    .namesakes(nil, nil),
+                    .settled(nil, nil),
+                    .roles(nil, nil),
+                    .results(repository, nil),
+                    .days(repository, nil),
+                    .catalogue(nil, nil, .init()),
+                    .entry(repository),
+                    .interface(repository),
+                    .coverage(repository),
+                    .conformances(repository),
+                    .unused(repository),
+                    .status,
+                ]
+                return pages.map(\.address) + pages.map(\.copy)
             }
 
             @Test func `no public page, copy or tool names a private repository`() async throws {
@@ -145,8 +144,8 @@
                 let all = try await Census.Pages(database, showing: [.public, .private, .internal]).entry(repository: Self.open)
                 #expect(all.taken == [Self.closed])
                 let site = Census.Site(pages: pages)
-                for form in [Census.Pages.Form.page, .json] {
-                    let page = `Census.Site Tests`.text(await `Census.Site Tests`.get(Census.Pages.address(entry: Self.open, form: form), from: site))
+                for address in [Census.Pages.Page.entry(Self.open).address, Census.Pages.Page.entry(Self.open).copy] {
+                    let page = `Census.Site Tests`.text(await `Census.Site Tests`.get(address, from: site))
                     #expect(page.contains("open-plain"))
                     #expect(!page.lowercased().contains(Self.name))
                 }

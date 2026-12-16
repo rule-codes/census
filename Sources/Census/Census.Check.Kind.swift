@@ -50,3 +50,9 @@ extension Bool {
             }
     }
 }
+
+extension Census.Check.Kind: LosslessStringConvertible {
+    public init?(_ description: String) {
+        self.init(rawValue: description)
+    }
+}

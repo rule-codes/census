@@ -3,6 +3,7 @@
     public import Census
     public import Census_API
     public import Census_HTML
+    import Census_Routing
     import Census_Inventory
     import HTML
     public import HTML_CSS
@@ -58,7 +59,7 @@
                         return Self.page(
                             in: setting,
                             title: "Work list",
-                            copy: Census.Pages.address(worklist: nil, run: application.input.run, form: .json),
+                            copy: asked.copy,
                             content: Census.HTML.Worklist(worklist)
                         )
                     }
@@ -69,7 +70,7 @@
                     return Self.page(
                         in: setting,
                         title: "Work list of \(repository.underlying)",
-                        copy: Census.Pages.address(worklist: repository, run: application.input.run, form: .json),
+                        copy: asked.copy,
                         content: Census.HTML.Repository(worklist, checks: checks, lint: lint, placement: placement)
                     )
                 },
@@ -79,14 +80,14 @@
                     return Self.page(
                         in: setting,
                         title: application.input.rule.map { "Findings of \($0)" } ?? "Findings",
-                        copy: Census.Pages.address(findings: application.input.rule, run: application.input.run, form: .json),
+                        copy: asked.copy,
                         content: Census.HTML.Findings(findings)
                     )
                 },
                 runs: { application in
                     let runs = try await application.run(on: pages)
                     if json { return Self.copy(JSON(runs: runs)) }
-                    return Self.page(in: setting, title: "Runs", copy: Census.Pages.address(runs: .json), content: Census.HTML.Runs(runs))
+                    return Self.page(in: setting, title: "Runs", copy: asked.copy, content: Census.HTML.Runs(runs))
                 },
                 checks: { application in
                     let checks = try await application.run(on: pages)
@@ -95,7 +96,7 @@
                     return Self.page(
                         in: setting,
                         title: input.repository.map { "Checks of \($0.underlying)" } ?? "Checks",
-                        copy: Census.Pages.address(checks: input.repository, kind: input.kind, state: input.state, form: .json),
+                        copy: asked.copy,
                         content: Census.HTML.Checks(checks)
                     )
                 },
@@ -106,7 +107,7 @@
                     return Self.page(
                         in: setting,
                         title: input.repository.map { "Lint of \($0.underlying)" } ?? "Lint",
-                        copy: Census.Pages.address(lint: input.repository, tool: input.tool, form: .json),
+                        copy: asked.copy,
                         content: Census.HTML.Lint(lint)
                     )
                 },
@@ -117,7 +118,7 @@
                     return Self.page(
                         in: setting,
                         title: input.rule.map { "Lint rule \($0)" } ?? input.repository.map { "Lint rules of \($0.underlying)" } ?? "Lint rules",
-                        copy: Census.Pages.address(rules: input.repository, tool: input.tool, rule: input.rule, form: .json),
+                        copy: asked.copy,
                         content: Census.HTML.Rules(rules)
                     )
                 },
@@ -128,7 +129,7 @@
                     return Self.page(
                         in: setting,
                         title: input.sweep.map { "Sweep \($0.underlying)" } ?? "Sweeps",
-                        copy: Census.Pages.address(sweeps: input.kind, sweep: input.sweep, form: .json),
+                        copy: asked.copy,
                         content: Census.HTML.Sweeps(sweeps)
                     )
                 },
@@ -142,7 +143,7 @@
                     return Self.page(
                         in: setting,
                         title: input.repository.map { "Harness of \($0.underlying)" } ?? "Harness",
-                        copy: Census.Pages.address(harness: input.repository, tool: input.tool, form: .json),
+                        copy: asked.copy,
                         content: Census.HTML.Harness(harness)
                     )
                 },
@@ -153,7 +154,7 @@
                     return Self.page(
                         in: setting,
                         title: "Traits of \(input.repository.underlying)",
-                        copy: Census.Pages.address(traits: input.repository, run: input.run, form: .json),
+                        copy: asked.copy,
                         content: Census.HTML.Traits(traits)
                     )
                 },
@@ -164,7 +165,7 @@
                     return Self.page(
                         in: setting,
                         title: input.repository.map { "Burden of \($0.underlying)" } ?? "Burden",
-                        copy: Census.Pages.address(burden: input.repository, run: input.run, form: .json),
+                        copy: asked.copy,
                         content: Census.HTML.Burden(burdens)
                     )
                 },
@@ -175,7 +176,7 @@
                     return Self.page(
                         in: setting,
                         title: input.repository.map { "Allocation counts of \($0.underlying)" } ?? "Allocation counts",
-                        copy: Census.Pages.address(counts: input.repository, form: .json),
+                        copy: asked.copy,
                         content: Census.HTML.Counts(allocations)
                     )
                 },
@@ -186,7 +187,7 @@
                     return Self.page(
                         in: setting,
                         title: input.repository.map { "Readiness of \($0.underlying)" } ?? "Readiness",
-                        copy: Census.Pages.address(ready: input.repository, form: .json),
+                        copy: asked.copy,
                         content: Census.HTML.Ready(ready)
                     )
                 },
@@ -197,7 +198,7 @@
                     return Self.page(
                         in: setting,
                         title: "Results of \(input.repository.underlying)",
-                        copy: Census.Pages.address(results: input.repository, kind: input.kind, form: .json),
+                        copy: asked.copy,
                         content: Census.HTML.Results(results)
                     )
                 },
@@ -208,7 +209,7 @@
                     return Self.page(
                         in: setting,
                         title: "Days of \(input.repository.underlying)",
-                        copy: Census.Pages.address(days: input.repository, kind: input.kind, form: .json),
+                        copy: asked.copy,
                         content: Census.HTML.Days(days)
                     )
                 },
@@ -226,7 +227,7 @@
                         return Self.page(
                             in: setting,
                             title: "Packages",
-                            copy: Census.Pages.address(catalogue: nil, name: input.name, organization: organization, form: .json),
+                            copy: Census.Pages.Page.catalogue(nil, input.name, .init(organization: organization)).copy,
                             tabs: false,
                             content: Census.HTML.Catalogue(
                                 whole,
@@ -244,13 +245,7 @@
                     return Self.page(
                         in: setting,
                         title: "Packages",
-                        copy: Census.Pages.address(
-                            catalogue: input.stated,
-                            name: input.name,
-                            platform: asked.platform,
-                            order: asked.order,
-                            form: .json
-                        ),
+                        copy: asked.copy,
                         tabs: false,
                         content: Census.HTML.Catalogue(
                             shown,
@@ -272,7 +267,7 @@
                     return Self.page(
                         in: setting,
                         title: entry.name,
-                        copy: Census.Pages.address(entry: entry.repository, form: .json),
+                        copy: Census.Pages.Page.entry(entry.repository).copy,
                         tabs: false,
                         content: Census.HTML.Entry(entry, licence: licence, checks: checks, lint: lint, placement: placement)
                     )
@@ -284,8 +279,8 @@
                     return Self.page(
                         in: setting,
                         title: "Status",
-                        copy: Census.Pages.address(status: .json),
-                        current: Census.Pages.address(status: .page),
+                        copy: asked.copy,
+                        current: Census.Pages.Page.status.address,
                         content: Census.HTML.Status(status, catalogue: catalogue)
                     )
                 },
@@ -296,7 +291,7 @@
                     return Self.page(
                         in: setting,
                         title: input.owner.map { "Placement of \($0.underlying)" } ?? "Placement",
-                        copy: Census.Pages.address(placement: input.owner, form: .json),
+                        copy: asked.copy,
                         content: Census.HTML.Placement(placement)
                     )
                 },
@@ -307,7 +302,7 @@
                     return Self.page(
                         in: setting,
                         title: input.repository.map { "Thinning of \($0.underlying)" } ?? "Thinning",
-                        copy: Census.Pages.address(thinning: input.repository, run: input.run, form: .json),
+                        copy: asked.copy,
                         content: Census.HTML.Thinning(thinning)
                     )
                 },
@@ -318,7 +313,7 @@
                     return Self.page(
                         in: setting,
                         title: input.repository.map { "Shapes of \($0.underlying)" } ?? "Shapes",
-                        copy: Census.Pages.address(shapes: input.repository, run: input.run, form: .json),
+                        copy: asked.copy,
                         content: Census.HTML.Shapes(shapes)
                     )
                 },
@@ -329,7 +324,7 @@
                     return Self.page(
                         in: setting,
                         title: input.repository.map { "Locks of \($0.underlying)" } ?? "Locks",
-                        copy: Census.Pages.address(locks: input.repository, run: input.run, form: .json),
+                        copy: asked.copy,
                         content: Census.HTML.Locks(locks)
                     )
                 },
@@ -340,7 +335,7 @@
                     return Self.page(
                         in: setting,
                         title: input.atom.map { "Namesakes of \($0.underlying)" } ?? "Namesakes",
-                        copy: Census.Pages.address(namesakes: input.atom, run: input.run, form: .json),
+                        copy: asked.copy,
                         content: Census.HTML.Namesakes(namesakes)
                     )
                 },
@@ -351,7 +346,7 @@
                     return Self.page(
                         in: setting,
                         title: input.repository.map { "Settled types of \($0.underlying)" } ?? "Settled types",
-                        copy: Census.Pages.address(settled: input.repository, run: input.run, form: .json),
+                        copy: asked.copy,
                         content: Census.HTML.Settled(settled)
                     )
                 },
@@ -362,7 +357,7 @@
                     return Self.page(
                         in: setting,
                         title: input.role.map { "Roles for \($0)" } ?? "Roles",
-                        copy: Census.Pages.address(roles: input.role, run: input.run, form: .json),
+                        copy: asked.copy,
                         content: Census.HTML.Roles(roles)
                     )
                 },
@@ -372,7 +367,7 @@
                     return Self.page(
                         in: setting,
                         title: "Interface of \(interface.repository.underlying)",
-                        copy: Census.Pages.address(interface: interface.repository, form: .json),
+                        copy: Census.Pages.Page.interface(interface.repository).copy,
                         content: Census.HTML.Interface(interface)
                     )
                 },
@@ -382,7 +377,7 @@
                     return Self.page(
                         in: setting,
                         title: "Coverage of \(held.repository.underlying)",
-                        copy: Census.Pages.address(coverage: held.repository, form: .json),
+                        copy: Census.Pages.Page.coverage(held.repository).copy,
                         content: Census.HTML.Coverage(held)
                     )
                 },
@@ -392,7 +387,7 @@
                     return Self.page(
                         in: setting,
                         title: "Conformances of \(held.repository.underlying)",
-                        copy: Census.Pages.address(conformances: held.repository, form: .json),
+                        copy: Census.Pages.Page.conformances(held.repository).copy,
                         content: Census.HTML.Conformances(held)
                     )
                 },
@@ -402,7 +397,7 @@
                     return Self.page(
                         in: setting,
                         title: "Unused public names of \(held.repository.underlying)",
-                        copy: Census.Pages.address(unused: held.repository, form: .json),
+                        copy: Census.Pages.Page.unused(held.repository).copy,
                         content: Census.HTML.Unused(held)
                     )
                 }

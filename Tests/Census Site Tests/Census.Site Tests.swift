@@ -7,6 +7,7 @@
     import Census_Inventory
     import Census_MCP
     import Census_Pages
+    import Census_Routing
     import Census_Site
     import Census_Store
     import Census_Test_Support
@@ -228,9 +229,9 @@
         @Test func `the findings' and the runs' copies are the use case's`() async throws {
             let (site, pages) = try await Self.site()
             let rule = Census.Rule.classPlacement
-            let findings = await Self.get(Census.Pages.address(findings: rule, form: .json), from: site)
+            let findings = await Self.get(Census.Pages.Page.findings(nil, rule).copy, from: site)
             #expect(Self.text(findings) == JSON(findings: try await pages.findings(run: nil, rule: rule)).serialize())
-            let runs = await Self.get(Census.Pages.address(runs: .json), from: site)
+            let runs = await Self.get(Census.Pages.Page.runs.copy, from: site)
             #expect(Self.text(runs) == JSON(runs: try await pages.runs()).serialize())
         }
 
@@ -257,7 +258,7 @@
             let worklist = try await pages.worklist(run: nil, repository: nil)
             #expect(!worklist.items.isEmpty || Census.Run.Reading.Unsound.findings.allSatisfy { Census.Package.lies($0.package, in: repository) })
             #expect(worklist.items.allSatisfy { !Census.Package.lies($0.package, in: repository) })
-            #expect(await Self.get(Census.Pages.address(worklist: repository, form: .json), from: site)?.status == .notFound)
+            #expect(await Self.get(Census.Pages.Page.repository(repository, nil).copy, from: site)?.status == .notFound)
         }
     }
 
@@ -293,19 +294,19 @@
 
             @Test func `the checks' and the lint counts' copies are the use case's`() async throws {
                 let (site, pages) = try await Self.site()
-                let red = await Self.get(Census.Pages.address(checks: nil, state: .red, form: .json), from: site)
+                let red = await Self.get(Census.Pages.Page.checks(nil, nil, .red).copy, from: site)
                 #expect(red?.status == .ok)
                 let checks = try await pages.checks(repository: nil, kind: nil, state: .red)
                 #expect(checks.map(\.repository) == [Self.held])
                 #expect(Self.text(red) == JSON(checks: checks).serialize())
-                let lint = await Self.get(Census.Pages.address(lint: Self.other, tool: .swiftFormat, form: .json), from: site)
+                let lint = await Self.get(Census.Pages.Page.lint(Self.other, .swiftFormat).copy, from: site)
                 #expect(Self.text(lint) == JSON(lint: try await pages.lint(repository: Self.other, tool: .swiftFormat)).serialize())
                 #expect(try await pages.lint(repository: Self.other, tool: .swiftFormat).map(\.findings) == [1])
             }
 
             @Test func `the page of a repository shows its latest checks and lint counts`() async throws {
                 let (site, pages) = try await Self.site()
-                let copy = await Self.get(Census.Pages.address(worklist: Self.held, form: .json), from: site)
+                let copy = await Self.get(Census.Pages.Page.repository(Self.held, nil).copy, from: site)
                 #expect(copy?.status == .ok)
                 let expected = JSON(
                     try await pages.worklist(run: nil, repository: Self.held),
@@ -340,7 +341,7 @@
                 let (site, pages) = try await Self.site(hiding: [Self.other])
                 #expect(try await pages.checks(repository: nil, kind: nil, state: nil).allSatisfy { $0.repository != Self.other })
                 #expect(try await pages.lint(repository: nil, tool: nil).allSatisfy { $0.repository != Self.other })
-                #expect(await Self.get(Census.Pages.address(checks: Self.other, form: .json), from: site)?.status == .notFound)
+                #expect(await Self.get(Census.Pages.Page.checks(Self.other, nil, nil).copy, from: site)?.status == .notFound)
                 #expect(await Self.get(Census.Pages.address(lint: Self.other), from: site)?.status == .notFound)
             }
 
@@ -364,10 +365,10 @@
                 #expect(Self.text(checks).contains(Self.other.underlying))
                 #expect(await Self.get(Census.Pages.address(lint: nil), from: site)?.status == .ok)
                 #expect(await Self.get(Census.Pages.address(rules: nil), from: site)?.status == .ok)
-                #expect(await Self.get(Census.Pages.address(sweeps: nil, form: .json), from: site)?.status == .ok)
+                #expect(await Self.get(Census.Pages.Page.sweeps(nil, nil).copy, from: site)?.status == .ok)
                 #expect(await Self.get(Census.Pages.address(sweeps: nil, sweep: 999), from: site)?.status == .notFound)
                 #expect(await Self.get(Census.Pages.address(results: Self.other), from: site)?.status == .ok)
-                #expect(await Self.get(Census.Pages.address(days: Self.other, form: .json), from: site)?.status == .ok)
+                #expect(await Self.get(Census.Pages.Page.days(Self.other, nil).copy, from: site)?.status == .ok)
             }
 
             @Test func `the allocation counts and the readiness are pages, copies and tools`() async throws {
@@ -398,7 +399,7 @@
                 #expect(counts.counts.map(\.call) == ["T.a()"])
                 #expect(counts.uncounted.map(\.reason) == ["generic"])
                 let gatedSite = Census.Site(pages: gated)
-                let copy = await Self.get(Census.Pages.address(counts: nil, form: .json), from: gatedSite)
+                let copy = await Self.get(Census.Pages.Page.counts(nil).copy, from: gatedSite)
                 #expect(Self.text(copy) == JSON(allocations: counts).serialize())
                 let page = await Self.get(Census.Pages.address(counts: Self.held), from: gatedSite)
                 #expect(page?.status == .ok)
@@ -406,7 +407,7 @@
                 let ready = try await gated.ready(repository: nil)
                 #expect(!ready.isEmpty)
                 #expect(ready.allSatisfy { !$0.isReady })
-                #expect(Self.text(await Self.get(Census.Pages.address(ready: nil, form: .json), from: gatedSite)) == JSON(ready: ready).serialize())
+                #expect(Self.text(await Self.get(Census.Pages.Page.ready(nil).copy, from: gatedSite)) == JSON(ready: ready).serialize())
                 #expect(await Self.get(Census.Pages.address(ready: Self.held), from: gatedSite)?.status == .ok)
                 #expect(await Self.get(Census.Pages.address(ready: Self.retired), from: gatedSite)?.status == .notFound)
                 #expect(try await Census.MCP.answer(.ready(.init(repository: Self.held)), from: gated) == JSON(ready: try await gated.ready(repository: Self.held)))
@@ -420,7 +421,7 @@
                     Census.Pages.Asked(IETF.RFC.`9110`.Message.Request<[Byte]>(method: .get, target: .init(unchecked: address)))
                 }
                 let repository: Census.Repository.ID = "stack/buffer"
-                guard case .checks(let checks) = asked(Census.Pages.address(checks: repository, kind: .macos, state: .red, form: .json))?.call else {
+                guard case .checks(let checks) = asked(Census.Pages.Page.checks(repository, .macos, .red).copy)?.call else {
                     Issue.record("the address of the checks asks no checks")
                     return
                 }
@@ -448,7 +449,7 @@
                     return
                 }
                 #expect(plus.input.rule == "compound type name")
-                guard case .sweeps(let sweeps) = asked(Census.Pages.address(sweeps: .linux, sweep: 3, form: .json))?.call else {
+                guard case .sweeps(let sweeps) = asked(Census.Pages.Page.sweeps(.linux, 3).copy)?.call else {
                     Issue.record("the address of a sweep asks no sweeps")
                     return
                 }
@@ -531,7 +532,7 @@
             @Test func `a private repository is in no public answer, and its address answers as one that was never placed`() async throws {
                 let (site, pages) = try await Self.site()
                 #expect(try await pages.placement(owner: nil, repository: nil) == [Self.open, Self.kept])
-                let copy = `Census.Site Tests`.text(await `Census.Site Tests`.get(Census.Pages.address(placement: nil, form: .json), from: site))
+                let copy = `Census.Site Tests`.text(await `Census.Site Tests`.get(Census.Pages.Page.placement(nil).copy, from: site))
                 #expect(copy == JSON(placement: [Self.open, Self.kept]).serialize())
                 let page = `Census.Site Tests`.text(await `Census.Site Tests`.get(Census.Pages.address(placement: nil), from: site))
                 let tool = try await Census.MCP.answer(.placement(.init(owner: nil, repository: nil)), from: pages).serialize()
@@ -541,15 +542,17 @@
                 }
                 for repository in ["invented/closed", "someone/secret", "someone/inside"] {
                     for form in [Census.Pages.Form.page, .json] {
-                        let asked = await `Census.Site Tests`.get(Census.Pages.address(worklist: Census.Repository.ID(repository), form: form), from: site)
-                        let never = await `Census.Site Tests`.get(Census.Pages.address(worklist: "nobody/nothing", form: form), from: site)
+                        let pages: [Census.Pages.Page] = [.repository(Census.Repository.ID(repository), nil), .repository("nobody/nothing", nil)]
+                        let addresses = pages.map { form == .page ? $0.address : $0.copy }
+                        let asked = await `Census.Site Tests`.get(addresses[0], from: site)
+                        let never = await `Census.Site Tests`.get(addresses[1], from: site)
                         #expect(asked?.status == .notFound)
                         #expect(asked?.content == never?.content)
                     }
                     let call = Census.Pages.Call.placement(.init(owner: nil, repository: Census.Repository.ID(repository)))
                     await #expect(throws: Census.Absence.notFound) { try await Census.MCP.answer(call, from: pages) }
                 }
-                let owned = await `Census.Site Tests`.get(Census.Pages.address(placement: "someone", form: .json), from: site)
+                let owned = await `Census.Site Tests`.get(Census.Pages.Page.placement("someone").copy, from: site)
                 #expect(`Census.Site Tests`.text(owned) == JSON(placement: [Self.kept]).serialize())
             }
 
@@ -564,7 +567,7 @@
                 let pages = Census.Pages(database)
                 let placed = try await pages.placement(owner: nil, repository: nil)
                 #expect(placed == [Self.open, alpha.at(depth: 0), kappa.at(depth: 2)])
-                let copy = `Census.Site Tests`.text(await `Census.Site Tests`.get(Census.Pages.address(placement: nil, form: .json), from: Census.Site(pages: pages)))
+                let copy = `Census.Site Tests`.text(await `Census.Site Tests`.get(Census.Pages.Page.placement(nil).copy, from: Census.Site(pages: pages)))
                 #expect(copy.contains(#""repository":"stack/kappa","owner":"stack","visibility":"public","archived":false,"class":"atom","depth":2"#))
                 let page = `Census.Site Tests`.text(await `Census.Site Tests`.get(Census.Pages.address(placement: nil), from: Census.Site(pages: pages)))
                 #expect(page.contains("Depth"))
@@ -575,14 +578,14 @@
                 #expect(try await pages.placement(owner: nil, repository: nil) == [Self.closed, Self.open, Self.inside, Self.kept, Self.secret])
                 let tool = try await Census.MCP.answer(.placement(.init(owner: "someone", repository: nil)), from: pages)
                 #expect(tool == JSON(placement: [Self.inside, Self.kept, Self.secret]))
-                let one = await `Census.Site Tests`.get(Census.Pages.address(placement: nil, form: .json), from: site)
+                let one = await `Census.Site Tests`.get(Census.Pages.Page.placement(nil).copy, from: site)
                 #expect(`Census.Site Tests`.text(one).contains("invented/closed"))
             }
 
             @Test func `a public repository's page and copy say where it is held, also when no run holds it`() async throws {
                 let (site, pages) = try await Self.site()
                 let repository = Census.Repository.ID("invented/open")
-                let copy = await `Census.Site Tests`.get(Census.Pages.address(worklist: repository, form: .json), from: site)
+                let copy = await `Census.Site Tests`.get(Census.Pages.Page.repository(repository, nil).copy, from: site)
                 #expect(copy?.status == .ok)
                 let expected = JSON(try await pages.worklist(run: nil, repository: repository), checks: [], lint: [], placement: Self.open)
                 #expect(`Census.Site Tests`.text(copy) == expected.serialize())
@@ -717,7 +720,7 @@
                 let work = [
                     Census.Pages.address(worklist: nil), Census.Pages.address(findings: nil), Census.Pages.address(thinning: nil),
                     Census.Pages.address(roles: nil), Census.Pages.address(namesakes: nil), Census.Pages.address(shapes: nil),
-                    Census.Pages.address(locks: nil), Census.Pages.address(runs: .page), Census.Pages.address(checks: nil),
+                    Census.Pages.address(locks: nil), Census.Pages.Page.runs.address, Census.Pages.address(checks: nil),
                     Census.Pages.address(lint: nil),
                 ]
                 for section in work {

@@ -27,3 +27,9 @@ extension Census.Repository.Class {
 extension Census.Repository.Class: CustomStringConvertible {
     public var description: String { rawValue }
 }
+
+extension Census.Repository.Class: LosslessStringConvertible {
+    public init?(_ description: String) {
+        self.init(rawValue: description)
+    }
+}

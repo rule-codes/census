@@ -1,6 +1,6 @@
 #if HTML
     public import Census
-    import Census_API
+    import Census_Routing
     public import HTML
     public import HTML_CSS
     public import HTML_Site
@@ -42,7 +42,7 @@
 
         static let sections: [HTML.Site.Link] = [
             .init("Packages", to: Census.Pages.address(catalogue: nil)),
-            .init("Status", to: Census.Pages.address(status: .page)),
+            .init("Status", to: Census.Pages.Page.status.address),
             .init("Work list", to: Census.Pages.address(worklist: nil)),
             .init("Findings", to: Census.Pages.address(findings: nil)),
             .init("Thinning", to: Census.Pages.address(thinning: nil)),
@@ -50,7 +50,7 @@
             .init("Namesakes", to: Census.Pages.address(namesakes: nil)),
             .init("Shapes", to: Census.Pages.address(shapes: nil)),
             .init("Locks", to: Census.Pages.address(locks: nil)),
-            .init("Runs", to: Census.Pages.address(runs: .page)),
+            .init("Runs", to: Census.Pages.Page.runs.address),
             .init("Checks", to: Census.Pages.address(checks: nil)),
             .init("Lint", to: Census.Pages.address(lint: nil)),
         ]

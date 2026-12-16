@@ -1,6 +1,6 @@
 #if HTML
     public import Census
-    import Census_API
+    import Census_Routing
     public import GitHub
     public import HTML
     import HTML_CSS
@@ -257,7 +257,7 @@
                     }
             }
             HTML.p {
-                HTML.a(href: .init(value: Census.Pages.address(status: .page))) { "How the packages stand" }
+                HTML.a(href: .init(value: Census.Pages.Page.status.address)) { "How the packages stand" }
                 ": their number by class, their depth and their checks."
             }
             .class(HTML.Site.Class.soft)

@@ -6,3 +6,11 @@ extension Census.Catalogue {
         case embedded
     }
 }
+
+extension Census.Catalogue.Platform: LosslessStringConvertible {
+    public var description: String { rawValue }
+
+    public init?(_ description: String) {
+        self.init(rawValue: description)
+    }
+}
