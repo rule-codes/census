@@ -1,24 +1,23 @@
-public import Census
-import Calendar_Gregorian
-import Census_Inventory
 import Byte
+import Calendar_Gregorian
+public import Census
+import Census_Inventory
 public import Command
 import Environment
 import File_System
 import GitHub
-import Operation
-import Operation_Walk
 import HTTP_Client
 import HTTP_Client_Network
 import IETF_RFC_3339
 import JSON
-import Kernel_Core
+import Kernel
+import Operation
+import Operation_Walk
 import Tagged
 import Thread
 import Time
 
 extension Census.Server.CLI {
-    /// `census record`: the record of one sweep and its platform's state, written from what its jobs left behind.
     public struct Record: Swift.Sendable, Command::Command.`Protocol` {
         public var platform: Swift.String
         public var work: Swift.String
@@ -167,14 +166,12 @@ extension Census.Server.CLI.Record {
 }
 
 extension Census.Server.CLI.Record {
-    /// The names of the files in the directory `path`, sorted; none when it cannot be listed.
     static func names(in path: Swift.String) -> [Swift.String] {
         guard let directory = try? File.Path(path) else { return [] }
         guard let entries = try? File.Directory.Contents.list(at: File.Directory(directory)) else { return [] }
         return entries.filter { $0.type == .file }.map { Swift.String(lossy: $0.name) }.sorted()
     }
 
-    /// The JSON in `bytes`, which `file` held.
     static func json(_ bytes: [Swift.UInt8], file: Swift.String) throws(Census.Server.Error) -> JSON {
         do throws(JSON.Error) {
             return try JSON.parse(bytes.map { Byte($0) })
@@ -183,18 +180,14 @@ extension Census.Server.CLI.Record {
         }
     }
 
-    /// `2026-01-02T030405Z`: the time of a record in its file's name.
     static func stamp(_ instant: Time.Instant) -> Swift.String {
         Self.text(instant).filter { $0 != ":" }
     }
 
-    /// `instant` in RFC 3339, in UTC to the second: `2026-01-02T03:04:05Z`.
     static func text(_ instant: Time.Instant) -> Swift.String {
         IETF.RFC.`3339`.DateTime(time: Calendar.Gregorian.Moment(instant)).description
     }
 
-    /// The jobs of the workflow run at `address`, `https://github.com/<owner>/<name>/actions/runs/<id>`, read from
-    /// GitHub with GH_TOKEN. None, with a warning, when there is no token or GitHub does not answer.
     static func jobs(of address: Swift.String) async -> [GitHub.Workflow.Run.Job] {
         let parts = address.split(separator: "/")
         guard
@@ -219,7 +212,6 @@ extension Census.Server.CLI.Record {
         }
     }
 
-    /// Adds the counts and the red repositories of `record` to the file GITHUB_STEP_SUMMARY names, when it names one.
     static func summarize(_ record: JSON) async throws(Census.Server.Error) {
         guard let path = Environment.read("GITHUB_STEP_SUMMARY"), !path.isEmpty else { return }
         var lines = ["### \(Swift.String(record["platform"])) sweep", "", "| State | Repositories |", "|---|---|"]
