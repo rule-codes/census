@@ -12,7 +12,7 @@ extension Census.Repository {
         public var role: String?
         public var latest: String?
         public var organization: String?
-        public var platform: Bool
+        public var layer: Census.Repository.Layer?
         public var proof: Proof?
         public var differences: [String]?
         public var tagged: [String]?
@@ -29,7 +29,7 @@ extension Census.Repository {
             role: String? = nil,
             latest: String? = nil,
             organization: String? = nil,
-            platform: Bool = false,
+            layer: Census.Repository.Layer? = nil,
             proof: Proof? = nil,
             differences: [String]? = nil,
             tagged: [String]? = nil,
@@ -45,7 +45,7 @@ extension Census.Repository {
             self.role = role
             self.latest = latest
             self.organization = organization
-            self.platform = platform
+            self.layer = layer
             self.proof = proof
             self.differences = differences
             self.tagged = tagged

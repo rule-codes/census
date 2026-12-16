@@ -26,7 +26,7 @@
             public let role: String?
             public let latest: String?
             public let organization: String?
-            public let platform: Bool
+            public let layer: String?
             public let tests: Int?
             public let passing: Int?
             public let differences: String?
@@ -51,7 +51,7 @@
                 role = statement.role
                 latest = statement.latest
                 organization = statement.organization
-                platform = statement.platform
+                layer = statement.layer?.rawValue
                 tests = statement.proof.map { Int(clamping: $0.tests) }
                 passing = statement.proof.map { Int(clamping: $0.passing) }
                 differences = statement.differences.map { JSON.array($0.map(JSON.string)).serialize() }
@@ -69,6 +69,11 @@
             if let word = record.class {
                 guard let named = Census.Repository.Class(rawValue: word) else { return nil }
                 stated = named
+            }
+            var layer: Census.Repository.Layer?
+            if let word = record.layer {
+                guard let named = Census.Repository.Layer(rawValue: word) else { return nil }
+                layer = named
             }
             var proof: Census.Repository.Statement.Proof?
             if let tests = record.tests.flatMap(UInt.init(exactly:)), let passing = record.passing.flatMap(UInt.init(exactly:)) {
@@ -114,7 +119,7 @@
                     role: record.role,
                     latest: record.latest,
                     organization: record.organization,
-                    platform: record.platform,
+                    layer: layer,
                     proof: proof,
                     differences: differences,
                     tagged: tagged,

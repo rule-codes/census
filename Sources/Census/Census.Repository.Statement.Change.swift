@@ -26,7 +26,7 @@ extension Census.Repository.Statement {
             case .role: stated.role = values.role
             case .latest: stated.latest = values.latest
             case .organization: stated.organization = values.organization
-            case .platform: stated.platform = values.platform
+            case .layer: stated.layer = values.layer
             case .proof: stated.proof = values.proof
             case .differences: stated.differences = values.differences
             case .tagged: stated.tagged = values.tagged

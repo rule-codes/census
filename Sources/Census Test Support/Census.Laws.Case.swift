@@ -89,7 +89,7 @@
     extension Census.Laws.Case {
         public static var all: [Self] {
             (fleets + nesting + shapes + edges + duplicates + glue + kinds + manifests + placement + spelling + classes
-                + [order] + privacy).map(\.normalized)
+                + [order] + privacy + layering).map(\.normalized)
                 + traits
         }
 
@@ -244,6 +244,48 @@
                         packages: 9
                     )
                 }
+        }
+
+        static var layering: [Self] {
+            func held(_ words: String, _ layer: Census.Repository.Layer?) -> Census.Placement {
+                .init(repository: Census.Laws.slug(words), visibility: .public, archived: false, statement: .init(class: .standard, layer: layer))
+            }
+            let reading = fleet([
+                invented(.standard, "standard"),
+                invented(.composition, "retry", takes: [Census.Laws.slug("standard")]),
+                invented(.standard, "system", takes: [Census.Laws.slug("standard"), Census.Laws.slug("retry"), Census.Laws.slug("upper")]),
+                invented(.composition, "joined", takes: [Census.Laws.slug("system"), Census.Laws.slug("retry")]),
+                invented(.composition, "kernel", takes: [Census.Laws.slug("joined"), Census.Laws.slug("standard")]),
+                invented(.composition, "upper"),
+                invented(.atom, "other", takes: [Census.Laws.slug("kernel")]),
+            ])
+            let placements = [
+                held("standard", .standard), held("retry", .retry), held("system", .system), held("joined", .joined),
+                held("kernel", .kernel), held("upper", .kernel), held("other", nil),
+            ]
+            return [
+                .init(
+                    """
+                    a platform package that takes a platform package of a higher layer, or the retry layer beside one \
+                    system, is found; one that takes a lower layer is not, and a package that is no platform package is \
+                    not judged
+                    """,
+                    reading,
+                    placing: placements,
+                    asking: [.platformLayer],
+                    finds: [
+                        .init(rule: .platformLayer, package: Census.Laws.package("system"), detail: "stack/upper: system takes kernel"),
+                        .init(rule: .platformLayer, package: Census.Laws.package("system"), detail: "stack/retry: system takes retry"),
+                    ]
+                ),
+                .init(
+                    "a package with no stated layer is not judged",
+                    reading,
+                    placing: placements.map { $0.repository == Census.Laws.slug("system") ? held("system", nil) : $0 },
+                    asking: [.platformLayer],
+                    finds: []
+                ),
+            ]
         }
 
         static var privacy: [Self] {

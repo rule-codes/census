@@ -230,9 +230,9 @@ column placements 017 organization text
 column placements 018 tests integer
 column placements 019 passing integer
 column placements 020 differences text
-column placements 021 platform boolean NOT NULL DEFAULT false
 column placements 022 tagged text
 column placements 023 exceptions text
+column placements 024 layer text
 column products 001 revision integer NOT NULL
 column products 002 package text NOT NULL
 column products 003 name text NOT NULL

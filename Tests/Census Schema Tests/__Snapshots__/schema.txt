@@ -258,9 +258,9 @@ TABLE "placements"
   "tests" INT
   "passing" INT
   "differences" TEXT
-  "platform" BOOL NOT NULL
   "tagged" TEXT
   "exceptions" TEXT
+  "layer" TEXT
 TABLE "products"
   "revision" INT NOT NULL
   "package" TEXT NOT NULL

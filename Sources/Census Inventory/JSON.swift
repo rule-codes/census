@@ -403,7 +403,10 @@
             if let role = statement.role { fields.append(("role", .text(role))) }
             if let latest = statement.latest { fields.append(("latest", .text(latest))) }
             if let organization = statement.organization { fields.append(("organization", .text(organization))) }
-            if statement.platform { fields.append(("platform", .flag(true))) }
+            if let layer = statement.layer {
+                fields.append(("platform", .flag(true)))
+                fields.append(("layer", .init(word: layer)))
+            }
             if let proof = statement.proof {
                 fields.append(("upstream-tests", .number(Int(clamping: proof.tests))))
                 fields.append(("upstream-passing", .number(Int(clamping: proof.passing))))

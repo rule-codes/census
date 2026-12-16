@@ -19,6 +19,7 @@ extension Census {
         case staleFork = "stale fork"
         case frozenLayoutChange = "frozen layout change"
         case upstreamTag = "upstream tag"
+        case platformLayer = "platform layer"
     }
 }
 

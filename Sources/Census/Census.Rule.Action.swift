@@ -17,6 +17,7 @@ extension Census.Rule {
         case match = "bring the fork to the upstream's newest version, and state the version it then matches"
         case restore = "restore the layout it was frozen with, or remove @frozen and freeze it again once census has read it unfrozen"
         case untag = "delete the tag from the fork: a version of a fork is a tag on the fork's own history"
+        case lower = "take only platform packages of a lower layer: move what is taken into that layer, or move the package up"
     }
 }
 
@@ -39,6 +40,7 @@ extension Census.Rule.Action {
         case .staleFork: self = .match
         case .frozenLayoutChange: self = .restore
         case .upstreamTag: self = .untag
+        case .platformLayer: self = .lower
         }
     }
 }

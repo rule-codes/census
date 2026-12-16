@@ -31,18 +31,19 @@
             #expect(written.contains(#""upstream-tests":12,"upstream-passing":11"#))
         }
 
-        @Test func `a listing gives platform only for a platform package, and reads it back`() throws {
+        @Test func `a listing gives the layer and platform only for a platform package, and reads it back`() throws {
             let platform = Census.Placement(
                 repository: .init(owner: "invented", name: "posix"),
                 visibility: .public,
                 archived: false,
-                statement: .init(class: .composition, platform: true)
+                statement: .init(class: .composition, layer: .retry)
             )
             let other = Census.Placement(repository: .init(owner: "invented", name: "alpha"), visibility: .public, archived: false, statement: .init(class: .composition))
             let listing = Census.Placement.Listing(owners: ["invented"], placements: [platform, other], at: .init(secondsSinceUnixEpoch: 2), complete: false)
             let written = JSON(listing).serialize()
             #expect(try Census.Placement.Listing(parsing: Array(written.utf8)) == listing)
             #expect(written.ranges(of: #""platform":true"#).count == 1)
+            #expect(written.ranges(of: #""layer":"retry""#).count == 1)
             #expect(!written.contains(#""platform":false"#))
         }
 
@@ -67,7 +68,7 @@
         }
 
         @Test func `a row with more passing tests than tests, or one count alone, is refused`() {
-            for counts in [#""upstream-tests":1,"upstream-passing":2"#, #""upstream-tests":1"#, #""differences":"one""#, #""platform":"yes""#, #""tagged":"1.0.0""#] {
+            for counts in [#""upstream-tests":1,"upstream-passing":2"#, #""upstream-tests":1"#, #""differences":"one""#, #""layer":"above""#, #""tagged":"1.0.0""#] {
                 let text = #"{"owners":["invented-forks"],"at":1,"placements":[{"repository":"invented-forks/outside-alpha","visibility":"public","archived":false,\#(counts)}]}"#
                 #expect(throws: Census.Inventory.Error.self) {
                     try Census.Placement.Listing(parsing: Array(text.utf8))

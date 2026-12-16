@@ -10,7 +10,7 @@ extension Census.Repository.Statement {
         case role
         case latest
         case organization
-        case platform
+        case layer
         case proof
         case differences
         case tagged

@@ -35,12 +35,12 @@
                 }
                 proof = counted
             }
-            var platform = false
-            if !row["platform"].isNull {
-                guard let flag = Bool(row["platform"]) else {
-                    throw .placement("\(repository) states a platform that is neither true nor false")
+            var layer: Census.Repository.Layer?
+            if let word = text("layer") {
+                guard let named = Census.Repository.Layer(rawValue: word) else {
+                    throw .placement("\(repository) states a layer that is none of \(Census.Repository.Layer.allCases.map(\.rawValue).joined(separator: ", "))")
                 }
-                platform = flag
+                layer = named
             }
             var differences: [Swift.String]?
             if !row["differences"].isNull {
@@ -87,7 +87,7 @@
                 role: text("role"),
                 latest: text("latest"),
                 organization: text("organization"),
-                platform: platform,
+                layer: layer,
                 proof: proof,
                 differences: differences,
                 tagged: tagged,

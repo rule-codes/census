@@ -23,6 +23,7 @@
             case .staleFork: staleFork(in: run)
             case .frozenLayoutChange: frozenLayoutChange(in: run)
             case .upstreamTag: upstreamTag(in: run)
+            case .platformLayer: platformLayer(in: run)
             }
         }
 
@@ -267,6 +268,32 @@
             }
             let rows = taken.distinct().select { d, _, _, _, _ in
                 let detail: some SQL::SQL.Query.Expression<Swift.String> = d.repository ?? ""
+                return Census.Finding.Record.Columns(rule: rule, package: d.package, detail: detail)
+            }
+            return SQL.Expression(rows)
+        }
+
+        static func platformLayer(in run: Census.Run.ID) -> Census.Finding.Statement {
+            let rule = Census.Rule.platformLayer.rawValue
+            let crossings = Census.Repository.Layer.crossings.map { "\($0.holder) \($0.held)" }
+            let members = Census.Dependency.Record
+                .join(Census.Run.Member.all) { d, m in m.revision.eq(d.revision) && m.run.eq(run.underlying) }
+            let packaged = members.join(Census.Package.Record.all) { d, _, o in
+                let same: some SQL::SQL.Query.Expression<Bool> = o.revision.eq(d.revision) && o.package.eq(d.package)
+                return same && !o.isFixture
+            }
+            let held = packaged.join(Census.Placement.Record.all.as(Holder.self)) { _, m, _, s in
+                let slug: some SQL::SQL.Query.Expression<Swift.String> = s.owner + "/" + s.name.lower()
+                return m.origin.eq(slug) && s.layer.isNot(nil)
+            }
+            let taken = held.join(Census.Placement.Record.all.as(Held.self)) { d, _, _, s, t in
+                let slug: some SQL::SQL.Query.Expression<Swift.String> = t.owner + "/" + t.name.lower()
+                let pair: some SQL::SQL.Query.Expression<Swift.String> = (s.layer ?? "") + " " + (t.layer ?? "")
+                return d.repository.eq(slug) && t.layer.isNot(nil) && pair.in(crossings)
+            }
+            let rows = taken.distinct().select { d, _, _, s, t in
+                let detail: some SQL::SQL.Query.Expression<Swift.String> =
+                    (d.repository ?? "") + ": " + (s.layer ?? "") + " takes " + (t.layer ?? "")
                 return Census.Finding.Record.Columns(rule: rule, package: d.package, detail: detail)
             }
             return SQL.Expression(rows)
