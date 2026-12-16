@@ -38,6 +38,10 @@
             try await Self.read(self, Census.Query.Runs())
         }
 
+        public func newest() async throws(ISO.`9075`.Error) -> Census.Run? {
+            try await Self.read(self, Census.Query.Newest())
+        }
+
         public func tally() async throws(ISO.`9075`.Error) -> Census.Tally {
             try await Self.read(self, Census.Query.Tally())
         }

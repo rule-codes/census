@@ -61,6 +61,10 @@
             Self.where { $0.sweep.eq(sweep.underlying) }
         }
 
+        public static func states(of sweeps: some SQL::SQL.Statement<Int>) -> some SQL::SQL.Statement<(Int, String, String, String)> {
+            Self.where { $0.sweep.in(sweeps) }.select { ($0.sweep, $0.repository, $0.head, $0.state) }
+        }
+
         public static func of(repository: String) -> SQL::SQL.Where<Self> {
             Self.where { $0.repository.eq(repository) }
         }

@@ -103,6 +103,14 @@
                 .select { $0.id }
         }
 
+        public static func last(kind: String, count: Int) -> some SQL::SQL.Statement<(Int, String, Time.Instant?, Time.Instant)> {
+            Self.where { $0.kind.eq(kind) }.order { $0.id.desc() }.limit(count).select { ($0.id, $0.run, $0.started, $0.at) }
+        }
+
+        public static func lastIDs(kind: String, count: Int) -> some SQL::SQL.Statement<Int> {
+            Self.where { $0.kind.eq(kind) }.order { $0.id.desc() }.limit(count).select { $0.id }
+        }
+
         public static func ids(kind: String, from: Time.Instant, to: Time.Instant) -> some SQL::SQL.Statement<Int> {
             Self.where { $0.kind.eq(kind) && $0.at.gte(from) && $0.at.lt(to) }.select { $0.id }
         }

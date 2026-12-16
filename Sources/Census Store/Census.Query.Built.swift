@@ -21,16 +21,16 @@
 
     extension Census.Query.Built: SQL::SQL.Transaction {
         public func run(_ connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable) throws(ISO.`9075`.Error) -> [Census.Sweep.Built] {
-            let sweeps = try Census.Sweep.Record.of(kind: kind.rawValue).fetch.all(connection)
-                .compactMap(Census.Sweep.Held.init)
-                .sorted { $0.id.underlying > $1.id.underlying }
-                .prefix(Swift.Int(clamping: limit))
-            var built: [Census.Sweep.Built] = []
-            for sweep in sweeps {
-                let rows = try Census.Result.Record.of(sweep: sweep.id).fetch.all(connection)
-                built.append(.init(sweep: sweep, results: rows.compactMap { Census.Result($0, of: sweep) }))
+            let count = Swift.Int(clamping: limit)
+            let sweeps = try Census.Sweep.Record.last(kind: kind.rawValue, count: count).fetch.all(connection)
+            var states: [Swift.Int: [Census.Sweep.Built.State]] = [:]
+            for (sweep, repository, head, state) in try Census.Result.Record.states(of: Census.Sweep.Record.lastIDs(kind: kind.rawValue, count: count)).fetch.all(connection) {
+                guard let state = Census.Check.State(rawValue: state) else { continue }
+                states[sweep, default: []].append(.init(repository: .init(repository), head: head, state: state))
             }
-            return built
+            return sweeps.map { id, run, started, at in
+                .init(id: Census.Sweep.ID(id), run: run, started: started, at: at, states: states[id] ?? [])
+            }
         }
     }
 #endif

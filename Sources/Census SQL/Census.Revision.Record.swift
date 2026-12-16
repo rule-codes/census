@@ -57,9 +57,9 @@
             Self.where { !$0.dirty && $0.repository.in(repositories) }.select { ($0.id, $0.repository, $0.head, $0.reader) }
         }
 
-        public static var heads: some SQL::SQL.Statement<(Int, String, String)> {
-            Self.where { !$0.dirty && $0.reader.eq(Census.Revision.Facts.version.underlying) }
-                .select { ($0.id, $0.repository, $0.head) }
+        public static func heads(in run: Census.Run.ID) -> some SQL::SQL.Statement<(String, String)> {
+            Self.where { !$0.dirty && $0.reader.eq(Census.Revision.Facts.version.underlying) && $0.id.in(Census.Run.Member.revisions(in: run)) }
+                .select { ($0.repository, $0.head) }
         }
 
         public static var repositories: some SQL::SQL.Statement<(Int, String)> {
