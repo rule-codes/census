@@ -1,0 +1,35 @@
+name: Diagnose
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # `swift test` in census-server prints nothing for 56 minutes in the PostgreSQL job. This job shows where it
+  # spends that time: it builds the tests with -v and takes the stack of swift-build after 3, 8 and 15 minutes.
+  stack:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+
+      - name: Resolve the dependency heads
+        run: |
+          docker run --rm -v "$PWD:/package" -w /package/census-server swift:6.4-noble \
+            sh -c 'swift package resolve; status=$?; chmod -R a+rwX .build Package.resolved; exit $status'
+
+      - name: Build the tests, with stacks
+        run: |
+          docker run --rm --cap-add SYS_PTRACE -v "$PWD:/package" -w /package/census-server swift:6.4-noble bash -c '
+            apt-get update -qq >/dev/null && apt-get install -y -qq gdb >/dev/null
+            (swift build --build-tests -v 2>&1 | while IFS= read -r l; do echo "$(date +%T) $l"; done) &
+            for wait in 180 300 420; do
+              sleep $wait
+              echo "=== $(date +%T) processes"; ps -eo pid,etime,pcpu,rss,args | cut -c1-200 | head -20
+              for p in $(pgrep -f "swift-build|swift-test"); do
+                echo "=== $(date +%T) stack of $p"; gdb -p $p -batch -ex "thread apply all bt 40" 2>&1 | grep "^#\|^Thread" | head -150
+              done
+            done
+            exit 0'
