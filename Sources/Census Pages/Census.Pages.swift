@@ -402,7 +402,7 @@
         }
 
         static func hiding(_ hidden: Swift.Set<Census.Repository.ID>, in burden: Census.Burden) -> Census.Burden? {
-            func hides(_ name: Swift.String) -> Swift.Bool { hidden.contains { Census.Package.lies(.init(name), in: $0) } }
+            func hides(_ name: Swift.String) -> Swift.Bool { Self.hides(hidden, package: .init(name)) }
             if hides(burden.package.underlying) { return nil }
             func shown(_ names: [Swift.String]) -> [Swift.String] { names.filter { !hides($0) } }
             return Census.Burden(
@@ -435,15 +435,21 @@
                 throw .unreadable
             }
             let placed = Swift.Set(placements.map { $0.repository.description.lowercased() })
-            var hidden = Swift.Set(placements.filter { !shown.contains($0.visibility) }.map { Census.Repository.ID($0.repository.description) })
+            var hidden = Swift.Set(placements.filter { !shown.contains($0.visibility) }.map { Census.Repository.ID($0.repository.description.lowercased()) })
             if !shown.contains(.private) {
-                hidden.formUnion(held.filter { !placed.contains($0.underlying.lowercased()) })
+                hidden.formUnion(held.filter { !placed.contains($0.underlying.lowercased()) }.map { Census.Repository.ID($0.underlying.lowercased()) })
             }
             return hidden
         }
 
         static func hides(_ hidden: Swift.Set<Census.Repository.ID>, _ repository: Census.Repository.ID) -> Swift.Bool {
-            hidden.contains { $0.underlying.lowercased() == repository.underlying.lowercased() }
+            hidden.contains(Census.Repository.ID(repository.underlying.lowercased()))
+        }
+
+        static func hides(_ hidden: Swift.Set<Census.Repository.ID>, package: Census.Package.ID) -> Swift.Bool {
+            let parts = package.underlying.lowercased().split(separator: "/", maxSplits: 2, omittingEmptySubsequences: false)
+            guard parts.count >= 2 else { return false }
+            return hidden.contains(Census.Repository.ID("\(parts[0])/\(parts[1])"))
         }
 
         static func catalogue<Database: ISO.`9075`.Database>(
@@ -472,7 +478,7 @@
             } catch {
                 throw .unreadable
             }
-            return found.filter { finding in !hidden.contains { Census.Package.lies(finding.package, in: $0) } }
+            return found.filter { finding in !Self.hides(hidden, package: finding.package) }
         }
 
         static func worklist<Database: ISO.`9075`.Database>(
@@ -487,7 +493,7 @@
             } catch {
                 throw .unreadable
             }
-            return (found.findings.filter { finding in !hidden.contains { Census.Package.lies(finding.package, in: $0) } }, found.depths)
+            return (found.findings.filter { finding in !Self.hides(hidden, package: finding.package) }, found.depths)
         }
 
         static func signals<Database: ISO.`9075`.Database>(
