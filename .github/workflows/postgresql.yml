@@ -19,7 +19,9 @@ jobs:
   # SQLite accepts stayed green (rule-codes/rule-codes-host#15: `substr(text, bigint)`, 13 December 2026). This job
   # sets POSTGRES_HOST against a postgres service, so those suites run on every push and a server that does not
   # answer fails them. No `.build` cache: the dependencies follow branches, and each run resolves the current heads
-  # and prints them before it builds.
+  # and prints them before it builds. The checkout is mounted at /census: census-server takes census by its path, and
+  # SwiftPM names a path package after its folder, so at /package it collides with rule-codes/package, and SwiftPM
+  # 6.4.4 then walks every path of the graph to describe the conflict, which never ends.
   laws:
     name: laws / linux / postgres ${{ matrix.postgres }}
     runs-on: ubuntu-24.04
@@ -47,14 +49,27 @@ jobs:
 
       - name: Resolve the dependency heads
         run: |
-          docker run --rm -v "$PWD:/package" -w /package/census-server swift:6.4-noble \
+          docker run --rm -v "$PWD:/census" -w /census/census-server swift:6.4-noble \
             sh -c 'swift package resolve; status=$?; chmod -R a+rwX .build Package.resolved; exit $status'
           jq -r '.pins[] | "\(.identity) \(.state.branch // .state.version) \(.state.revision)"' census-server/Package.resolved
 
       - name: swift test, in census-server
         run: |
-          docker run --rm --network host -v "$PWD:/package" -w /package/census-server \
+          docker run --rm --network host -v "$PWD:/census" -w /census/census-server \
             -e POSTGRES_HOST=localhost -e POSTGRES_PORT=5432 \
             -e POSTGRES_USER=swift -e POSTGRES_PASSWORD=swift -e POSTGRES_DB=census_test \
             swift:6.4-noble \
             sh -c 'swift test; status=$?; chmod -R a+rwX .build; exit $status'
+
+  # census's own tests. census has no default traits, so a plain `swift test` builds one test target of eight.
+  tests:
+    name: tests / linux / all traits
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+
+      - name: swift test --enable-all-traits
+        run: |
+          docker run --rm -v "$PWD:/census" -w /census swift:6.4-noble \
+            sh -c 'swift test --enable-all-traits; status=$?; chmod -R a+rwX .build; exit $status'
