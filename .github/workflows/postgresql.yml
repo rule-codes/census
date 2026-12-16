@@ -22,6 +22,7 @@ jobs:
   # and prints them before it builds. The checkout is mounted at /census: census-server takes census by its path, and
   # SwiftPM names a path package after its folder, so at /package it collides with rule-codes/package, and SwiftPM
   # 6.4.4 then walks every path of the graph to describe the conflict, which never ends.
+  # The images come from the ECR mirror of Docker's official images: Docker Hub refused the runners' pulls (16 December 2026).
   laws:
     name: laws / linux / postgres ${{ matrix.postgres }}
     runs-on: ubuntu-24.04
@@ -32,7 +33,7 @@ jobs:
         postgres: [16, 18]
     services:
       postgres:
-        image: postgres:${{ matrix.postgres }}
+        image: public.ecr.aws/docker/library/postgres:${{ matrix.postgres }}
         env:
           POSTGRES_USER: swift
           POSTGRES_PASSWORD: swift
@@ -49,7 +50,7 @@ jobs:
 
       - name: Resolve the dependency heads
         run: |
-          docker run --rm -v "$PWD:/census" -w /census/census-server swift:6.4-noble \
+          docker run --rm -v "$PWD:/census" -w /census/census-server public.ecr.aws/docker/library/swift:6.4-noble \
             sh -c 'swift package resolve; status=$?; chmod -R a+rwX .build Package.resolved; exit $status'
           jq -r '.pins[] | "\(.identity) \(.state.branch // .state.version) \(.state.revision)"' census-server/Package.resolved
 
@@ -58,7 +59,7 @@ jobs:
           docker run --rm --network host -v "$PWD:/census" -w /census/census-server \
             -e POSTGRES_HOST=localhost -e POSTGRES_PORT=5432 \
             -e POSTGRES_USER=swift -e POSTGRES_PASSWORD=swift -e POSTGRES_DB=census_test \
-            swift:6.4-noble \
+            public.ecr.aws/docker/library/swift:6.4-noble \
             sh -c 'swift test; status=$?; chmod -R a+rwX .build; exit $status'
 
   # census's own tests. census has no default traits, so a plain `swift test` builds one test target of eight.
@@ -71,5 +72,5 @@ jobs:
 
       - name: swift test --enable-all-traits
         run: |
-          docker run --rm -v "$PWD:/census" -w /census swift:6.4-noble \
+          docker run --rm -v "$PWD:/census" -w /census public.ecr.aws/docker/library/swift:6.4-noble \
             sh -c 'swift test --enable-all-traits; status=$?; chmod -R a+rwX .build; exit $status'
