@@ -22,6 +22,7 @@
             static let open: Census.Repository.ID = "stack/open-plain"
             static let closed: Census.Repository.ID = "stack/hush-mint"
             static let name = "hush-mint"
+            static let runner = "stack/quiet-runner"
 
             static func database() async throws -> SQLite.Database {
                 let database = try SQLite.Database()
@@ -49,6 +50,7 @@
                         placements: [
                             .init(repository: .init("stack/open-plain")!, visibility: .public, archived: false, statement: .init(class: .atom)),
                             .init(repository: .init("stack/hush-mint")!, visibility: .private, archived: false, statement: .init(class: .atom)),
+                            .init(repository: .init(Self.runner)!, visibility: .private, archived: false, statement: .init()),
                         ],
                         at: .init(secondsSinceUnixEpoch: 1_000)
                     )
@@ -80,6 +82,15 @@
                                 at: .init(secondsSinceUnixEpoch: 3_000)
                             )
                         }
+                    )
+                )
+                _ = try await store.record(
+                    .init(
+                        kind: .linux,
+                        run: "https://github.com/\(Self.runner)/actions/runs/4",
+                        at: .init(secondsSinceUnixEpoch: 4_000),
+                        results: [],
+                        lint: []
                     )
                 )
                 _ = try await store.derive()
@@ -158,6 +169,21 @@
                         #expect(!result.lowercased().contains(Self.name), "\(tool.definition.name) \(argument.serialize())")
                     }
                 }
+            }
+
+            @Test func `a sweep that ran in a private repository is on no public page`() async throws {
+                let database = try await Self.database()
+                let site = Census.Site(pages: Census.Pages(database))
+                for page in [Census.Pages.Page.sweeps(nil, nil, nil), .sweeps(.linux, nil, nil)] {
+                    for address in [page.address, page.copy] {
+                        let answer = await `Census.Site Tests`.get(address, from: site)
+                        #expect(answer?.status == .ok, "\(address)")
+                        #expect(!`Census.Site Tests`.text(answer).contains("quiet-runner"), "\(address)")
+                    }
+                }
+                let all = Census.Site(pages: Census.Pages(database, showing: [.public, .private, .internal]))
+                let copy = `Census.Site Tests`.text(await `Census.Site Tests`.get(Census.Pages.Page.sweeps(nil, nil, nil).copy, from: all))
+                #expect(copy.contains("quiet-runner"))
             }
 
             @Test func `a public package's page neither counts nor names a private user`() async throws {

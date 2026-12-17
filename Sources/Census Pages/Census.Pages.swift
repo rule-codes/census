@@ -84,9 +84,11 @@
                     return Census.Lint.Rules(totals: Census.Lint.Total.of(counts), counts: asked ? counts : [])
                 },
                 sweeps: { input throws(Census.Absence) in
+                    let disclosed = try await Self.disclosed(on: database, showing: visibilities)
                     let sweeps: [Census.Sweep.Held]
                     do throws(ISO.`9075`.Error) {
                         sweeps = try await Census.Store(database).sweeps(kind: input.kind, sweep: input.sweep, limit: input.limit ?? 60)
+                            .filter { Self.discloses(disclosed, run: $0.run) }
                     } catch {
                         throw .unreadable
                     }
@@ -97,8 +99,10 @@
                     let hidden = try await Self.hidden(on: database, showing: visibilities)
                     guard let now else { throw .notFound }
                     let shown = try await Self.shown(on: database, hiding: hidden)
+                    let disclosed = try await Self.disclosed(on: database, showing: visibilities)
                     do throws(ISO.`9075`.Error) {
                         return try await Census.Sweep.Plan.running(since: Time.Instant(secondsSinceUnixEpoch: now().seconds - 8 * 3_600), in: database)
+                            .filter { Self.discloses(disclosed, run: $0.run) }
                             .map { Census.Sweep.Plan($0, showing: { shown.contains($0.underlying.lowercased()) }) }
                     } catch {
                         throw .unreadable
@@ -454,6 +458,29 @@
                 hidden.formUnion(held.filter { !placed.contains($0.underlying.lowercased()) }.map { Census.Repository.ID($0.underlying.lowercased()) })
             }
             return hidden
+        }
+
+        static func disclosed<Database: ISO.`9075`.Database>(
+            on database: Database,
+            showing shown: Swift.Set<GitHub.Repository.Visibility>
+        ) async throws(Census.Absence) -> Swift.Set<Swift.String>? {
+            guard !shown.contains(.private) else { return nil }
+            let placements: [Census.Placement]
+            do throws(ISO.`9075`.Error) {
+                placements = try await Census.Store(database).placements(owner: nil, repository: nil)
+            } catch {
+                throw .unreadable
+            }
+            return Swift.Set(placements.filter { shown.contains($0.visibility) }.map { $0.repository.description.lowercased() })
+        }
+
+        static func discloses(_ disclosed: Swift.Set<Swift.String>?, run: Swift.String) -> Swift.Bool {
+            guard let disclosed else { return true }
+            let site = "https://github.com/"
+            guard run.lowercased().hasPrefix(site) else { return true }
+            let parts = run.dropFirst(site.count).split(separator: "/", maxSplits: 2, omittingEmptySubsequences: false)
+            guard parts.count >= 2 else { return false }
+            return disclosed.contains("\(parts[0])/\(parts[1])".lowercased())
         }
 
         static func hides(_ hidden: Swift.Set<Census.Repository.ID>, _ repository: Census.Repository.ID) -> Swift.Bool {
