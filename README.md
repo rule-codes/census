@@ -212,6 +212,15 @@ After each run it keeps the latest runs, at most 100 (`keeping:`) and no more th
 The latest run is always kept. So the server's database holds the facts of at most 2,000 revisions and the members
 of at most 100 runs. A command on the Mac keeps every run.
 
+What a sweep leaves is kept small by statements the database runs whole. After a sweep is recorded,
+`Census.Query.Retaining` reads when the latest sweep of each kind started, and then removes, with one statement per
+table, the results that a newer kept sweep supersedes (ranked by `row_number`, kept with `NOT EXISTS`), and the jobs
+and lint totals of the sweeps it does not keep. `Census.Query.Summarizing` writes a kind's day as one
+`INSERT … SELECT` over a common table expression, with the lower median by `row_number`. `Census.Query.Signalling`
+still reads a kind's results into Swift and writes the signals it finds there: it becomes one `INSERT … SELECT` once
+sql's typed API has a text cast, timestamp arithmetic and an ordered string aggregate. The reads a page asks, such as
+the newest sweeps, the heads of the newest run and the newest run itself, are narrow statements of the columns used.
+
 ## Laws
 
 - **Facts are stored once per revision.** A revision is a repository at a commit. Ingesting a commit that is stored
@@ -248,6 +257,10 @@ of at most 100 runs. A command on the Mac keeps every run.
 - **The reader refuses what is no revision.** A repository without a commit, and a package that lies in no repository,
   is an error that names it: exclude its path to read the rest.
 - **One write.** An ingest is one transaction: a failure leaves no run and no fact.
+- **A read is one snapshot.** On PostgreSQL each read of the store is a transaction at `REPEATABLE READ`
+  (rule-codes/postgresql begins every read so): it answers what was committed when it began, a write that commits
+  while it runs stays out of it, and a read inside a write sees that write. The leaf's laws ask this of PostgreSQL;
+  SQLite, with one connection, gives it by itself.
 - **Time and identifiers are inputs.** A run's name and instant are given by the command, which reads the clock; the
   root reads none. A run's number and each revision's number are the next integer in the store.
 - **One answer on every engine.** The store's laws (`Census.Laws.violations(of:)`) and each rule's

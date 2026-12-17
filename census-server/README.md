@@ -25,6 +25,11 @@ arguments and console.
 - **Standard output is the answer.** One JSON object per line. Progress, the summary and a failure go to standard
   error. A failed command exits 1, and one that is spelled wrong exits 64.
 - **The instant is read here, once.** `Census.Server.Clock.now()`, when a command starts, to the second.
+- **A large statement is logged.** On PostgreSQL the session gives rule-codes/postgresql a statement observer
+  (`Census.Server.Statements`). Each statement that takes 1 second or more, or answers 10,000 rows or more, is one
+  line on standard error with its time, its rows and its first 160 characters. A statement that failed, or ran out of
+  time, is logged with its failure whatever its size. `CENSUS_STATEMENT_MILLISECONDS` and `CENSUS_STATEMENT_ROWS`
+  change the limits.
 
 ## Build and test
 
@@ -32,11 +37,21 @@ arguments and console.
     swift test
 
 `swift test` runs the store's laws (`Census.Laws.violations(of:)`) and each rule's (`Census.Laws.Case.all`) on a
-SQLite file, the session and the commands. It reports the three PostgreSQL suites (the laws twice, and the schema
-against `__Snapshots__/schema.postgresql.txt`) as **skipped**: without a server a green run says nothing about
-PostgreSQL.
+SQLite file, the session, the commands and the lines of the statement log. It reports the PostgreSQL suites as
+**skipped**: the laws (twice), the laws of what a sweep keeps, the laws of a read at `REPEATABLE READ`, the statement
+log of a session, and the schema against `__Snapshots__/schema.postgresql.txt`. Without a server a green run says
+nothing about PostgreSQL.
 
-To run the laws on PostgreSQL, name a server with the variables swift-postgresql's own tests read. The role must be
+The workflow `PostgreSQL` (`.github/workflows/postgresql.yml` in the root) runs them on
+every push to `main`. Its job `laws` runs `swift test` here in the `swift:6.4-noble` image against a `postgres`
+service, once on PostgreSQL 16 and once on 18, with `POSTGRES_HOST` set, so no PostgreSQL suite is skipped. Its job
+`tests` runs the root's `swift test --enable-all-traits`. Each job has 60 minutes. The images come from the ECR
+mirror of Docker's official images, because Docker Hub refused the runners' pulls. Nothing is cached: each run
+resolves the current heads of the dependencies and prints them before it builds. The checkout is mounted at
+`/census`, not `/package`: SwiftPM names a path package after its folder, and `package` collides with
+rule-codes/package.
+
+To run the laws on PostgreSQL yourself, name a server with the variables swift-postgresql's own tests read. The role must be
 allowed to create databases: each suite makes a database of its own and drops it afterwards.
 
     POSTGRES_HOST=localhost POSTGRES_PORT=5432 POSTGRES_USER=census POSTGRES_PASSWORD=census POSTGRES_DB=census_test \
