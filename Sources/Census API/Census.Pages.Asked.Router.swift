@@ -59,7 +59,7 @@
 
     extension Census.Pages.Asked: HTTP.Routable {
         public static var router: Router {
-            Router()
+            return Router()
         }
     }
 #endif

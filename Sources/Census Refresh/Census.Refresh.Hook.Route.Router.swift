@@ -59,7 +59,7 @@
 
     extension Census.Refresh.Hook.Route: HTTP.Routable {
         public static var router: Router {
-            Router()
+            return Router()
         }
     }
 #endif
