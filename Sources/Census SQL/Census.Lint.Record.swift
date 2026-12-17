@@ -95,6 +95,10 @@
     }
 
     extension Census.Lint.Record {
+        public static func removal(of repositories: [String]) -> SQL::SQL.DeleteOf<Self> {
+            Self.where { $0.repository.in(repositories) }.delete()
+        }
+
         public static func of(heads: [String]) -> SQL::SQL.Where<Self> {
             Self.where { $0.head.in(heads) }
         }

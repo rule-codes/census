@@ -38,6 +38,22 @@
             #expect(violations == [])
         }
 
+        @Test func `a repository that leaves the inventory leaves its lint counts, on SQLite`() async throws {
+            let store = Census.Store(try SQLite.Database())
+            try await store.install()
+            let kept = GitHub.Repository.Slug(owner: "invented", name: "Kept")
+            let moved = GitHub.Repository.Slug(owner: "invented", name: "moved")
+            let placed = [kept, moved].map { Census.Placement(repository: $0, visibility: .public, archived: false) }
+            _ = try await store.place(.init(owners: ["invented"], placements: placed, at: .init(secondsSinceUnixEpoch: 1)))
+            let lint: [(Census.Repository.ID, Git.Object.ID, Census.Lint.Tool, Cardinal)] = ["invented/kept", "invented/moved"].map {
+                (Census.Repository.ID($0), .invented(1), .swiftLinter, 3)
+            }
+            _ = try await store.record(.invented(.linux, at: 10, checks: [], lint: lint))
+            #expect(try await store.lint().map(\.repository.underlying).sorted() == ["invented/kept", "invented/moved"])
+            _ = try await store.place(.init(owners: ["invented"], placements: [placed[0]], at: .init(secondsSinceUnixEpoch: 20)))
+            #expect(try await store.lint().map(\.repository.underlying) == ["invented/kept"])
+        }
+
         @Test func `an excepted check passes only with an exception whose issue is open, on SQLite`() async throws {
             #expect(try await Census.Laws.exceptions(on: try SQLite.Database()) == [])
         }

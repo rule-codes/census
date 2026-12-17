@@ -58,6 +58,10 @@
             Self.where { $0.tool.eq(tool) && $0.repository.in(repositories) }.delete()
         }
 
+        public static func removal(of repositories: [String]) -> SQL::SQL.DeleteOf<Self> {
+            Self.where { $0.repository.in(repositories) }.delete()
+        }
+
         public static func of(repository: String) -> SQL::SQL.Where<Self> {
             Self.where { $0.repository.eq(repository) }
         }

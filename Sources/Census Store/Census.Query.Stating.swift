@@ -106,7 +106,7 @@
             guard unplaced.isEmpty else { return .failure(.init(unplaced: unplaced)) }
             let count = Cardinal(Swift.UInt(changes.count))
             guard !held.states(as: before) else { return .success(count) }
-            try held.run(connection)
+            try held.run(connection, replacing: before)
             for repository in unclassed {
                 try Census.Query.Proceeding().run(connection)
                 try Census.Revision.Record.unclassing(repository.description).execute(connection)

@@ -44,7 +44,7 @@
             }
             let count = Cardinal(Swift.UInt(listed.count))
             guard !held.states(as: before) else { return count }
-            try held.run(connection)
+            try held.run(connection, replacing: before)
             try Census.Query.Unsettling().run(connection)
             return count
         }

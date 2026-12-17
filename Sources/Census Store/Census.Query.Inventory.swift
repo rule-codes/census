@@ -27,6 +27,16 @@
         }
     }
 
+    extension Census.Query.Inventory {
+        public func run(
+            _ connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable,
+            replacing before: Self
+        ) throws(ISO.`9075`.Error) {
+            try run(connection)
+            try Census.Query.Unlinting(before.rows.keys.filter { rows[$0] == nil }.sorted()).run(connection)
+        }
+    }
+
     extension Census.Query.Inventory: SQL::SQL.Transaction {
         public func run(_ connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable) throws(ISO.`9075`.Error) {
             try Census.Query.Proceeding().run(connection)
