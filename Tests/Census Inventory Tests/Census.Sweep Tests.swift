@@ -114,13 +114,14 @@
                    "unmeasured_tools": ["swift-linter"],
                    "rules": [{"tool": "swift-format", "rule": "format", "severity": "error", "findings": 7},
                              {"tool": "swiftlint", "rule": "explicit_init", "severity": "warning", "findings": 1},
-                             {"tool": "swiftlint", "rule": "todo", "severity": "note", "findings": 2}]}
+                             {"tool": "swiftlint", "rule": "todo", "severity": "note", "findings": 2},
+                             {"tool": "swiftlint", "rule": "force_cast", "severity": "suppressed", "findings": 3}]}
                 ]
               }
             }
             """#
 
-        @Test func `a record holds its toolchain, jobs, reasons, test seconds and lint by rule`() throws {
+        @Test func `a record holds its toolchain, jobs, reasons, test seconds and lint by rule, silenced findings apart`() throws {
             let sweep = try Self.parsed(Self.recordWithHistory)
             #expect(sweep.kind == .macos)
             #expect(sweep.started == Time.Instant(secondsSinceUnixEpoch: 1_767_322_800))
@@ -141,6 +142,7 @@
             #expect(
                 sweep.rules.map { "\($0.tool) \($0.rule) \($0.severity) \($0.findings)" } == [
                     "swift-format format error 7", "swiftlint explicit_init warning 1", "swiftlint todo note 2",
+                    "swiftlint force_cast suppressed 3",
                 ]
             )
         }

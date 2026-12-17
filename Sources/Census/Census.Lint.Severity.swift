@@ -3,6 +3,7 @@ extension Census.Lint {
         case error
         case warning
         case note
+        case suppressed
     }
 }
 
