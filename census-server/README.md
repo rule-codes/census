@@ -5,7 +5,7 @@ command and the tests that link a driver. Nothing depends on it. What census is,
 the command are in the root's README, one folder up; this one says what is the leaf's own.
 
 It names its root as `.package(name: "census", path: "..")`, so one commit is one build, and takes
-rule-codes/postgresql with its `PostgresNIO` trait, rule-codes/sqlite, rule-codes/github with `HTTPClient` and
+rule-codes/postgresql with its `Socket` trait, rule-codes/sqlite, rule-codes/github with `HTTPClient` and
 rule-codes/http-client with `AsyncHTTPClient` (the network transport that lists the control organization's repositories), process,
 arguments and console.
 
