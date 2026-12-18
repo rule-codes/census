@@ -27,39 +27,39 @@
     }
 
     extension Census.Refresh.Hook {
-        public static let readings = Route.readings.path
+        public static let readings = Route.readings.target
 
         public static let reading = IETF.RFC.`9110`.MediaType("application", "vnd.census.reading+json")
 
-        public static let sweeps = Route.sweeps.path
+        public static let sweeps = Route.sweeps.target
 
         public static let sweep = IETF.RFC.`9110`.MediaType("application", "vnd.census.sweep+json")
 
-        public static let plans = Route.plans.path
+        public static let plans = Route.plans.target
 
         public static let plan = IETF.RFC.`9110`.MediaType("application", "vnd.census.plan+json")
 
-        public static let harnesses = Route.harnesses.path
+        public static let harnesses = Route.harnesses.target
 
         public static let harness = IETF.RFC.`9110`.MediaType("application", "vnd.census.harness+json")
 
-        public static let placements = Route.placements.path
+        public static let placements = Route.placements.target
 
         public static let placement = IETF.RFC.`9110`.MediaType("application", "vnd.census.placement+json")
 
-        public static let interfaces = Route.interfaces.path
+        public static let interfaces = Route.interfaces.target
 
         public static let interface = IETF.RFC.`9110`.MediaType("application", "vnd.census.interface+json")
 
-        public static let coverages = Route.coverages.path
+        public static let coverages = Route.coverages.target
 
         public static let coverage = IETF.RFC.`9110`.MediaType("application", "vnd.census.coverage+json")
 
-        public static let conformances = Route.conformances.path
+        public static let conformances = Route.conformances.target
 
         public static let conformance = IETF.RFC.`9110`.MediaType("application", "vnd.census.conformances+json")
 
-        public static let unused = Route.unused.path
+        public static let unused = Route.unused.target
 
         public static let usage = IETF.RFC.`9110`.MediaType("application", "vnd.census.unused+json")
 
@@ -76,10 +76,8 @@
             return nil
         }
 
-        // swift-linter:disable:next raw concept
-        // REASON: the path of a request's target, a URL's path, not a file's.
-        public static func serves(_ path: Swift.String) -> Swift.Bool {
-            Route(target: .init(unchecked: path)) != nil
+        public static func serves(_ target: IETF.RFC.`9110`.Target) -> Swift.Bool {
+            Route(target: target) != nil
         }
     }
 #endif

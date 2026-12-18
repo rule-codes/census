@@ -252,6 +252,7 @@ let package = Package(
                 .product(name: "HTML Site", package: "html"),
                 .product(name: "IETF RFC 5646", package: "ietf-rfc-5646"),
                 .product(name: "ISO 639", package: "iso-639"),
+                .product(name: "Path", package: "path"),
                 .product(name: "Tagged", package: "tagged"),
                 .product(name: "Time", package: "time"),
             ]
@@ -427,6 +428,7 @@ let package = Package(
         .testTarget(
             name: "Census Site Tests",
             dependencies: [
+                .product(name: "Path", package: "path"),
                 .product(name: "Cardinal", package: "cardinal"),
                 .target(name: "Census"),
                 .target(name: "Census API"),

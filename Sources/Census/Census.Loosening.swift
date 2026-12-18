@@ -1,14 +1,13 @@
 public import Cardinal
 public import Git
+public import Path
 public import Time
 
 extension Census {
     public struct Loosening: Hashable, Sendable {
         public let repository: Census.Repository.ID
         public let commit: Git.Object.ID
-        // swift-linter:disable:next raw concept
-        // REASON: a path inside a repository, written with / on every platform, not a path of this machine.
-        public let file: String
+        public let file: Path
         public let line: Cardinal
         public let kind: String
         public let test: String
@@ -19,9 +18,7 @@ extension Census {
         public init(
             repository: Census.Repository.ID,
             commit: Git.Object.ID,
-            // swift-linter:disable:next raw concept
-            // REASON: a path inside a repository, written with / on every platform, not a path of this machine.
-            file: String,
+            file: Path,
             line: Cardinal,
             kind: String,
             test: String,

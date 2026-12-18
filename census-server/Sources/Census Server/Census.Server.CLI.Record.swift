@@ -13,6 +13,7 @@ import JSON
 import Kernel
 import Operation
 import Operation_Walk
+import Path
 import Tagged
 import Thread
 import Time
@@ -148,7 +149,13 @@ extension Census.Server.CLI.Record {
                 let names = lost.prefix(10).map { "\(Swift.String($0["owner"]))/\(Swift.String($0["name"]))" }.joined(separator: ", ")
                 throw .configuration("\(lost.count) results match no tested repository of the plan, so the record would lose them: \(names)")
             }
-            let file = "records/\(sweep.kind)/\(Self.stamp(now))-\(run.split(separator: "/").last.map(Swift.String.init) ?? "run").json"
+            let name = "records/\(sweep.kind)/\(Self.stamp(now))-\(run.split(separator: "/").last.map(Swift.String.init) ?? "run").json"
+            let file: Path
+            do throws(Path.Error) {
+                file = try Path(validating: name)
+            } catch {
+                throw .configuration("the record \(name) is no path: \(error)")
+            }
             let record = JSON(record: sweep)
             let statePath = "\(branch.string)/state/\(platform).json"
             let held: JSON
@@ -160,12 +167,12 @@ extension Census.Server.CLI.Record {
             for folder in ["records/\(sweep.kind)", "state"] {
                 _ = try Census.Server.CLI.directory("\(branch.string)/\(folder)", option: "--sweeps", creating: true)
             }
-            try await Census.Server.CLI.Read.write(Swift.Array(record.serialize().utf8), to: "\(branch.string)/\(file)")
+            try await Census.Server.CLI.Read.write(Swift.Array(record.serialize().utf8), to: "\(branch.string)/\(file.string)")
             if !sweep.probe {
                 try await Census.Server.CLI.Read.write(Swift.Array(JSON(state: held, after: sweep, record: file).serialize().utf8), to: statePath)
             }
             try await Self.summarize(record)
-            print(JSON.object([("record", .string(file)), ("counts", record["counts"])]).serialize())
+            print(JSON.object([("record", .string(file.string)), ("counts", record["counts"])]).serialize())
         } catch {
             throw Census.Server.CLI.failure(error)
         }

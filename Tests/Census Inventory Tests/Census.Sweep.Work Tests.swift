@@ -4,6 +4,7 @@
     import GitHub
     import IETF_RFC_3339
     import JSON
+    import Path
     import Testing
 
     @Suite(.timeLimit(.minutes(1))) struct `Census.Sweep.Work Tests` {

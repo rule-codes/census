@@ -33,13 +33,11 @@
             }
         }
 
-        // swift-linter:disable:next raw concept
-        // REASON: the path of a request's target, a URL's path, not a file's.
-        public var path: Swift.String {
+        public var target: IETF.RFC.`9110`.Target? {
             do throws(HTTP.Router.Error) {
-                return try HTTP.target(Self.self, for: self).reference ?? ""
+                return try HTTP.target(Self.self, for: self)
             } catch {
-                return ""
+                return nil
             }
         }
     }

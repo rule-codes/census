@@ -440,10 +440,10 @@
             )
         }
 
-        static func posting(_ body: [UInt8], to path: String, signedWith secret: String) throws -> Census.Refresh.Request {
+        static func posting(_ body: [UInt8], to target: IETF.RFC.`9110`.Target?, signedWith secret: String) throws -> Census.Refresh.Request {
             var headers = IETF.RFC.`9110`.Message.Headers()
             headers.append(try .init(name: Census.Refresh.Hook.signature, value: Census.Refresh.Hook.signature(of: body, secret: secret)))
-            return .init(method: .post, target: .init(unchecked: path), headers: headers, content: body.map { Byte(bitPattern: $0) })
+            return .init(method: .post, target: try #require(target), headers: headers, content: body.map { Byte(bitPattern: $0) })
         }
 
         @Test func `a sweep's plan is kept until its record arrives`() async throws {

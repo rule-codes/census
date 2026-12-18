@@ -3,6 +3,7 @@
     import Census_Routing
     import Git
     public import HTML
+    import Path
     import Tagged
 
     extension Census.HTML {
@@ -20,7 +21,7 @@
                     rows: loosenings.map { loosening in
                         Row(
                             cells: [
-                                loosening.repository.underlying, loosening.commit.description, loosening.file,
+                                loosening.repository.underlying, loosening.commit.description, loosening.file.string,
                                 Swift.String(Swift.Int(clamping: loosening.line)), loosening.kind, loosening.test,
                                 loosening.named ? "yes" : "no",
                             ],

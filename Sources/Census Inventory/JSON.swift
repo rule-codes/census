@@ -5,7 +5,7 @@
     public import JSON
     import Cardinal
     import Git
-    import Path
+    public import Path
     import Tagged
     import Text
     import Time
@@ -510,7 +510,7 @@
                                         coverage.functions.filter { $0.target == target }.map { function in
                                             JSON.object([
                                                 ("function", .string(function.name)),
-                                                ("file", .string(function.file)),
+                                                ("file", .string(function.file?.string ?? "")),
                                                 ("line", .number(function.line.underlying)),
                                                 ("count", .number(Int(clamping: function.count))),
                                                 ("state", .string(function.state.rawValue)),
@@ -695,7 +695,7 @@
             self.init([
                 ("repository", .text(loosening.repository.underlying)),
                 ("commit", .text(loosening.commit.rawValue)),
-                ("file", .text(loosening.file)),
+                ("file", .text(loosening.file.string)),
                 ("line", .number(Int(clamping: loosening.line))),
                 ("kind", .text(loosening.kind)),
                 ("test", .text(loosening.test)),
@@ -951,9 +951,7 @@
             ])
         }
 
-        // swift-linter:disable:next raw concept
-        // REASON: a path inside the platform's branch, written with / on every platform, not a path on this machine.
-        public init(state: JSON, after work: Census.Sweep.Work, record file: Swift.String) {
+        public init(state: JSON, after work: Census.Sweep.Work, record file: Path::Path) {
             guard !work.probe else {
                 self = state
                 return
@@ -968,7 +966,7 @@
                     ]
                 )
             }
-            members = Self.merged(members, [("record", .string(file))])
+            members = Self.merged(members, [("record", .string(file.string))])
             let green: [(Swift.String, JSON)] = work.outcomes
                 .filter { Swift.String($0["state"]) == "green" }
                 .map { (Swift.String($0["name"]), .object([("sha", $0["sha"]), ("run", .string(work.run))])) }

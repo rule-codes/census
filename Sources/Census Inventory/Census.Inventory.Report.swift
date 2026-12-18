@@ -2,6 +2,7 @@
     import Cardinal
     public import Census
     import Git
+    import Path
     import IETF_RFC_3339
     import JSON
     import Tagged
@@ -56,6 +57,14 @@
         }
 
         static func number(_ json: JSON) -> Swift.Int { Swift.Int(json) ?? 0 }
+
+        static func path(_ json: JSON) -> Path? {
+            do throws(Path.Error) {
+                return try Path(validating: Swift.String(json))
+            } catch {
+                return nil
+            }
+        }
     }
 
     extension Census.Coverage {
@@ -71,7 +80,7 @@
                 return .init(
                     target: target,
                     name: Swift.String(line["function"]),
-                    file: Swift.String(line["file"]),
+                    file: Census.Inventory.Report.path(line["file"]),
                     line: .init(Census.Inventory.Report.number(line["line"])),
                     count: Cardinal(UInt(max(0, Census.Inventory.Report.number(line["count"])))),
                     state: state

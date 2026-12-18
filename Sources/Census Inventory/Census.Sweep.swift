@@ -325,9 +325,8 @@
                     let commit = Git.Object.ID(rawValue: Swift.String(finding["commit"])),
                     let line = Self.cardinal(finding["line"])
                 else { return }
-                let file = Swift.String(finding["file"])
                 let kind = Swift.String(finding["kind"])
-                guard !file.isEmpty, !kind.isEmpty else { return }
+                guard let file = Census.Inventory.Report.path(finding["file"]), !kind.isEmpty else { return }
                 emit(
                     .loosenings(
                         repository,

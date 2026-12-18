@@ -2,8 +2,6 @@
     internal import GitHub
 
     extension GitHub.Repository.Slug {
-        // swift-linter:disable:next raw concept
-        // REASON: a remote as git remote get-url prints it: a file URL or a bare absolute path, which is no GitHub remote and which GitHub.Repository.Slug.init?(remote:) rightly refuses.
         init?(mirror remote: some Swift.StringProtocol) {
             var text = Swift.Substring(remote)
             if text.hasPrefix("file://") { text = text.dropFirst("file://".count) }

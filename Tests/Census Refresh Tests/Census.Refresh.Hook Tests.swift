@@ -4,6 +4,7 @@
     import GitHub
     import HTTP
     import HTTP_Router
+    import IETF_RFC_9110
     import Testing
 
     @Suite struct `Census.Refresh.Hook Tests` {
@@ -32,17 +33,18 @@
             for route in Census.Refresh.Hook.Route.allCases {
                 let request = try HTTP.request(Census.Refresh.Hook.Route.self, for: route)
                 #expect(try HTTP.route(Census.Refresh.Hook.Route.self, request) == route, "\(route)")
-                #expect(Census.Refresh.Hook.serves(route.path), "\(route.path)")
+                let target = try #require(route.target, "\(route)")
+                #expect(Census.Refresh.Hook.serves(target), "\(route)")
             }
             #expect(
-                Census.Refresh.Hook.Route.allCases.map(\.path) == [
+                Census.Refresh.Hook.Route.allCases.map { $0.target?.reference } == [
                     "/hooks/census", "/hooks/census/sweeps", "/hooks/census/sweeps/plans", "/hooks/census/harness", "/hooks/census/placement",
                     "/hooks/census/interface", "/hooks/census/coverage", "/hooks/census/conformances", "/hooks/census/unused",
                 ]
             )
-            #expect(!Census.Refresh.Hook.serves("/hooks/census/"))
-            #expect(!Census.Refresh.Hook.serves("/hooks/census/other"))
-            #expect(!Census.Refresh.Hook.serves("/hooks"))
+            #expect(!Census.Refresh.Hook.serves(try HTTP.Target("/hooks/census/")))
+            #expect(!Census.Refresh.Hook.serves(try HTTP.Target("/hooks/census/other")))
+            #expect(!Census.Refresh.Hook.serves(try HTTP.Target("/hooks")))
         }
     }
 #endif

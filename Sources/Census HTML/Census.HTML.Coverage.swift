@@ -3,6 +3,7 @@
     public import Census
     import Git
     public import HTML
+    import Path
     import HTML_CSS
     import Tagged
 
@@ -29,7 +30,7 @@
                             Row(
                                 cells: [
                                     function.target, function.name, function.state.rawValue, Swift.String(Swift.Int(clamping: function.count)),
-                                    function.file, function.state == .absent ? "" : Swift.String(function.line.underlying),
+                                    function.file?.string ?? "", function.state == .absent ? "" : Swift.String(function.line.underlying),
                                 ],
                                 link: nil
                             )
