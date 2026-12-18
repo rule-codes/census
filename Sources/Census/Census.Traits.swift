@@ -64,6 +64,9 @@ extension Census.Traits {
         case .untraitedPartialDependency:
             Census.Burden.Graph(traits).untraited()
 
+        case .unconditionedTraitDependency:
+            [Census.Finding](unconditioned: traits)
+
         default: []
         }
     }

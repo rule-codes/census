@@ -10,6 +10,8 @@ extension Census.Rule {
         case name = "name the trait where the manifest declares the dependency"
         case unname = "remove the trait from the dependency's declaration"
         case gate = "take the dependency under `condition: .when(traits: [...])` with a trait named for what its target adds, so a user that does not take that target resolves less"
+        case condition =
+            "take the dependency under `condition: .when(traits: [...])` with the trait whose code alone uses it, in every source and test target that takes it, so a user that leaves the trait off does not resolve it"
         case publish = "make the dependency public, or move what the package takes from it into a public package"
         case fork = "depend on the fork instead of the outside upstream"
         case boundary = "respect the layer boundary: depend only on upstream libraries or another product's core and Remote"
@@ -33,6 +35,7 @@ extension Census.Rule.Action {
         case .unnamedTrait: self = .name
         case .unneededTrait: self = .unname
         case .untraitedPartialDependency: self = .gate
+        case .unconditionedTraitDependency: self = .condition
         case .privateDependency: self = .publish
         case .upstreamFork: self = .fork
         case .productBoundary: self = .boundary

@@ -280,6 +280,7 @@ the newest sweeps, the heads of the newest run and the newest run itself, are na
 | `class placement` | a composition that needs nothing beyond the atoms: its root package ships a target, takes no library but atoms, gated or not, takes no package outside the fleet, and imports no platform framework where its own model is declared | the class it can have, `atom` |
 | `private dependency` | a package of a public repository, root or nested, not a test fixture, that declares a dependency on a repository that is not public, also when only its tests take it | the dependency's repository |
 | `frozen layout change` | a `@frozen` struct or enum whose layout differs from the layout census held when it was frozen | the path, then the layout it was frozen with and the layout it has now |
+| `unconditioned trait dependency` | a package and a trait of it where a dependency is taken only by targets the trait gates (its sources, or a target that ships in no product and is taken only under the trait), and some source or test target takes it without `condition: .when(traits:)` for the trait (I7). A report: it gates nothing yet | the trait, then each such dependency with the targets that take it without the condition |
 
 - **An edge.** A package takes a library when a regular target of it, not `… Test Support`, takes a product of that
   library. It is gated when every such target dependency names a trait, ungated otherwise. What only tests take is no
