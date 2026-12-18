@@ -32,7 +32,7 @@
         }
 
         @Test
-        func `a file wholly inside an if is gated by the first condition's names, and reads every condition`() {
+        func `a file wholly inside an if is gated by the first condition's names, not the negated ones, and reads every condition`() {
             let gated = Self.facts(
                 """
                 import Alpha
@@ -45,7 +45,7 @@
                 #endif
                 """
             )
-            #expect(gated.gate == .gated(["Either", "Embedded"]))
+            #expect(gated.gate == .gated(["Either"]))
             #expect(gated.conditions == ["Either", "Embedded", "HTTP"])
             #expect(Self.facts("import Alpha\n").gate == .none)
             #expect(Self.facts("struct Open {}\n#if Either\nstruct Reply {}\n#endif\n").gate == .open)
