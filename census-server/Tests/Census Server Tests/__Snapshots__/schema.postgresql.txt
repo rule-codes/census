@@ -305,6 +305,8 @@ column sweepJobs 011 queued timestamp with time zone
 column sweepJobs 012 started timestamp with time zone
 column sweepJobs 013 completed timestamp with time zone
 column sweepJobs 014 conclusion text NOT NULL
+column sweepJobs 015 runnerSeconds integer
+column sweepJobs 016 waitSeconds integer
 column sweepPlanParts 001 run text NOT NULL
 column sweepPlanParts 002 position integer NOT NULL
 column sweepPlanParts 003 part text NOT NULL

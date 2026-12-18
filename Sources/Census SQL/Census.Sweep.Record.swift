@@ -1,4 +1,5 @@
 #if SQL
+    public import Cardinal
     public import Census
     public import SQL
     import SQL_Macros
@@ -76,10 +77,6 @@
             Self.where { $0.kind.eq(kind) }
         }
 
-        public static func held(kind: String?, limit: Cardinal) -> SQL::SQL.SelectOf<Self> {
-            Self.where { if let kind { $0.kind.eq(kind) } }.order { $0.id.desc() }.limit(Int(clamping: limit))
-        }
-
         public static func among(newest count: Cardinal, kind: String) -> SQL::SQL.Where<Self> {
             Self.where { $0.id.in(Self.newest(kind: kind, count: Int(clamping: count))) }
         }
@@ -94,6 +91,38 @@
 
         public static var newest: some SQL::SQL.Statement<Time.Instant?> {
             Self.select { $0.at.max() }
+        }
+    }
+
+    extension Census.Sweep.Record {
+        public static func listed(kind: String?, sweep: Int?, limit: Cardinal) -> SQL::SQL.SelectOf<Self> {
+            var listed = Self.where { _ in true }
+            if let kind { listed = listed.where { $0.kind.eq(kind) } }
+            if let sweep { listed = listed.where { $0.id.eq(sweep) } }
+            return listed.order { $0.id.desc() }.limit(Int(clamping: limit))
+        }
+    }
+
+    extension Census.Sweep.Held {
+        public init?(_ record: Census.Sweep.Record, spent: [Int: (jobs: Int, ran: Int?, waited: Int?)]) {
+            guard let held = Self(record) else { return nil }
+            let sums = spent[record.id].map { (ran: Int64($0.ran ?? 0), waited: Int64($0.waited ?? 0)) }
+            self.init(
+                id: held.id,
+                kind: held.kind,
+                run: held.run,
+                started: held.started,
+                at: held.at,
+                partial: held.partial,
+                rule: held.rule,
+                swift: held.swift,
+                image: held.image,
+                results: held.results,
+                green: held.green,
+                red: held.red,
+                ran: sums?.ran,
+                waited: sums?.waited
+            )
         }
     }
 #endif

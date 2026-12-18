@@ -25,6 +25,10 @@
             public let started: Time.Instant?
             public let completed: Time.Instant?
             public let conclusion: String
+            @Column("runnerSeconds")
+            public let ran: Int?
+            @Column("waitSeconds")
+            public let waited: Int?
 
             public init(_ job: Census.Sweep.Job, sweep: Census.Sweep.ID) {
                 self.sweep = sweep.underlying
@@ -41,6 +45,8 @@
                 started = job.started
                 completed = job.completed
                 conclusion = job.conclusion
+                ran = job.ran.map { Int(clamping: $0) }
+                waited = job.waited.map { Int(clamping: $0) }
             }
         }
     }
@@ -73,6 +79,14 @@
 
         public static func of(sweep: Census.Sweep.ID) -> SQL::SQL.Where<Self> {
             Self.where { $0.sweep.eq(sweep.underlying) }
+        }
+    }
+
+    extension Census.Sweep.Job.Record {
+        public static func spent(sweeps: some SQL::SQL.Statement<Int>) -> some SQL::SQL.Statement<(Int, Int, Int?, Int?)> {
+            Self.where { $0.sweep.in(sweeps) }
+                .group { $0.sweep }
+                .select { ($0.sweep, $0.sweep.count(), $0.ran.sum(), $0.waited.sum()) }
         }
     }
 #endif

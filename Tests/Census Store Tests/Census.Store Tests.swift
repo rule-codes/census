@@ -54,6 +54,33 @@
             #expect(try await store.lint().map(\.repository.underlying) == ["invented/kept"])
         }
 
+        @Test func `a list of sweeps sums each sweep's runner and wait seconds, as the sweep read alone does`() async throws {
+            let store = Census.Store(try SQLite.Database())
+            try await store.install()
+            func at(_ seconds: Int64) -> Time.Instant { .init(secondsSinceUnixEpoch: seconds) }
+            let jobs: [Census.Sweep.Job] = [
+                .init(name: "a", queued: at(100), started: at(130), completed: at(730), conclusion: "success"),
+                .init(name: "b", queued: at(100), started: at(160), completed: at(460), conclusion: "success"),
+                .init(name: "c", conclusion: "cancelled"),
+            ]
+            let timed = Census.Sweep.invented(.linux, at: 1_000, checks: [])
+            _ = try await store.record(
+                Census.Sweep(kind: timed.kind, run: timed.run, at: timed.at, jobs: jobs, results: [], lint: [])
+            )
+            let untimed = Census.Sweep.invented(.linux, at: 2_000, checks: [])
+            _ = try await store.record(
+                Census.Sweep(kind: untimed.kind, run: untimed.run, at: untimed.at, jobs: [jobs[2]], results: [], lint: [])
+            )
+            _ = try await store.record(Census.Sweep.invented(.linux, at: 3_000, checks: []))
+            let listed = try await store.sweeps(limit: 5)
+            #expect(listed.map(\.ran) == [nil, 0, 900])
+            #expect(listed.map(\.waited) == [nil, 0, 90])
+            let alone = try await store.sweeps(sweep: listed[2].id)
+            #expect(alone.map(\.ran) == [900] && alone.map(\.waited) == [90])
+            #expect(alone.first?.jobs.count == 3)
+            #expect(try await store.sweeps(limit: 1).map(\.id) == [listed[0].id])
+        }
+
         @Test func `an excepted check passes only with an exception whose issue is open, on SQLite`() async throws {
             #expect(try await Census.Laws.exceptions(on: try SQLite.Database()) == [])
         }

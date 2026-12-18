@@ -346,6 +346,8 @@ TABLE "sweepJobs"
   "started" TIMESTAMP
   "completed" TIMESTAMP
   "conclusion" TEXT NOT NULL
+  "runnerSeconds" INT
+  "waitSeconds" INT
 TABLE "sweepPlanParts"
   "run" TEXT NOT NULL
   "position" INT NOT NULL
