@@ -21,13 +21,15 @@
                     #"{"parts": [{"id": "linux-1", "tested": ["beta", "alpha"], "members": ["alpha", "beta", "delta"], "files": 30}, {"id": "linux-2", "tested": ["gamma"], "members": ["gamma"], "files": 5}]}"#
                 ),
                 heads: [
-                    try json(#"{"name": "alpha", "sha": "000000000000000000000000000000000000000a"}"#),
-                    try json(#"{"name": "beta", "sha": "000000000000000000000000000000000000000b"}"#),
-                    try json(#"{"name": "gamma", "sha": "000000000000000000000000000000000000000c"}"#),
+                    try json(#"{"owner": "stack", "name": "alpha", "sha": "000000000000000000000000000000000000000a"}"#),
+                    try json(#"{"owner": "stack", "name": "beta", "sha": "000000000000000000000000000000000000000b"}"#),
+                    try json(#"{"owner": "stack", "name": "gamma", "sha": "000000000000000000000000000000000000000c"}"#),
                 ],
                 results: [
-                    try json(#"{"name": "beta", "sha": "000000000000000000000000000000000000000b", "state": "red", "detail": "its tests fail", "part": "linux-1"}"#),
-                    try json(#"{"name": "alpha", "sha": "000000000000000000000000000000000000000a", "state": "green", "detail": "", "part": "linux-1", "tests": 4, "test_seconds": 1}"#),
+                    try json(#"{"owner": "stack", "name": "beta", "sha": "000000000000000000000000000000000000000b", "state": "red", "detail": "its tests fail", "part": "linux-1"}"#),
+                    try json(
+                        #"{"owner": "stack", "name": "alpha", "sha": "000000000000000000000000000000000000000a", "state": "green", "detail": "", "part": "linux-1", "tests": 4, "test_seconds": 1}"#
+                    ),
                 ],
                 timings: [try json(#"{"part": "linux-1", "build_seconds": 100, "rounds": 1, "test_seconds": 20}"#)],
                 toolchains: [
@@ -53,9 +55,9 @@
                     ),
                 ],
                 lint: [
-                    try json(#"{"name": "beta", "sha": "000000000000000000000000000000000000000b", "measured": false, "detail": "not fetched"}"#),
+                    try json(#"{"owner": "stack", "name": "beta", "sha": "000000000000000000000000000000000000000b", "measured": false, "detail": "not fetched"}"#),
                     try json(
-                        #"{"name": "alpha", "sha": "000000000000000000000000000000000000000a", "measured": true, "package_status": 0, "findings": {"swift-format": 2, "swift-linter": 5, "swiftlint": 0}}"#
+                        #"{"owner": "stack", "name": "alpha", "sha": "000000000000000000000000000000000000000a", "measured": true, "package_status": 0, "findings": {"swift-format": 2, "swift-linter": 5, "swiftlint": 0}}"#
                     ),
                 ]
             )
@@ -112,7 +114,7 @@
         @Test func `the record holds the interface, coverage, conformances and settings lines, each read as a check of its kind`() throws {
             var work = try Self.work()
             func line(_ state: String, _ detail: String) throws -> JSON {
-                try JSON.parse(#"{"name": "alpha", "sha": "000000000000000000000000000000000000000a", "state": "\#(state)", "detail": "\#(detail)"}"#)
+                try JSON.parse(#"{"owner": "stack", "name": "alpha", "sha": "000000000000000000000000000000000000000a", "state": "\#(state)", "detail": "\#(detail)"}"#)
             }
             work.interface = [try line("green", "41 symbols")]
             work.coverage = [try line("red", "3 of 40 functions never ran")]
@@ -130,10 +132,10 @@
             var work = try Self.work()
             work.readme = [
                 try JSON.parse(
-                    #"{"name": "beta", "sha": "000000000000000000000000000000000000000b", "state": "red", "detail": "3 findings", "README-GENERATED": 2, "README-PROTOCOL-LAW": "not measured", "README-LAW-BULLET": 1}"#
+                    #"{"owner": "stack", "name": "beta", "sha": "000000000000000000000000000000000000000b", "state": "red", "detail": "3 findings", "README-GENERATED": 2, "README-PROTOCOL-LAW": "not measured", "README-LAW-BULLET": 1}"#
                 ),
                 try JSON.parse(
-                    #"{"name": "alpha", "sha": "000000000000000000000000000000000000000a", "state": "green", "detail": "", "README-GENERATED": 0, "README-PROTOCOL-LAW": 0, "README-LAW-BULLET": 0}"#
+                    #"{"owner": "stack", "name": "alpha", "sha": "000000000000000000000000000000000000000a", "state": "green", "detail": "", "README-GENERATED": 0, "README-PROTOCOL-LAW": 0, "README-LAW-BULLET": 0}"#
                 ),
             ]
             let record = JSON(record: work)
@@ -149,8 +151,8 @@
         @Test func `the state keeps the key of each hop count made, and the keys it held`() throws {
             var work = try Self.work()
             work.hops = [
-                try JSON.parse(#"{"name": "alpha", "sha": "a", "key": "Xcode 27.2 a 00", "state": "green", "functions": 1, "switches": 0, "spawns": 0, "unknown": 0, "neither": 1}"#),
-                try JSON.parse(#"{"name": "beta", "sha": "b", "key": "Xcode 27.2 b 00", "state": "notrun", "detail": "not built in release"}"#),
+                try JSON.parse(#"{"owner": "stack", "name": "alpha", "sha": "a", "key": "Xcode 27.2 a 00", "state": "green", "functions": 1, "switches": 0, "spawns": 0, "unknown": 0, "neither": 1}"#),
+                try JSON.parse(#"{"owner": "stack", "name": "beta", "sha": "b", "key": "Xcode 27.2 b 00", "state": "notrun", "detail": "not built in release"}"#),
             ]
             let held = try JSON.parse(#"{"heads": {}, "green": {}, "hops": {"old": "Xcode 27.1 o 00"}}"#)
             let state = JSON(state: held, after: work, record: "f")
@@ -176,7 +178,7 @@
             work.narrow = true
             let record = JSON(record: work)
             #expect(String(record["scope"]) == "narrow")
-            #expect(record["tested"].array?.map { String($0) } == ["alpha", "beta", "gamma"])
+            #expect(record["tested"].array?.map { String($0) } == ["stack/alpha", "stack/beta", "stack/gamma"])
             let held = try JSON.parse(#"{"heads": {"old": "1"}, "green": {}}"#)
             let state = JSON(state: held, after: work, record: "f")
             #expect(state["heads"].object?.map(\.key) == ["alpha", "beta", "gamma"])

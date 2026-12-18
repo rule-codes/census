@@ -833,7 +833,19 @@
                 "a renamed repository keeps one row, with where it is held and its description",
                 try await store.placements(),
                 [
-                    .init(repository: renamed, visibility: .public, archived: false, description: "A chart.", statement: again),
+                    .init(
+                        repository: renamed,
+                        visibility: .public,
+                        archived: false,
+                        description: "A chart.",
+                        statement: .init(
+                            class: .standard,
+                            readme: "E",
+                            platforms: ["linux"],
+                            embeddedTarget: "Chart",
+                            former: [former.description]
+                        )
+                    ),
                     .init(repository: other, visibility: .public, archived: false, statement: .init(class: .atom)),
                 ]
             )

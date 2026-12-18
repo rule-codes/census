@@ -888,7 +888,7 @@
                 ("image", .string(first("image"))),
                 ("jobs", .array(jobs)),
                 ("counts", .object(counts.keys.sorted().map { ($0, .number(counts[$0] ?? 0)) })),
-                ("heads", .object(work.heads.map { (Swift.String($0["name"]), $0["sha"]) })),
+                ("heads", .object(work.heads.map { ("\(Swift.String($0["owner"]))/\(Swift.String($0["name"]))", $0["sha"]) })),
                 ("parts", .array(parts)),
                 ("results", .array(outcomes)),
                 ("lint", .init(lint: work.lint)),

@@ -27,12 +27,13 @@
             } catch {
                 throw .sweep("started is no RFC 3339 time: \(error)")
             }
+            let owners = record["owners"]
             var parts: [Census.Sweep.Plan.Part] = []
             for part in record["parts"].array ?? [] {
                 let id = Swift.String(part["id"])
                 guard !id.isEmpty else { throw .sweep("a part has no id") }
                 let repositories: [Census.Repository.ID] = (part["tested"].array ?? []).compactMap { test in
-                    Census.Sweep.repository(Swift.String(test), owner: "", organization: organization)
+                    Census.Sweep.repository(Swift.String(test), owner: Swift.String(owners[Swift.String(test)]))
                 }
                 parts.append(.init(id: id, repositories: repositories))
             }

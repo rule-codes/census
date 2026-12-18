@@ -11,3 +11,15 @@ extension Census.Placement {
         }
     }
 }
+
+extension Census.Placement {
+    public static func renames(of placements: [Census.Placement]) -> [String: Census.Repository.ID] {
+        var current: [String: Census.Repository.ID] = [:]
+        for placement in placements {
+            for former in placement.statement.former {
+                current[former.lowercased()] = Census.Repository.ID(placement.repository.description)
+            }
+        }
+        return current
+    }
+}

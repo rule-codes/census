@@ -17,20 +17,20 @@
               "finished": "2026-01-02T04:05:06Z",
               "partial": false,
               "results": [
-                {"name": "alpha", "sha": "000000000000000000000000000000000000000a", "state": "green", "detail": "its tests pass", "tests": 2},
-                {"name": "beta", "sha": "000000000000000000000000000000000000000b", "state": "red", "detail": "its tests fail"},
-                {"name": "gamma", "sha": "000000000000000000000000000000000000000c", "state": "excepted", "detail": "not on linux", "tests": null},
-                {"name": "delta", "sha": "000000000000000000000000000000000000000d", "state": "notrun", "detail": "not reached"},
-                {"name": "zeta", "sha": "0000000000000000000000000000000000000010", "state": "notbuilt", "detail": "not built"},
-                {"name": "eta", "sha": "0000000000000000000000000000000000000011", "state": "amber", "detail": "unknown"},
-                {"name": "epsilon", "sha": "", "state": "red", "detail": "no clone"},
+                {"owner": "stack", "name": "alpha", "sha": "000000000000000000000000000000000000000a", "state": "green", "detail": "its tests pass", "tests": 2},
+                {"owner": "stack", "name": "beta", "sha": "000000000000000000000000000000000000000b", "state": "red", "detail": "its tests fail"},
+                {"owner": "stack", "name": "gamma", "sha": "000000000000000000000000000000000000000c", "state": "excepted", "detail": "not on linux", "tests": null},
+                {"owner": "stack", "name": "delta", "sha": "000000000000000000000000000000000000000d", "state": "notrun", "detail": "not reached"},
+                {"owner": "stack", "name": "zeta", "sha": "0000000000000000000000000000000000000010", "state": "notbuilt", "detail": "not built"},
+                {"owner": "stack", "name": "eta", "sha": "0000000000000000000000000000000000000011", "state": "amber", "detail": "unknown"},
+                {"owner": "stack", "name": "epsilon", "sha": "", "state": "red", "detail": "no clone"},
                 {"name": "", "sha": "000000000000000000000000000000000000000f", "state": "green", "detail": "no name"}
               ],
               "lint": {
                 "results": [
-                  {"name": "alpha", "sha": "000000000000000000000000000000000000000a", "measured": true,
+                  {"owner": "stack", "name": "alpha", "sha": "000000000000000000000000000000000000000a", "measured": true,
                    "findings": {"swift-format": 2, "swift-linter": 5, "swiftlint": 0}},
-                  {"name": "beta", "sha": "000000000000000000000000000000000000000b", "measured": false,
+                  {"owner": "stack", "name": "beta", "sha": "000000000000000000000000000000000000000b", "measured": false,
                    "findings": {"swift-format": 0, "swift-linter": 0, "swiftlint": 0}}
                 ]
               }
@@ -69,14 +69,31 @@
                   "run": "https://invented.example/runs/8",
                   "finished": "2026-01-02T04:05:06Z",
                   "results": [
-                    {"name": "alpha", "sha": "000000000000000000000000000000000000000a", "state": "green"},
+                    {"owner": "stack", "name": "alpha", "sha": "000000000000000000000000000000000000000a", "state": "green"},
                     {"name": "amazon-s3", "owner": "rule-interfaces", "sha": "000000000000000000000000000000000000000b", "state": "green"},
-                    {"name": "rule-works/delivery", "sha": "000000000000000000000000000000000000000c", "state": "red"}
+                    {"owner": "stack", "name": "rule-works/delivery", "sha": "000000000000000000000000000000000000000c", "state": "red"}
                   ]
                 }
                 """#
             let sweep = try Self.parsed(record)
             #expect(sweep.checks.map(\.repository) == ["stack/alpha", "rule-interfaces/amazon-s3", "rule-works/delivery"])
+        }
+
+        @Test func `a result with no owner is refused, and one under an earlier name is stored under the current one`() throws {
+            let record = #"""
+                {
+                  "platform": "linux",
+                  "run": "https://invented.example/runs/9",
+                  "finished": "2026-01-02T04:05:06Z",
+                  "results": [
+                    {"name": "github", "sha": "000000000000000000000000000000000000000a", "state": "green"},
+                    {"name": "github", "owner": "rule-interfaces", "sha": "000000000000000000000000000000000000000a", "state": "green"},
+                    {"name": "old", "owner": "stack", "sha": "000000000000000000000000000000000000000b", "state": "green"}
+                  ]
+                }
+                """#
+            let sweep = try Census.Sweep(parsing: Array(record.utf8), organization: "stack", renamed: ["stack/old": "stack/new"])
+            #expect(sweep.checks.map(\.repository) == ["rule-interfaces/github", "stack/new"])
         }
 
         static let recordWithHistory = #"""
@@ -90,9 +107,9 @@
               "swift": "Apple Swift version 6.4",
               "image": "Xcode 27.2",
               "jobs": [
-                {"name": "sweep / rule", "part": null, "queued": "2026-01-02T03:00:00Z", "started": "2026-01-02T03:00:10Z",
+                {"owner": "stack", "name": "sweep / rule", "part": null, "queued": "2026-01-02T03:00:00Z", "started": "2026-01-02T03:00:10Z",
                  "completed": "2026-01-02T03:05:00Z", "conclusion": "success"},
-                {"name": "sweep / Part (macos-1)", "part": "macos-1", "queued": "2026-01-02T03:05:00Z",
+                {"owner": "stack", "name": "sweep / Part (macos-1)", "part": "macos-1", "queued": "2026-01-02T03:05:00Z",
                  "started": "2026-01-02T03:35:00Z", "completed": "2026-01-02T04:00:00Z", "conclusion": "success"}
               ],
               "parts": [
@@ -100,16 +117,16 @@
                 {"id": "macos-2", "tested": 1, "members": 1, "files": 5}
               ],
               "results": [
-                {"name": "alpha", "sha": "000000000000000000000000000000000000000a", "state": "red",
+                {"owner": "stack", "name": "alpha", "sha": "000000000000000000000000000000000000000a", "state": "red",
                  "detail": "a test fails: its tests did not end within 1800 s", "tests": 0, "test_seconds": 1800},
-                {"name": "beta", "sha": "000000000000000000000000000000000000000b", "state": "red", "reason": "crash",
+                {"owner": "stack", "name": "beta", "sha": "000000000000000000000000000000000000000b", "state": "red", "reason": "crash",
                  "detail": "something", "tests": 4, "test_seconds": 12},
-                {"name": "gamma", "sha": "000000000000000000000000000000000000000c", "state": "green", "detail": "its tests pass",
+                {"owner": "stack", "name": "gamma", "sha": "000000000000000000000000000000000000000c", "state": "green", "detail": "its tests pass",
                  "tests": 9, "test_seconds": null}
               ],
               "lint": {
                 "results": [
-                  {"name": "alpha", "sha": "000000000000000000000000000000000000000a", "measured": false,
+                  {"owner": "stack", "name": "alpha", "sha": "000000000000000000000000000000000000000a", "measured": false,
                    "findings": {"swift-format": 7, "swiftlint": 1}, "notes": {"swift-format": 0, "swiftlint": 2},
                    "unmeasured_tools": ["swift-linter"],
                    "rules": [{"tool": "swift-format", "rule": "format", "severity": "error", "findings": 7},
@@ -153,24 +170,24 @@
               "run": "https://invented.example/runs/12",
               "finished": "2026-01-02T04:05:06Z",
               "results": [
-                {"name": "alpha", "sha": "000000000000000000000000000000000000000a", "state": "green", "detail": "its tests pass"}
+                {"owner": "stack", "name": "alpha", "sha": "000000000000000000000000000000000000000a", "state": "green", "detail": "its tests pass"}
               ],
               "allocations": [
-                {"name": "alpha", "sha": "000000000000000000000000000000000000000a", "state": "red", "detail": "a count did not hold",
+                {"owner": "stack", "name": "alpha", "sha": "000000000000000000000000000000000000000a", "state": "red", "detail": "a count did not hold",
                  "lines": [
                    {"target": "Alpha", "call": "Alpha.init()", "count": 0, "expected": 0, "verdict": "held", "written": "generated"},
                    {"target": "Alpha", "call": "Alpha.grow(_:)", "count": 3, "expected": 1, "verdict": "over", "written": "by hand"},
                    {"target": "Alpha", "declaration": "Alpha.map(_:)", "reason": "generic"},
                    {"package": "alpha", "state": "red", "counted": 2, "over": 1, "not counted": 1}
                  ]},
-                {"name": "beta", "sha": "000000000000000000000000000000000000000b", "state": "excepted", "detail": "no public call", "lines": []}
+                {"owner": "stack", "name": "beta", "sha": "000000000000000000000000000000000000000b", "state": "excepted", "detail": "no public call", "lines": []}
               ],
               "validate": [
-                {"name": "alpha", "sha": "000000000000000000000000000000000000000a", "state": "green", "detail": ""},
-                {"name": "beta", "sha": "000000000000000000000000000000000000000b", "state": "red", "detail": "README-family-unset"}
+                {"owner": "stack", "name": "alpha", "sha": "000000000000000000000000000000000000000a", "state": "green", "detail": ""},
+                {"owner": "stack", "name": "beta", "sha": "000000000000000000000000000000000000000b", "state": "red", "detail": "README-family-unset"}
               ],
               "readme": [
-                {"name": "alpha", "sha": "000000000000000000000000000000000000000a", "state": "red", "detail": "2 findings",
+                {"owner": "stack", "name": "alpha", "sha": "000000000000000000000000000000000000000a", "state": "red", "detail": "2 findings",
                  "README-GENERATED": 1, "README-PROTOCOL-LAW": "not measured", "README-LAW-BULLET": 1}
               ]
             }
@@ -198,9 +215,9 @@
                 {
                   "platform": "macos", "run": "https://invented.example/runs/10", "finished": "2026-01-02T04:05:06Z", "results": [],
                   "hops": [
-                    {"name": "alpha", "sha": "000000000000000000000000000000000000000a", "state": "green", "detail": "3 of 9 functions can change executor",
+                    {"owner": "stack", "name": "alpha", "sha": "000000000000000000000000000000000000000a", "state": "green", "detail": "3 of 9 functions can change executor",
                      "functions": 9, "switches": 3, "spawns": 1, "unknown": 2, "neither": 3},
-                    {"name": "beta", "sha": "000000000000000000000000000000000000000b", "state": "notrun", "detail": "not built"}
+                    {"owner": "stack", "name": "beta", "sha": "000000000000000000000000000000000000000b", "state": "notrun", "detail": "not built"}
                   ]
                 }
                 """#

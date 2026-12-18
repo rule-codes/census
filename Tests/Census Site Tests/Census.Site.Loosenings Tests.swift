@@ -27,7 +27,7 @@
                 )
                 let commit = "00000000000000000000000000000000000000c1"
                 let finding = try JSON.parse(
-                    #"{"name": "alpha", "commit": "\#(commit)", "file": "Tests/Alpha Tests/Alpha Tests.swift", "line": 12, "kind": "expectation", "test": "adds", "named": false}"#
+                    #"{"name": "alpha", "owner": "stack", "commit": "\#(commit)", "file": "Tests/Alpha Tests/Alpha Tests.swift", "line": 12, "kind": "expectation", "test": "adds", "named": false}"#
                 )
                 let work = Census.Sweep.Work(
                     platform: "linux",

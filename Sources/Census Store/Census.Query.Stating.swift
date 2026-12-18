@@ -58,6 +58,10 @@
                 let key = Self.key(rename.repository)
                 guard former != key, let row = held.rows[former], let placement = Census.Placement(row) else { continue }
                 held.rows[former] = nil
+                var renamed = placement.statement
+                for name in [rename.former.description] + placement.statement.former where !renamed.former.contains(name) {
+                    renamed.former.append(name)
+                }
                 guard held.rows[key] == nil else { continue }
                 held.rows[key] = Census.Placement.Record(
                     Census.Placement(
@@ -65,7 +69,7 @@
                         visibility: placement.visibility,
                         archived: placement.archived,
                         description: placement.description,
-                        statement: placement.statement
+                        statement: renamed
                     ),
                     at: row.at
                 )

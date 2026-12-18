@@ -261,6 +261,7 @@ TABLE "placements"
   "tagged" TEXT
   "exceptions" TEXT
   "layer" TEXT
+  "former" TEXT
 TABLE "products"
   "revision" INT NOT NULL
   "package" TEXT NOT NULL

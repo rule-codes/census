@@ -10,13 +10,17 @@
     import Time
 
     extension Census.Sweep {
-        public init(parsing bytes: [Swift.UInt8], organization: GitHub.Owner.Login) throws(Census.Inventory.Error) {
+        public init(
+            parsing bytes: [Swift.UInt8],
+            organization: GitHub.Owner.Login,
+            renamed: [Swift.String: Census.Repository.ID] = [:]
+        ) throws(Census.Inventory.Error) {
             self = try bytes.span.bytes { (span: borrowing Swift.Span<Byte>) throws(Census.Inventory.Error) -> Self in
-                try Self(reading: span, organization: organization)
+                try Self(reading: span, organization: organization, renamed: renamed)
             }
         }
 
-        init(reading span: borrowing Swift.Span<Byte>, organization: GitHub.Owner.Login) throws(Census.Inventory.Error) {
+        init(reading span: borrowing Swift.Span<Byte>, organization: GitHub.Owner.Login, renamed: [Swift.String: Census.Repository.ID] = [:]) throws(Census.Inventory.Error) {
             let header = try Self.header(reading: span)
             var results: [Census.Result] = []
             var lint: [Census.Lint] = []
@@ -29,7 +33,7 @@
             var entries: [Census.Hidden.Entry] = []
             var loosenings: [Census.Loosening] = []
             do throws(Census.Sweep.Failure<Never>) {
-                try Self.parts(reading: span, header: header, organization: organization) { (part: Part) throws(Never) in
+                try Self.parts(reading: span, header: header, organization: organization, renamed: renamed) { (part: Part) throws(Never) in
                     switch part {
                     case .result(let result): results.append(result)
 
@@ -124,6 +128,7 @@
             reading span: borrowing Swift.Span<Byte>,
             header: Header,
             organization: GitHub.Owner.Login,
+            renamed: [Swift.String: Census.Repository.ID] = [:],
             _ each: (Part) throws(Written) -> Void
         ) throws(Census.Sweep.Failure<Written>) {
             let kind = header.kind
@@ -135,7 +140,8 @@
                 do throws(Written) { try each(part) } catch { failure = error }
             }
             func repository(_ result: JSON) -> Census.Repository.ID? {
-                Self.repository(Swift.String(result["name"]), owner: Swift.String(result["owner"]), organization: organization)
+                guard let named = Self.repository(Swift.String(result["name"]), owner: Swift.String(result["owner"])) else { return nil }
+                return renamed[named.underlying.lowercased()] ?? named
             }
             func result(_ result: JSON) {
                 guard
@@ -506,10 +512,11 @@
             return jobs
         }
 
-        static func repository(_ name: Swift.String, owner: Swift.String, organization: GitHub.Owner.Login) -> Census.Repository.ID? {
+        static func repository(_ name: Swift.String, owner: Swift.String) -> Census.Repository.ID? {
             guard !name.isEmpty else { return nil }
             if name.contains("/") { return .init(name) }
-            return .init("\(owner.isEmpty ? organization.underlying : owner)/\(name)")
+            guard !owner.isEmpty else { return nil }
+            return .init("\(owner)/\(name)")
         }
 
         static func cardinal(_ json: JSON) -> Cardinal? {

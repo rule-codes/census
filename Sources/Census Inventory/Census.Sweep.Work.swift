@@ -96,6 +96,12 @@
         public var scope: Swift.String { .init(scope: self) }
 
         public var tested: [Swift.String] { .init(tested: self) }
+
+        public var owners: [Swift.String: Swift.String] {
+            var owners: [Swift.String: Swift.String] = [:]
+            for head in heads where !Swift.String(head["owner"]).isEmpty { owners[Swift.String(head["name"])] = Swift.String(head["owner"]) }
+            return owners
+        }
     }
 
     extension Swift.String {
@@ -110,23 +116,31 @@
 
     extension [Swift.String] {
         public init(tested work: Census.Sweep.Work) {
-            self = Swift.Set((work.plan["parts"].array ?? []).flatMap { ($0["tested"].array ?? []).map { Swift.String($0) } }).sorted()
+            let owners = work.owners
+            self = Swift.Set((work.plan["parts"].array ?? []).flatMap { ($0["tested"].array ?? []).map { Swift.String($0) } }).map { name in
+                owners[name].map { owner in "\(owner)/\(name)" } ?? name
+            }.sorted()
         }
     }
 
     extension [JSON] {
         public init(outcomes work: Census.Sweep.Work) {
             var reported: [Swift.String: JSON] = [:]
-            for result in work.results { reported[Swift.String(result["name"])] = result }
+            let owners = work.owners
+            for result in work.results where !Swift.String(result["owner"]).isEmpty {
+                reported["\(Swift.String(result["owner"]))/\(Swift.String(result["name"]))"] = result
+            }
             var outcomes: [JSON] = []
             for part in work.plan["parts"].array ?? [] {
                 let id = Swift.String(part["id"])
                 for tested in part["tested"].array ?? [] {
                     let name = Swift.String(tested)
+                    let owner = owners[name] ?? ""
                     outcomes.append(
-                        reported[name]
+                        reported["\(owner)/\(name)"]
                             ?? .object([
                                 ("name", .string(name)),
+                                ("owner", .string(owner)),
                                 ("state", .string("notrun")),
                                 ("detail", .string("its part (\(id)) ended without a result")),
                                 ("part", .string(id)),

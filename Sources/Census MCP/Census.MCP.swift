@@ -652,7 +652,15 @@
                     description: description,
                     input: .object([("type", "object"), ("properties", .object(properties))]),
                     environment: true ? .unmodified : .modified,
-                    call: { arguments in
+                    call: { given in
+                        var arguments = given
+                        if let asked = Self.text(given["repository"]), let held = try? await pages.placement(owner: nil, repository: nil) {
+                            let current = Census.Placement.renames(of: held)
+                            let known = Swift.Set(held.map { $0.repository.description.lowercased() })
+                            if !known.contains(asked.lowercased()), let found = current[asked.lowercased()], let members = given.object {
+                                arguments = .object(members.map { $0.key == "repository" ? ($0.key, JSON.string(found.underlying)) : ($0.key, $0.value) })
+                            }
+                        }
                         let call: Census.Pages.Call
                         do throws(Refusal) {
                             call = try calling(arguments)

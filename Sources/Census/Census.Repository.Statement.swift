@@ -17,6 +17,7 @@ extension Census.Repository {
         public var differences: [String]?
         public var tagged: [String]?
         public var exceptions: [Census.Exception]
+        public var former: [String]
 
         public init(
             class: Census.Repository.Class? = nil,
@@ -33,7 +34,8 @@ extension Census.Repository {
             proof: Proof? = nil,
             differences: [String]? = nil,
             tagged: [String]? = nil,
-            exceptions: [Census.Exception] = []
+            exceptions: [Census.Exception] = [],
+            former: [String] = []
         ) {
             self.class = `class`
             self.readme = readme
@@ -50,6 +52,7 @@ extension Census.Repository {
             self.differences = differences
             self.tagged = tagged
             self.exceptions = exceptions
+            self.former = former
         }
     }
 }

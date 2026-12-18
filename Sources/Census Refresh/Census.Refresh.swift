@@ -230,17 +230,28 @@
     }
 
     extension Census.Refresh {
+        func renames() async throws(Census.Refresh.Failure) -> [Swift.String: Census.Repository.ID] {
+            let placements: [Census.Placement]
+            do throws(ISO.`9075`.Error) {
+                placements = try await Self.placements(on: database)
+            } catch {
+                throw .database("\(error)")
+            }
+            return Census.Placement.renames(of: placements)
+        }
+
         public func swept(_ bytes: [Swift.UInt8]) async throws(Census.Refresh.Failure) -> Census.Sweep.Recorded {
             let organization = source.control
+            let renamed = try await self.renames()
             let header = try bytes.span.bytes { (span: borrowing Swift.Span<Byte>) throws(Census.Refresh.Failure) -> Census.Sweep.Header in
-                try self.checked(span, organization: organization)
+                try self.checked(span, organization: organization, renamed: renamed)
             }
             let recorded: Census.Sweep.Recorded
             do throws(ISO.`9075`.Error) {
                 recorded = try await Self.record(header, on: database) { each throws(ISO.`9075`.Error) in
                     try bytes.span.bytes { (span: borrowing Swift.Span<Byte>) throws(ISO.`9075`.Error) in
                         do throws(Census.Sweep.Failure<ISO.`9075`.Error>) {
-                            try Census.Sweep.parts(reading: span, header: header, organization: organization, each)
+                            try Census.Sweep.parts(reading: span, header: header, organization: organization, renamed: renamed, each)
                         } catch {
                             switch error {
                             case .part(let failure): throw failure
@@ -256,7 +267,7 @@
             return recorded
         }
 
-        func checked(_ span: borrowing Swift.Span<Byte>, organization: GitHub.Owner.Login) throws(Census.Refresh.Failure) -> Census.Sweep.Header {
+        func checked(_ span: borrowing Swift.Span<Byte>, organization: GitHub.Owner.Login, renamed: [Swift.String: Census.Repository.ID] = [:]) throws(Census.Refresh.Failure) -> Census.Sweep.Header {
             let header: Census.Sweep.Header
             do throws(Census.Inventory.Error) {
                 header = try Census.Sweep.header(reading: span)
@@ -264,7 +275,7 @@
                 throw .document("\(error)")
             }
             do throws(Census.Sweep.Failure<Census.Refresh.Failure>) {
-                try Census.Sweep.parts(reading: span, header: header, organization: organization) { part throws(Census.Refresh.Failure) in
+                try Census.Sweep.parts(reading: span, header: header, organization: organization, renamed: renamed) { part throws(Census.Refresh.Failure) in
                     guard holds(part.repository.underlying) else { throw .refused("\(part.repository.underlying) is no repository of this census") }
                 }
             } catch {
@@ -495,6 +506,10 @@
             } catch {
                 say("census: the reader was not started: \(error)")
             }
+        }
+
+        static func placements<Database: ISO.`9075`.Database>(on database: Database) async throws(ISO.`9075`.Error) -> [Census.Placement] {
+            try await Census.Store(database).placements()
         }
 
         static func heads<Database: ISO.`9075`.Database>(on database: Database) async throws(ISO.`9075`.Error) -> [Census.Repository.ID: Swift.String] {

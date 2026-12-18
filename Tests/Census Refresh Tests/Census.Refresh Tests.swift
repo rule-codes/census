@@ -215,7 +215,7 @@
             Array(
                 #"""
                 {"platform": "macos", "run": "https://invented.example/runs/1", "finished": "\#(finished)",
-                 "results": [{"name": "\#(name)", "sha": "000000000000000000000000000000000000000a", "state": "red", "detail": "its tests fail"}]}
+                 "results": [{"owner": "stack", "name": "\#(name)", "sha": "000000000000000000000000000000000000000a", "state": "red", "detail": "its tests fail"}]}
                 """#.utf8
             )
         }
@@ -237,7 +237,7 @@
             Array(
                 #"""
                 {"tool": "fix", "run": "https://invented.example/runs/2", "rule": "r", "started": "\#(started)",
-                 "repositories": [{"name": "\#(name)", "sha": "000000000000000000000000000000000000000a",
+                 "repositories": [{"owner": "stack", "name": "\#(name)", "sha": "000000000000000000000000000000000000000a",
                                    "verdict": "\#(verdict)", "reason": "built and tested", "before": 12, "after": 6}]}
                 """#.utf8
             )
@@ -432,9 +432,10 @@
 
         static func plan(_ names: [String], run: String = "https://github.com/stack/.github/actions/runs/123") -> [UInt8] {
             let tests = names.map { "\"\($0)\"" }.joined(separator: ",")
+            let owners = names.map { "\"\($0)\":\"stack\"" }.joined(separator: ",")
             return Array(
                 #"""
-                {"kind":"linux","run":"\#(run)","started":"2026-12-11T17:19:04Z","parts":[{"id":"linux-1","tested":[\#(tests)]}]}
+                {"kind":"linux","run":"\#(run)","started":"2026-12-11T17:19:04Z","owners":{\#(owners)},"parts":[{"id":"linux-1","tested":[\#(tests)]}]}
                 """#.utf8
             )
         }
