@@ -97,6 +97,10 @@
 
         public var tested: [Swift.String] { .init(tested: self) }
 
+        public var lost: [JSON] { .init(lost: self) }
+
+        var reported: [Swift.String: JSON] { .init(reported: self) }
+
         public var owners: [Swift.String: Swift.String] {
             var owners: [Swift.String: Swift.String] = [:]
             for head in heads where !Swift.String(head["owner"]).isEmpty { owners[Swift.String(head["name"])] = Swift.String(head["owner"]) }
@@ -125,11 +129,8 @@
 
     extension [JSON] {
         public init(outcomes work: Census.Sweep.Work) {
-            var reported: [Swift.String: JSON] = [:]
+            let reported = work.reported
             let owners = work.owners
-            for result in work.results where !Swift.String(result["owner"]).isEmpty {
-                reported["\(Swift.String(result["owner"]))/\(Swift.String(result["name"]))"] = result
-            }
             var outcomes: [JSON] = []
             for part in work.plan["parts"].array ?? [] {
                 let id = Swift.String(part["id"])
@@ -149,6 +150,24 @@
                 }
             }
             self = outcomes.sorted { Swift.String($0["name"]) < Swift.String($1["name"]) }
+        }
+
+        public init(lost work: Census.Sweep.Work) {
+            let owners = work.owners
+            let tested = Swift.Set(
+                (work.plan["parts"].array ?? []).flatMap { ($0["tested"].array ?? []).map { Swift.String($0) } }.map { name in
+                    "\(owners[name] ?? "")/\(name)"
+                }
+            )
+            self = work.reported.filter { !tested.contains($0.key) || $0.key.hasPrefix("/") }.sorted { $0.key < $1.key }.map(\.value)
+        }
+    }
+
+    extension [Swift.String: JSON] {
+        init(reported work: Census.Sweep.Work) {
+            var reported: [Swift.String: JSON] = [:]
+            for result in work.results { reported["\(Swift.String(result["owner"]))/\(Swift.String(result["name"]))"] = result }
+            self = reported
         }
     }
 #endif

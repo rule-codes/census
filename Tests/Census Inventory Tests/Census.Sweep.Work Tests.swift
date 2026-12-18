@@ -184,5 +184,13 @@
             #expect(state["heads"].object?.map(\.key) == ["alpha", "beta", "gamma"])
             #expect(String(state["started"]) == "2026-01-02T03:00:00Z")
         }
+
+        @Test func `a result without an owner, or that no tested repository takes, is lost`() throws {
+            var work = try Self.work()
+            work.results.append(try JSON.parse(#"{"owner": "other", "name": "alpha", "state": "green", "detail": "", "part": "linux-1"}"#))
+            work.results.append(try JSON.parse(#"{"name": "gamma", "state": "green", "detail": "", "part": "linux-2"}"#))
+            #expect(work.lost.map { "\(String($0["owner"]))/\(String($0["name"]))" } == ["/gamma", "other/alpha"])
+            #expect(try Self.work().lost.isEmpty)
+        }
     }
 #endif

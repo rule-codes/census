@@ -143,6 +143,11 @@ extension Census.Server.CLI.Record {
                 settings: try await each("settings-", ".jsonl"),
                 expectations: try await each("expectations-", ".jsonl")
             )
+            let lost = sweep.lost
+            guard lost.isEmpty else {
+                let names = lost.prefix(10).map { "\(Swift.String($0["owner"]))/\(Swift.String($0["name"]))" }.joined(separator: ", ")
+                throw .configuration("\(lost.count) results match no tested repository of the plan, so the record would lose them: \(names)")
+            }
             let file = "records/\(sweep.kind)/\(Self.stamp(now))-\(run.split(separator: "/").last.map(Swift.String.init) ?? "run").json"
             let record = JSON(record: sweep)
             let statePath = "\(branch.string)/state/\(platform).json"
