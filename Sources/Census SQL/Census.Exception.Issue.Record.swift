@@ -21,7 +21,7 @@
     }
 
     extension Census.Exception.Issue.Record {
-        public static func upsertion(_ rows: [Self]) -> SQL::SQL.Insert<Self, String> {
+        public static func upsertion(_ rows: [Self]) -> SQL::SQL.Insert<Self, ()> {
             Self.insert(
                 values: { rows },
                 onConflict: { $0.issue },
@@ -32,7 +32,6 @@
                 },
                 where: { row, excluded in row.at.lte(excluded.at) }
             )
-            .returning { $0.issue }
         }
     }
 #endif

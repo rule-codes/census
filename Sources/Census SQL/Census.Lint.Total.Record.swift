@@ -39,6 +39,14 @@
     }
 
     extension Census.Lint.Total.Record {
+        public static var sweeps: some SQL::SQL.Statement<Int> {
+            Self.order { $0.sweep }.select { $0.sweep }
+        }
+
+        public static func ordered(sweep: Census.Sweep.ID) -> SQL::SQL.SelectOf<Self> {
+            Self.where { $0.sweep.eq(sweep.underlying) }.order { ($0.findings.desc(), $0.tool, $0.rule, $0.severity) }
+        }
+
         public static func of(sweep: Census.Sweep.ID) -> SQL::SQL.Where<Self> {
             Self.where { $0.sweep.eq(sweep.underlying) }
         }

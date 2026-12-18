@@ -77,7 +77,7 @@
     }
 
     extension Census.Check.Record {
-        public static func upsertion(_ rows: [Self]) -> SQL::SQL.Insert<Self, String> {
+        public static func upsertion(_ rows: [Self]) -> SQL::SQL.Insert<Self, ()> {
             let verdicts = Census.Check.State.allCases.filter(\.isVerdict).map(\.description)
             return Self.insert(
                 values: { rows },
@@ -97,7 +97,6 @@
                         || (!row.state.in(verdicts) && row.at.lte(excluded.at))
                 }
             )
-            .returning { $0.kind }
         }
     }
 

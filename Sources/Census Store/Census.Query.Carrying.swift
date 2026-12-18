@@ -39,29 +39,15 @@
                 return ingestion
             }
             try Census.Query.Proceeding().run(connection)
-            var present: Swift.Set<Swift.String> = []
-            for (_, repository) in try Census.Run.Member.owned(in: ingestion.run).fetch.all(connection) {
-                present.insert(repository.lowercased())
-            }
-            var repositories: [Swift.Int: Swift.String] = [:]
-            for (revision, repository) in try Census.Run.Member.owned(in: Census.Run.ID(carried)).fetch.all(connection) {
-                repositories[revision] = repository.lowercased()
-            }
-            let joining = try Census.Run.Member.of(Census.Run.ID(carried)).fetch.all(connection).filter { member in
-                guard let repository = repositories[member.revision] else { return false }
-                return !present.contains(repository)
-            }
+            let joining = try Census.Run.Member.carried(from: Census.Run.ID(carried), into: ingestion.run).fetch.all(connection)
             try Census.Query.Storing(joining.map { Census.Run.Member(run: ingestion.run, carrying: $0) }).run(connection)
             if let fleet {
                 let kept = Swift.Set(fleet.map { $0.underlying.lowercased() })
                 let read = Swift.Set(reading.revisions.map { $0.revision.repository.id.underlying.lowercased() })
                 try Census.Query.Proceeding().run(connection)
-                let members = try Census.Run.Member.owned(in: ingestion.run).fetch.all(connection)
-                let leaving = members.filter {
-                    let repository = $0.1.lowercased()
-                    return !read.contains(repository) && !kept.contains(repository)
-                }
-                try Census.Query.Leaving(ingestion.run, repositories: leaving.map(\.1)).run(connection)
+                let staying = Swift.Array(read.union(kept))
+                let leaving = try Census.Run.Member.owned(in: ingestion.run, leaving: staying).fetch.all(connection)
+                try Census.Query.Leaving(ingestion.run, repositories: leaving).run(connection)
             }
             try Census.Query.Proceeding().run(connection)
             if deriving { try Census.Query.Deriving(run: ingestion.run).run(connection) }

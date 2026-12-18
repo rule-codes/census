@@ -23,10 +23,10 @@
         public func run(_ connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable) throws(ISO.`9075`.Error) {
             try Census.Query.Proceeding().run(connection)
             var held: [Swift.Int: Swift.Int] = [:]
-            for latest in try Census.Run.Member.latest.fetch.all(connection) {
-                if let latest { held[latest, default: 0] += 1 }
+            for (run, revisions) in try Census.Run.Member.holdings.fetch.all(connection) {
+                if let run { held[run] = revisions }
             }
-            let runs = try Census.Run.Record.identifiers.fetch.all(connection).sorted(by: >)
+            let runs = try Census.Run.Record.newest.fetch.all(connection)
             var kept = 0
             var holding = 0
             for run in runs {

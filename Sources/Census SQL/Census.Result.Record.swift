@@ -3,6 +3,7 @@
     public import Census
     import Git
     public import SQL
+    public import Time
     import SQL_Macros
     public import Tagged
 
@@ -57,6 +58,23 @@
     }
 
     extension Census.Result.Record {
+        public static var keys: some SQL::SQL.Statement<(Int, String)> {
+            Self.order { ($0.sweep, $0.repository) }.select { ($0.sweep, $0.repository) }
+        }
+
+        public static func of(kind: String) -> SQL::SQL.Where<Self> {
+            Self.where { $0.sweep.in(Census.Sweep.Record.where { $0.kind.eq(kind) }.select { $0.id }) }
+        }
+
+        public static func of(kind: String, from: Time.Instant, to: Time.Instant) -> SQL::SQL.Where<Self> {
+            Self.where { $0.sweep.in(Census.Sweep.Record.of(kind: kind, from: from, to: to).select { $0.id }) }
+        }
+
+        public static func of(kind: String, outside newest: Cardinal) -> SQL::SQL.Where<Self> {
+            let kept = Census.Sweep.Record.newest(kind: kind, count: Int(clamping: newest))
+            return Self.where { $0.sweep.in(Census.Sweep.Record.where { $0.kind.eq(kind) && !$0.id.in(kept) }.select { $0.id }) }
+        }
+
         public static func of(sweep: Census.Sweep.ID) -> SQL::SQL.Where<Self> {
             Self.where { $0.sweep.eq(sweep.underlying) }
         }

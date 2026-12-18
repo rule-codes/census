@@ -23,7 +23,7 @@
         public func run(_ connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable) throws(ISO.`9075`.Error) -> Swift.Int {
             guard !states.isEmpty else { return 0 }
             let rows = states.map { Census.Exception.Issue.Record($0.0, state: $0.1, at: at) }
-            return try Census.Exception.Issue.Record.upsertion(rows).fetch.all(connection).count
+            return Swift.Int(clamping: try Census.Exception.Issue.Record.upsertion(rows).changed(connection))
         }
     }
 #endif

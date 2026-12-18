@@ -19,33 +19,32 @@
             }
             func swept(_ kind: Census.Check.Kind) async throws(ISO.`9075`.Error) -> Int {
                 try await database.read { connection throws(ISO.`9075`.Error) -> Int in
-                    try Census.Result.Swept.of(kind: kind.rawValue).fetch.all(connection).count
+                    Int(clamping: try Census.Result.Record.of(kind: kind.rawValue).fetch.count(connection))
                 }
             }
             func swept(_ kind: Census.Check.Kind, from: Time.Instant, to: Time.Instant) async throws(ISO.`9075`.Error) -> Int {
                 try await database.read { connection throws(ISO.`9075`.Error) -> Int in
-                    try Census.Result.Swept.of(kind: kind.rawValue, from: from, to: to).fetch.all(connection).count
+                    Int(clamping: try Census.Result.Record.of(kind: kind.rawValue, from: from, to: to).fetch.count(connection))
                 }
             }
             func ids(_ kind: Census.Check.Kind, from: Time.Instant, to: Time.Instant) async throws(ISO.`9075`.Error) -> Int {
                 try await database.read { connection throws(ISO.`9075`.Error) -> Int in
-                    try Census.Sweep.Record.ids(kind: kind.rawValue, from: from, to: to).fetch.all(connection).count
+                    Int(clamping: try Census.Sweep.Record.of(kind: kind.rawValue, from: from, to: to).fetch.count(connection))
                 }
             }
             func newest(_ kind: Census.Check.Kind, count: Int) async throws(ISO.`9075`.Error) -> Int {
                 try await database.read { connection throws(ISO.`9075`.Error) -> Int in
-                    try Census.Sweep.Record.newest(kind: kind.rawValue, count: count).fetch.all(connection).count
+                    Int(clamping: try Census.Sweep.Record.among(newest: Cardinal(UInt(count)), kind: kind.rawValue).fetch.count(connection))
                 }
             }
             func outside(_ kind: Census.Check.Kind, newest count: Int) async throws(ISO.`9075`.Error) -> Int {
                 try await database.read { connection throws(ISO.`9075`.Error) -> Int in
-                    let kept = try Census.Sweep.Record.newest(kind: kind.rawValue, count: count).fetch.all(connection)
-                    return try Census.Result.Swept.of(kind: kind.rawValue, outside: kept).fetch.all(connection).count
+                    Int(clamping: try Census.Result.Record.of(kind: kind.rawValue, outside: Cardinal(UInt(count))).fetch.count(connection))
                 }
             }
             func latest(_ repositories: [String]) async throws(ISO.`9075`.Error) -> Int {
                 try await database.read { connection throws(ISO.`9075`.Error) -> Int in
-                    try Census.Lint.Record.latest(in: repositories).fetch.all(connection).count
+                    Int(clamping: try Census.Lint.Record.latest(in: repositories).fetch.count(connection))
                 }
             }
             func at(_ seconds: Int64) -> Time.Instant { .init(secondsSinceUnixEpoch: seconds) }

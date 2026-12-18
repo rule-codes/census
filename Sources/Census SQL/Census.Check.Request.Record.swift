@@ -6,6 +6,10 @@
     import Tagged
     public import Time
 
+    extension Census.Check.Request.Record {
+        public static var chronological: SQL::SQL.SelectOf<Self> { Self.order(by: \.at) }
+    }
+
     extension Census.Check.Request {
         @Table("checkRequests")
         public struct Record: SQL::SQL.Table, Equatable, Sendable {

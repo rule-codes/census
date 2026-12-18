@@ -18,11 +18,11 @@
 
     extension Census.Query.Checking: SQL::SQL.Transaction {
         public func run(_ connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable) throws(ISO.`9075`.Error) -> Cardinal {
-            var written: Swift.UInt = 0
+            var written: Cardinal = .zero
             try SQL::SQL.Batch.forEach(rows) { chunk throws(ISO.`9075`.Error) in
-                written += try Census.Check.Record.upsertion(Swift.Array(chunk)).fetch.all(connection).count.magnitude
+                written += try Census.Check.Record.upsertion(Swift.Array(chunk)).changed(connection)
             }
-            return Cardinal(written)
+            return written
         }
     }
 #endif

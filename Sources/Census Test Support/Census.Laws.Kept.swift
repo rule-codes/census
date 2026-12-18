@@ -83,9 +83,10 @@
                     )
                     try Census.Query.Retaining(newest: Cardinal(UInt(newest))).run(connection)
                     let actual = Kept(
-                        results: try Census.Result.Record.all.fetch.all(connection).map { "\($0.sweep) \($0.repository)" }.sorted(),
-                        jobs: try Census.Sweep.Job.Record.all.fetch.all(connection).map(\.sweep).sorted(),
-                        totals: try Census.Lint.Total.Record.all.fetch.all(connection).map(\.sweep).sorted()
+                        results: try Census.Result.Record.keys
+                            .fetch.all(connection).map { "\($0.0) \($0.1)" },
+                        jobs: try Census.Sweep.Job.Record.sweeps.fetch.all(connection),
+                        totals: try Census.Lint.Total.Record.sweeps.fetch.all(connection)
                     )
                     return (expected, actual)
                 }
@@ -123,7 +124,8 @@
                 for row in outside where !seen.insert(row.repository).inserted { removed.insert("\(row.sweep) \(row.repository)") }
             }
             return Kept(
-                results: results.map { "\($0.sweep) \($0.repository)" }.filter { !removed.contains($0) }.sorted(),
+                results: results.sorted { ($0.sweep, $0.repository) < ($1.sweep, $1.repository) }
+                    .map { "\($0.sweep) \($0.repository)" }.filter { !removed.contains($0) },
                 jobs: jobs.filter(kept.contains).sorted(),
                 totals: totals.filter(kept.contains).sorted()
             )

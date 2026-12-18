@@ -46,8 +46,31 @@
                 .select { member, revision in (member.revision, revision.repository) }
         }
 
-        public static var latest: some SQL::SQL.Statement<Int?> {
-            Self.group { $0.revision }.select { $0.run.max() }
+        public static func carried(from run: Census.Run.ID, into target: Census.Run.ID) -> SQL::SQL.Where<Self> {
+            let present = Census.Revision.Record.where { $0.id.in(Self.revisions(in: target)) }.select { $0.repository.lower() }
+            let absent = Census.Revision.Record.where { !$0.repository.lower().in(present) }.select { $0.id }
+            return Self.where { $0.run.eq(run.underlying) && $0.revision.in(absent) }
+        }
+
+        public static func owned(in run: Census.Run.ID, leaving kept: [String]) -> some SQL::SQL.Statement<String> {
+            var found = Self.join(Census.Revision.Record.all) { $0.revision.eq($1.id) }
+                .where { member, _ in member.run.eq(run.underlying) }
+            if !kept.isEmpty { found = found.where { _, revision in !revision.repository.lower().in(kept) } }
+            return found.select { _, revision in revision.repository }
+        }
+
+        public static func repositories(in run: Census.Run.ID) -> some SQL::SQL.Statement<String> {
+            Self.join(Census.Revision.Record.all) { $0.revision.eq($1.id) }
+                .where { member, _ in member.run.eq(run.underlying) }
+                .select { _, revision in revision.repository }
+        }
+
+        public static var holdings: some SQL::SQL.Statement<(Int?, Int)> {
+            SQL::SQL.With {
+                Self.group { $0.revision }.select { Census.Run.Newest.Columns(revision: $0.revision, run: $0.run.max()) }
+            } query: {
+                Census.Run.Newest.group { $0.run }.select { ($0.run, $0.revision.count()) }
+            }
         }
 
         public static func removal(before oldest: Census.Run.ID) -> SQL::SQL.DeleteOf<Self> {

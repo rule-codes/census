@@ -20,11 +20,9 @@
 
     extension Census.Query.Days: SQL::SQL.Transaction {
         public func run(_ connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable) throws(ISO.`9075`.Error) -> [Census.Result.Day] {
-            try Census.Result.Day.Record.of(repository: repository.underlying.lowercased())
+            try Census.Result.Day.Record.of(repository: repository.underlying.lowercased(), kind: kind?.rawValue)
                 .fetch.all(connection)
                 .compactMap(Census.Result.Day.init)
-                .filter { kind == nil || $0.kind == kind }
-                .sorted { $0.day != $1.day ? $0.day > $1.day : $0.kind.rawValue < $1.kind.rawValue }
         }
     }
 #endif

@@ -21,8 +21,8 @@
     extension Census.Query.Coverage: SQL::SQL.Transaction {
         public func run(_ connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable) throws(ISO.`9075`.Error) -> Census.Coverage? {
             let key = repository.underlying.lowercased()
-            let rows = try Census.Coverage.Record.of(key).fetch.all(connection)
-            guard let held = rows.first, let head = Git.Object.ID(rawValue: held.head),
+            let first = try Census.Coverage.Record.of(key).fetch.one(connection)
+            guard let held = first, let head = Git.Object.ID(rawValue: held.head),
                 let state = Census.Check.State(rawValue: held.state)
             else { return nil }
             let functions = try Census.Coverage.Function.Record.ordered(of: key)

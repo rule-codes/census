@@ -20,9 +20,7 @@
         public func run(_ connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable) throws(ISO.`9075`.Error) -> [Census.Repository.ID] {
             let latest = try Census.Run.Record.latest.fetch.one(connection).flatMap { $0 }
             guard let asked = run?.underlying ?? latest else { return [] }
-            let members = Swift.Set(try Census.Run.Member.revisions(in: Census.Run.ID(asked)).fetch.all(connection))
-            let revisions = try Census.Revision.Record.repositories.fetch.all(connection)
-            return revisions.filter { members.contains($0.0) }.map { Census.Repository.ID($0.1) }
+            return try Census.Revision.Record.repositories(in: Census.Run.ID(asked)).fetch.all(connection).map { Census.Repository.ID($0) }
         }
     }
 #endif

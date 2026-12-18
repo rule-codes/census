@@ -178,6 +178,13 @@
     }
 
     extension Census.Placement.Record {
+        public static func of(owner: String?, name: String?) -> SQL::SQL.SelectOf<Self> {
+            var found = Self.where { _ in true }
+            if let owner { found = found.where { $0.owner.eq(owner) } }
+            if let name { found = found.where { $0.name.lower().eq(name) } }
+            return found.order { ($0.owner, $0.name.lower()) }
+        }
+
         public static var latest: some SQL::SQL.Statement<Time.Instant?> {
             Self.select { $0.at.max() }
         }

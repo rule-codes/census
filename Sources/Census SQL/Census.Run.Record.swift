@@ -37,8 +37,8 @@
             Self.order(by: \.id)
         }
 
-        public static var identifiers: some SQL::SQL.Statement<Int> {
-            Self.select { $0.id }
+        public static var newest: some SQL::SQL.Statement<Int> {
+            Self.order { $0.id.desc() }.select { $0.id }
         }
 
         public static func identified(_ id: Census.Run.ID) -> SQL::SQL.Where<Self> {

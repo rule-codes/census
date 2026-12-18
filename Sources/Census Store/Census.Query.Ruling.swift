@@ -20,10 +20,9 @@
         public func run(_ connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable) throws(ISO.`9075`.Error) {
             guard !sweep.lint.isEmpty else { return }
             let named = Swift.Array(Swift.Set(sweep.lint.map { $0.repository.underlying.lowercased() }))
-            let latest = try Census.Lint.Record.latest(in: named).fetch.all(connection)
             var replaced: Swift.Set<Swift.String> = []
-            for row in latest where row.run == sweep.run && row.at == sweep.at {
-                replaced.insert("\(row.repository)\u{0}\(row.tool)")
+            for (repository, tool) in try Census.Lint.Record.replaced(in: named, run: sweep.run, at: sweep.at).fetch.all(connection) {
+                replaced.insert("\(repository)\u{0}\(tool)")
             }
             for tool in Census.Lint.Tool.allCases {
                 let repositories = sweep.lint

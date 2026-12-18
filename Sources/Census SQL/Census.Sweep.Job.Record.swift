@@ -67,6 +67,10 @@
     }
 
     extension Census.Sweep.Job.Record {
+        public static var sweeps: some SQL::SQL.Statement<Int> {
+            Self.order { $0.sweep }.select { $0.sweep }
+        }
+
         public static func of(sweep: Census.Sweep.ID) -> SQL::SQL.Where<Self> {
             Self.where { $0.sweep.eq(sweep.underlying) }
         }

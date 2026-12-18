@@ -20,8 +20,8 @@
     extension Census.Query.Interface: SQL::SQL.Transaction {
         public func run(_ connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable) throws(ISO.`9075`.Error) -> Census.Interface? {
             let key = repository.underlying.lowercased()
-            let rows = try Census.Interface.Record.of(key).fetch.all(connection)
-            guard let held = rows.first, let head = Git.Object.ID(rawValue: held.head) else { return nil }
+            let first = try Census.Interface.Record.of(key).fetch.one(connection)
+            guard let held = first, let head = Git.Object.ID(rawValue: held.head) else { return nil }
             let symbols = try Census.Interface.Symbol.Record.of(key)
                 .fetch.all(connection)
                 .map(Census.Interface.Symbol.init)

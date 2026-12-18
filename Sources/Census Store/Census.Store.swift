@@ -406,17 +406,17 @@
             repository: Census.Repository.ID?
         ) async throws(ISO.`9075`.Error) -> [Census.Placement] {
             try await store.database.read { connection throws(ISO.`9075`.Error) -> [Census.Placement] in
-                try Census.Placement.Record.fetch.all(connection)
+                let ownerKey = owner?.underlying.lowercased()
+                var nameKey: Swift.String?
+                var named = ownerKey
+                if let repository {
+                    let parts = repository.underlying.lowercased().split(separator: "/", maxSplits: 1).map(Swift.String.init)
+                    guard parts.count == 2, ownerKey == nil || ownerKey == parts[0] else { return [] }
+                    (named, nameKey) = (parts[0], parts[1])
+                }
+                return try Census.Placement.Record.of(owner: named, name: nameKey)
+                    .fetch.all(connection)
                     .compactMap(Census.Placement.init)
-                    .filter { placement in
-                        (owner.map { placement.repository.owner.underlying.lowercased() == $0.underlying.lowercased() } ?? true)
-                            && (repository.map { placement.repository.description.lowercased() == $0.underlying.lowercased() } ?? true)
-                    }
-                    .sorted { first, second in
-                        let (a, b) = (first.repository.owner.underlying.lowercased(), second.repository.owner.underlying.lowercased())
-                        if a != b { return a.utf8.lexicographicallyPrecedes(b.utf8) }
-                        return first.repository.name.underlying.lowercased().utf8.lexicographicallyPrecedes(second.repository.name.underlying.lowercased().utf8)
-                    }
             }
         }
     }

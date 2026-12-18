@@ -20,8 +20,8 @@
     extension Census.Query.Unused: SQL::SQL.Transaction {
         public func run(_ connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable) throws(ISO.`9075`.Error) -> Census.Unused? {
             let key = repository.underlying.lowercased()
-            let rows = try Census.Unused.Record.of(key).fetch.all(connection)
-            guard let held = rows.first, let head = Git.Object.ID(rawValue: held.head) else { return nil }
+            let first = try Census.Unused.Record.of(key).fetch.one(connection)
+            guard let held = first, let head = Git.Object.ID(rawValue: held.head) else { return nil }
             let symbols = try Census.Unused.Symbol.Record.ordered(of: key)
                 .fetch.all(connection)
                 .map(Census.Unused.Symbol.init)

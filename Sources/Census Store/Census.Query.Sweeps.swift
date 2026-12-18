@@ -29,21 +29,17 @@
                     let held = Census.Sweep.Held(row)
                 else { return [] }
                 let jobs = try Census.Sweep.Job.Record.of(sweep: sweep).fetch.all(connection)
-                let totals = try Census.Lint.Total.Record.of(sweep: sweep).fetch.all(connection)
+                let totals = try Census.Lint.Total.Record.ordered(sweep: sweep).fetch.all(connection)
                 return [
                     held.with(
                         jobs: jobs.map(Census.Sweep.Job.init),
-                        totals: totals.compactMap(Census.Lint.Total.init).sorted(by: Census.Lint.Total.precedes)
+                        totals: totals.compactMap(Census.Lint.Total.init)
                     )
                 ]
             }
-            let rows: [Census.Sweep.Record] =
-                if let kind {
-                    try Census.Sweep.Record.of(kind: kind.rawValue).fetch.all(connection)
-                } else {
-                    try Census.Sweep.Record.fetch.all(connection)
-                }
-            return Swift.Array(rows.compactMap(Census.Sweep.Held.init).sorted { $0.id.underlying > $1.id.underlying }.prefix(Swift.Int(clamping: limit)))
+            return try Census.Sweep.Record.held(kind: kind?.rawValue, limit: limit)
+                .fetch.all(connection)
+                .compactMap(Census.Sweep.Held.init)
         }
     }
 #endif

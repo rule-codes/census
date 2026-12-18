@@ -76,6 +76,14 @@
             Self.where { $0.kind.eq(kind) }
         }
 
+        public static func held(kind: String?, limit: Cardinal) -> SQL::SQL.SelectOf<Self> {
+            Self.where { if let kind { $0.kind.eq(kind) } }.order { $0.id.desc() }.limit(Int(clamping: limit))
+        }
+
+        public static func among(newest count: Cardinal, kind: String) -> SQL::SQL.Where<Self> {
+            Self.where { $0.id.in(Self.newest(kind: kind, count: Int(clamping: count))) }
+        }
+
         public static func of(kind: String, from: Time.Instant, to: Time.Instant) -> SQL::SQL.Where<Self> {
             Self.where { $0.kind.eq(kind) && $0.at.gte(from) && $0.at.lt(to) }
         }
@@ -111,9 +119,6 @@
             Self.where { $0.kind.eq(kind) }.order { $0.id.desc() }.limit(count).select { $0.id }
         }
 
-        public static func ids(kind: String, from: Time.Instant, to: Time.Instant) -> some SQL::SQL.Statement<Int> {
-            Self.where { $0.kind.eq(kind) && $0.at.gte(from) && $0.at.lt(to) }.select { $0.id }
-        }
     }
 #endif
 

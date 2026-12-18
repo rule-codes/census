@@ -62,8 +62,8 @@
                 .select { ($0.repository, $0.head) }
         }
 
-        public static var repositories: some SQL::SQL.Statement<(Int, String)> {
-            Self.select { ($0.id, $0.repository) }
+        public static func repositories(in run: Census.Run.ID) -> some SQL::SQL.Statement<String> {
+            Self.where { $0.id.in(Census.Run.Member.revisions(in: run)) }.select { $0.repository }
         }
 
         public static var orphans: some SQL::SQL.Statement<Int> {

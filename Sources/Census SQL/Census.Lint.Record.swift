@@ -76,7 +76,7 @@
     }
 
     extension Census.Lint.Record {
-        public static func upsertion(_ rows: [Self]) -> SQL::SQL.Insert<Self, String> {
+        public static func upsertion(_ rows: [Self]) -> SQL::SQL.Insert<Self, ()> {
             Self.insert(
                 values: { rows },
                 onConflict: { ($0.repository, $0.head, $0.tool) },
@@ -90,7 +90,6 @@
                 },
                 where: { row, excluded in row.at.lte(excluded.at) }
             )
-            .returning { $0.tool }
         }
     }
 
@@ -107,19 +106,15 @@
 
 #if SQL
     extension Census.Lint.Record {
-        public static func latest(in repositories: [String]) -> SQL.Expression<Self> {
-            SQL.Expression(
-                SQL::SQL.With {
-                    Self.where { $0.repository.in(repositories) }
-                        .group { ($0.repository, $0.tool) }
-                        .select { Census.Lint.Latest.Columns(repository: $0.repository, tool: $0.tool, at: $0.at.max()) }
-                } query: {
-                    Self.join(Census.Lint.Latest.all) { row, latest in
-                        row.repository.eq(latest.repository) && row.tool.eq(latest.tool) && latest.at.is(row.at)
-                    }
-                    .select { row, _ in row }
-                }
-            )
+        public static func latest(in repositories: [String]) -> SQL::SQL.Where<Self> {
+            Self.where { row in
+                let newest = Self.where { $0.repository.eq(row.repository) && $0.tool.eq(row.tool) }.select { $0.at.max() }
+                return row.repository.in(repositories) && row.at.is(newest)
+            }
+        }
+
+        public static func replaced(in repositories: [String], run: String, at: Time.Instant) -> some SQL::SQL.Statement<(String, String)> {
+            latest(in: repositories).where { $0.run.eq(run) && $0.at.eq(at) }.select { ($0.repository, $0.tool) }
         }
     }
 #endif

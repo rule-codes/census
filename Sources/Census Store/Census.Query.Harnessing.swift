@@ -25,11 +25,11 @@
                 if rows.updateValue(row, forKey: key) == nil { order.append(key) }
             }
             let kept = order.compactMap { rows[$0] }
-            var written = 0
+            var written: Cardinal = .zero
             try SQL::SQL.Batch.forEach(kept) { chunk throws(ISO.`9075`.Error) in
-                written += try Census.Harness.Result.Record.upsertion(Swift.Array(chunk)).fetch.all(connection).count
+                written += try Census.Harness.Result.Record.upsertion(Swift.Array(chunk)).changed(connection)
             }
-            return Cardinal(Swift.UInt(written))
+            return written
         }
     }
 #endif

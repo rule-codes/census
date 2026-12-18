@@ -56,7 +56,14 @@
     }
 
     extension Census.Harness.Result.Record {
-        public static func upsertion(_ rows: [Self]) -> SQL::SQL.Insert<Self, String> {
+        public static func of(repository: String?, tool: String?) -> SQL::SQL.SelectOf<Self> {
+            var found = Self.where { _ in true }
+            if let repository { found = found.where { $0.repository.eq(repository) } }
+            if let tool { found = found.where { $0.tool.eq(tool) } }
+            return found.order { ($0.repository, $0.tool) }
+        }
+
+        public static func upsertion(_ rows: [Self]) -> SQL::SQL.Insert<Self, ()> {
             Self.insert(
                 values: { rows },
                 onConflict: { ($0.repository, $0.tool) },
@@ -72,7 +79,6 @@
                 },
                 where: { row, excluded in row.at.lte(excluded.at) }
             )
-            .returning { $0.tool }
         }
     }
 #endif
