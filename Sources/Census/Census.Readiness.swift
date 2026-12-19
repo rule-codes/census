@@ -27,7 +27,8 @@ extension Census.Readiness {
         head: Git.Object.ID?,
         checks: [Census.Check],
         lint: [Census.Lint],
-        exceptions: [Census.Exception.Held] = []
+        exceptions: [Census.Exception.Held] = [],
+        earlier: [Census.Check] = []
     ) {
         let key = repository.underlying.lowercased()
         let exceptions = exceptions.filter { $0.repository.underlying.lowercased() == key }
@@ -51,6 +52,9 @@ extension Census.Readiness {
             if let held = states[check.kind], held.isVerdict, !check.state.isVerdict { continue }
             states[check.kind] = check.state
         }
+        var latest: [Census.Check.Kind: Census.Check.State] = [:]
+        for check in earlier.sorted(by: { $0.at.seconds < $1.at.seconds }) where check.state.isVerdict { latest[check.kind] = check.state }
+        states.merge(latest) { atHead, _ in atHead }
         for kind in Census.Check.Kind.allCases where kind.isGate {
             guard let state = states[kind] else {
                 missing.append("\(kind): no check")

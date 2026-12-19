@@ -32,6 +32,23 @@ import Time
         #expect(readiness.isReady)
     }
 
+    @Test func `a kind with no check at the head is read from its latest verdict at an older head`() {
+        let linux = Self.green.filter { $0.kind == .linux }
+        let earlier = Self.green.filter { $0.kind != .linux }.map { Self.check($0.kind, $0.state, head: Self.other, at: 2) } + [Self.check(.macos, .red, head: Self.other, at: 1)]
+        let readiness = Census.Readiness(repository: "invented/alpha", head: Self.head, checks: linux, lint: Self.clean, earlier: earlier)
+        #expect(readiness.missing == [])
+        let reddened = Census.Readiness(
+            repository: "invented/alpha",
+            head: Self.head,
+            checks: linux,
+            lint: Self.clean,
+            earlier: earlier + [Self.check(.macos, .red, head: Self.other, at: 3)]
+        )
+        #expect(reddened.missing.count == 1)
+        #expect(reddened.missing.first?.hasPrefix("macos:") == true)
+        #expect(Census.Readiness(repository: "invented/alpha", head: Self.head, checks: linux, lint: Self.clean).missing.contains { $0.hasSuffix(": no check") })
+    }
+
     @Test func `what is missing names each gate that does not hold`() {
         var checks = Self.green.filter { ![.macos, .windows, .validate, .allocations].contains($0.kind) }
         checks += [Self.check(.macos, .red), Self.check(.validate, .excepted), Self.check(.allocations, .green, head: Self.other)]

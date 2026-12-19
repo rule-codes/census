@@ -21,10 +21,12 @@
         public func run(_ connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable) throws(ISO.`9075`.Error) -> [Census.Readiness] {
             var heads: [Swift.String: Git.Object.ID] = [:]
             var texts: [Swift.String: Swift.String] = [:]
+            var names: [Swift.String: Swift.String] = [:]
             for (repository, head) in try Census.Query.Heads().run(connection) {
                 if let id = Git.Object.ID(rawValue: head) {
                     heads[repository.underlying.lowercased()] = id
                     texts[repository.underlying.lowercased()] = head
+                    names[repository.underlying.lowercased()] = repository.underlying
                 }
             }
             let asked = repositories.compactMap { texts[$0.underlying.lowercased()] }
@@ -39,6 +41,12 @@
                     lint[count.repository.underlying.lowercased(), default: []].append(count)
                 }
             }
+            var earlier: [Swift.String: [Census.Check]] = [:]
+            try SQL::SQL.Batch.forEach(repositories.compactMap { names[$0.underlying.lowercased()] }) { chunk throws(ISO.`9075`.Error) in
+                for check in try Census.Check.Record.verdicts(of: Swift.Array(chunk)).fetch.all(connection).compactMap(Census.Check.init) {
+                    earlier[check.repository.underlying.lowercased(), default: []].append(check)
+                }
+            }
             let exceptions = try Census.Query.Exceptions().run(connection)
             return repositories.map { repository in
                 let key = repository.underlying.lowercased()
@@ -47,7 +55,8 @@
                     head: heads[key],
                     checks: checks[key] ?? [],
                     lint: lint[key] ?? [],
-                    exceptions: exceptions.filter { $0.repository.underlying.lowercased() == key }
+                    exceptions: exceptions.filter { $0.repository.underlying.lowercased() == key },
+                    earlier: earlier[key] ?? []
                 )
             }
         }
