@@ -11,7 +11,7 @@
             in run: Census.Run.ID
         ) -> Census.Finding.Statement? {
             switch rule {
-            case .packageCycle, .kindPackage, .unnamedTrait, .unneededTrait, .untraitedPartialDependency, .unconditionedTraitDependency: nil
+            case .packageCycle, .kindPackage, .lowerNamespace, .unnamedTrait, .unneededTrait, .untraitedPartialDependency, .unconditionedTraitDependency: nil
             case .duplicatePath: duplicatePath(in: run)
             case .gluePackage: gluePackage(in: run)
             case .unreadManifest: unreadManifest(in: run)

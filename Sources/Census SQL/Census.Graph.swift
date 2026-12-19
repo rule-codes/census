@@ -52,5 +52,30 @@
                 }
             )
         }
+
+        public static func nestings(of run: Census.Run.ID) -> Census.Nesting.Statement {
+            let macro = Census.Declaration.Kind.macro.rawValue
+            let nested = Census.Rule.Own.where { y in y.kind.neq(macro) && y.enclosing.neq("") && !y.claimed }
+            let outermost = nested.where { y in
+                let enclosing = Census.Rule.Own.all.as(Census.Rule.Held.self).where { o in
+                    let same: some SQL::SQL.Query.Expression<Bool> = o.revision.eq(y.revision) && o.package.eq(y.package)
+                    return same && o.concept.eq(y.enclosing)
+                }
+                return !enclosing.exists()
+            }
+            let held = outermost.join(Census.Rule.Own.all.as(Census.Rule.Holder.self)) { y, o in
+                o.concept.eq(y.enclosing) && o.revision.neq(y.revision)
+            }
+            let rows = held.distinct().select { y, o in
+                Census.Nesting.Record.Columns(revision: y.revision, package: y.package, path: y.path, holder: o.revision)
+            }
+            return SQL.Expression(
+                SQL::SQL.With {
+                    Census.Rule.Own.statement(in: run).materialized()
+                } query: {
+                    rows
+                }
+            )
+        }
     }
 #endif

@@ -34,7 +34,12 @@
                 } else {
                     let read = if let graph { graph } else { try Census.Query.Graph(of: run).run(connection) }
                     graph = read
-                    findings += Census.Rule.ordered(read.findings(of: rule))
+                    if rule == .lowerNamespace {
+                        let nestings = try Census.Graph.nestings(of: run).fetch.all(connection).map(Census.Nesting.init)
+                        findings += Census.Rule.ordered(.init(lowering: nestings, in: read))
+                    } else {
+                        findings += Census.Rule.ordered(read.findings(of: rule))
+                    }
                 }
             }
             return findings

@@ -89,7 +89,7 @@
     extension Census.Laws.Case {
         public static var all: [Self] {
             (fleets + nesting + shapes + edges + duplicates + glue + kinds + manifests + placement + spelling + classes
-                + [order] + privacy + layering).map(\.normalized)
+                + [order] + privacy + layering + lowering).map(\.normalized)
                 + traits
         }
 
@@ -283,6 +283,55 @@
                     reading,
                     placing: placements.map { $0.repository == Census.Laws.slug("system") ? held("system", nil) : $0 },
                     asking: [.platformLayer],
+                    finds: []
+                ),
+            ]
+        }
+
+        static var lowering: [Self] {
+            let kernel = invented(.atom, "kernel", types: ["Kernel", "Kernel.Event"])
+            let io = invented(.composition, "io", takes: [Census.Laws.slug("kernel")], types: ["IO", "Kernel.Event.Actor", "Kernel.Event.Actor.State"])
+            let thread = invented(.composition, "thread", takes: [Census.Laws.slug("kernel")])
+            let held = invented(
+                .composition,
+                "io",
+                takes: [Census.Laws.slug("kernel"), Census.Laws.slug("thread")],
+                types: ["IO", "Kernel.Event.Actor"]
+            )
+            let apart = invented(.composition, "io", types: ["IO", "Kernel.Event.Actor"])
+            let claimed = invented(.standard, "kernel-event-actor", takes: [Census.Laws.slug("kernel")], types: ["Kernel.Event.Actor"])
+            return [
+                .init(
+                    """
+                    a type declared in the namespace of a lower package that could hold it is found once, at its outermost \
+                    path, with the package that owns the namespace
+                    """,
+                    fleet([kernel, io]),
+                    asking: [.lowerNamespace],
+                    finds: [
+                        .init(
+                            rule: .lowerNamespace,
+                            package: Census.Laws.package("io"),
+                            detail: "Kernel.Event.Actor belongs in \(Census.Laws.package("kernel").underlying)"
+                        )
+                    ]
+                ),
+                .init(
+                    "a type the lower package cannot hold, because another dependency of the package reaches it, is no finding",
+                    fleet([kernel, thread, held]),
+                    asking: [.lowerNamespace],
+                    finds: []
+                ),
+                .init(
+                    "a type at the path the package's name claims is no finding",
+                    fleet([kernel, claimed]),
+                    asking: [.lowerNamespace],
+                    finds: []
+                ),
+                .init(
+                    "a namespace of a package the package does not take is no finding",
+                    fleet([kernel, apart]),
+                    asking: [.lowerNamespace],
                     finds: []
                 ),
             ]

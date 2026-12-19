@@ -229,8 +229,8 @@ the newest sweeps, the heads of the newest run and the newest run itself, are na
 - **A run is the revisions read together**, one per repository. Every rule is asked of one run, the latest unless
   another is named, so an earlier run keeps its answer.
 - **Nothing cross-package is stored.** A finding `(rule, package, detail)` is an answer computed per run, never a row
-  of a table: a row of the rule's one statement, or, for `package cycle` and `kind package`, what `Census.Graph`, a
-  pure function, makes of the rows of three statements. A new rule over the facts stored needs no migration and
+  of a table: a row of the rule's one statement, or, for `package cycle`, `kind package` and `lower namespace`, what `Census.Graph`, a
+  pure function, makes of the rows of its statements. A new rule over the facts stored needs no migration and
   answers over every run already stored.
 - **Only what a rule reads is stored.** A reading holds every fact of its sources, and the JSON tables keep them
   whole; the store keeps what the rules ask of. A rule that needs a fact the store does not keep comes with a
@@ -275,6 +275,7 @@ the newest sweeps, the heads of the newest run and the newest run itself, are na
 | `package cycle` | a library's root package on a cycle of edges, gated or not | the next package on the cycle: of the libraries it takes on the cycle, the first by its path's bytes |
 | `duplicate path` | a key, a nested path with the requirements of the extension that declares it, that the root packages of two or more libraries declare (a typealias counts, a macro does not): on each that does not claim it, and on each that does when two or more claim it | the path, with ` where <requirements>` when it has some |
 | `kind package` | a kind that folds | the parent |
+| `lower namespace` | a public type a library's root package declares inside a type that a library below it declares, where the package declares no type at that enclosing path, its name does not claim the type's path, it is no kind of that library, and no other library it takes reaches that library: the lower library could hold the type without a cycle. The census holds no type references, so every library the package takes counts as one the type may need | the path, then `belongs in` and the repository that declares the enclosing type |
 | `glue package` | a library whose root package declares a public member and no public type, typealias or macro but enums without cases | the concept its name claims |
 | `unread manifest` | a manifest of a library that did not evaluate, outside a test fixture | why |
 | `class placement` | a composition that needs nothing beyond the atoms: its root package ships a target, takes no library but atoms, gated or not, takes no package outside the fleet, and imports no platform framework where its own model is declared | the class it can have, `atom` |

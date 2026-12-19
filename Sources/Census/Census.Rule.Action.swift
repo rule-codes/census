@@ -20,6 +20,8 @@ extension Census.Rule {
         case restore = "restore the layout it was frozen with, or remove @frozen and freeze it again once census has read it unfrozen"
         case untag = "delete the tag from the fork: a version of a fork is a tag on the fork's own history"
         case lower = "take only platform packages of a lower layer: move what is taken into that layer, or move the package up"
+        case move =
+            "move the type into the package that owns its namespace: no other dependency of this package reaches that one, so it can hold the type without a cycle"
     }
 }
 
@@ -44,6 +46,7 @@ extension Census.Rule.Action {
         case .frozenLayoutChange: self = .restore
         case .upstreamTag: self = .untag
         case .platformLayer: self = .lower
+        case .lowerNamespace: self = .move
         }
     }
 }
