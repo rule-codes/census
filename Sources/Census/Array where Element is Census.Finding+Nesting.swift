@@ -1,3 +1,4 @@
+import Package
 import Tagged
 
 extension Array where Element == Census.Finding {
@@ -24,7 +25,13 @@ extension Array where Element == Census.Finding {
         var findings: [Census.Finding] = []
         for nesting in Set(nestings) {
             let (user, holder) = (nesting.revision, nesting.holder)
-            guard let held = package[holder], package[user] != nil else { continue }
+            guard let held = package[holder], let using = package[user] else { continue }
+            guard !Self.named(using).hasPrefix(Self.named(held) + "-") else { continue }
+            if let last = nesting.path.components.last,
+                Package::Package.Concept(type: [last]) == Package::Package.Concept(Census.Repository.ID(using.underlying))
+            {
+                continue
+            }
             guard reached(from: user).contains(holder), !reached(from: holder).contains(user) else { continue }
             guard !kinds.contains(.init(kind: user, parent: holder)) else { continue }
             let others = (out[user] ?? []).subtracting([holder])
@@ -32,5 +39,9 @@ extension Array where Element == Census.Finding {
             findings.append(.init(rule: .lowerNamespace, package: nesting.package, detail: "\(nesting.path) belongs in \(held.underlying)"))
         }
         self = findings
+    }
+
+    private static func named(_ package: Census.Package.ID) -> Swift.String {
+        package.underlying.split(separator: "/").dropFirst().first.map(Swift.String.init) ?? ""
     }
 }

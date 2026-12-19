@@ -300,6 +300,20 @@
             )
             let apart = invented(.composition, "io", types: ["IO", "Kernel.Event.Actor"])
             let claimed = invented(.standard, "kernel-event-actor", takes: [Census.Laws.slug("kernel")], types: ["Kernel.Event.Actor"])
+            let publisher = invented(.standard, "iso", types: ["ISO"])
+            let publication = invented(.standard, "iso-80000-1", takes: [Census.Laws.slug("iso")], types: ["ISO.80000", "ISO.80000.1"])
+            var aliased = invented(.composition, "io", takes: [Census.Laws.slug("kernel")])
+            aliased.declarations.append(
+                .init(
+                    package: Census.Laws.package("io"),
+                    target: "Io",
+                    path: "Kernel.Event.Content",
+                    kind: .typealias,
+                    file: "Sources/Io/Kernel.Event.Content.swift"
+                )
+            )
+            let binary = invented(.atom, "binary", types: ["Binary"])
+            let formatter = invented(.composition, "formatter", takes: [Census.Laws.slug("binary")], types: ["Formatter", "Binary.Formatter"])
             return [
                 .init(
                     """
@@ -325,6 +339,24 @@
                 .init(
                     "a type at the path the package's name claims is no finding",
                     fleet([kernel, claimed]),
+                    asking: [.lowerNamespace],
+                    finds: []
+                ),
+                .init(
+                    "a publication in its publisher's namespace, named under the publisher, is no finding",
+                    fleet([publisher, publication]),
+                    asking: [.lowerNamespace],
+                    finds: []
+                ),
+                .init(
+                    "a capability named for its package at the end of the chain is no finding",
+                    fleet([binary, formatter]),
+                    asking: [.lowerNamespace],
+                    finds: []
+                ),
+                .init(
+                    "a typealias in the namespace of a lower package is no finding",
+                    fleet([kernel, aliased]),
                     asking: [.lowerNamespace],
                     finds: []
                 ),

@@ -54,8 +54,8 @@
         }
 
         public static func nestings(of run: Census.Run.ID) -> Census.Nesting.Statement {
-            let macro = Census.Declaration.Kind.macro.rawValue
-            let nested = Census.Rule.Own.where { y in y.kind.neq(macro) && y.enclosing.neq("") && !y.claimed }
+            let kinds = [Census.Declaration.Kind.macro, .typealias].map(\.rawValue)
+            let nested = Census.Rule.Own.where { y in !y.kind.in(kinds) && y.enclosing.neq("") && !y.claimed }
             let outermost = nested.where { y in
                 let enclosing = Census.Rule.Own.all.as(Census.Rule.Held.self).where { o in
                     let same: some SQL::SQL.Query.Expression<Bool> = o.revision.eq(y.revision) && o.package.eq(y.package)
