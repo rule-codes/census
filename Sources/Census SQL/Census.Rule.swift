@@ -24,7 +24,23 @@
             case .frozenLayoutChange: frozenLayoutChange(in: run)
             case .upstreamTag: upstreamTag(in: run)
             case .platformLayer: platformLayer(in: run)
+            case .generalBody: generalBody(in: run)
             }
+        }
+
+        static func generalBody(in run: Census.Run.ID) -> Census.Finding.Statement {
+            let rule = Census.Rule.generalBody.rawValue
+            let top = Census.Body.classes.map { Swift.String?.some($0.description) }
+            let held = Census.Body.Record
+                .join(Census.Revision.Record.all) { b, r in r.id.eq(b.revision) && r.class.in(top) }
+                .join(Census.Run.Member.all) { _, r, m in m.revision.eq(r.id) && m.run.eq(run.underlying) }
+            let rows = held.select { b, _, _ in
+                let named: some SQL::SQL.Query.Expression<Swift.String> = SQL::SQL.Case<Bool, Swift.String>()
+                    .when(b.highest.isNot(nil), then: " names at most " + (b.highest ?? ""))
+                    .else(" names no type of a package")
+                return Census.Finding.Record.Columns(rule: rule, package: b.package, detail: b.target + ": " + b.declaration + named)
+            }
+            return SQL.Expression(rows)
         }
 
         static func duplicatePath(in run: Census.Run.ID) -> Census.Finding.Statement {

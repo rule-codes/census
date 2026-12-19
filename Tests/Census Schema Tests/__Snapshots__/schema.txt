@@ -88,6 +88,12 @@ TABLE "failures"
   "package" TEXT NOT NULL
   "reason" TEXT NOT NULL
   "isFixture" BOOL NOT NULL
+TABLE "generalBodies"
+  "revision" INT NOT NULL
+  "package" TEXT NOT NULL
+  "target" TEXT NOT NULL
+  "declaration" TEXT NOT NULL
+  "highest" TEXT
 TABLE "harnessResults"
   "repository" TEXT NOT NULL
   "tool" TEXT NOT NULL

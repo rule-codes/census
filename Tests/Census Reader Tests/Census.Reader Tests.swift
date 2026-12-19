@@ -157,6 +157,7 @@
                             package: "invented/swift-alpha",
                             target: "Alpha",
                             from: ["Alpha"],
+                            member: "value",
                             position: .stored,
                             type: ["Beta", "Value"],
                             declaring: .init(package: "invented/swift-beta", target: "Beta")

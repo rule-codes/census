@@ -78,6 +78,11 @@ column failures 001 revision integer NOT NULL
 column failures 002 package text NOT NULL
 column failures 003 reason text NOT NULL
 column failures 004 isFixture boolean NOT NULL
+column generalBodies 001 revision integer NOT NULL
+column generalBodies 002 package text NOT NULL
+column generalBodies 003 target text NOT NULL
+column generalBodies 004 declaration text NOT NULL
+column generalBodies 005 highest text
 column harnessResults 001 repository text NOT NULL
 column harnessResults 002 tool text NOT NULL
 column harnessResults 003 head text NOT NULL
@@ -372,6 +377,7 @@ column verdicts 006 at timestamp with time zone NOT NULL
 constraint checkRequests checkRequests_pkey PRIMARY KEY (repository, head, kind)
 constraint declarations declarations_revision_fkey1 FOREIGN KEY (revision) REFERENCES "repositoryRevisions"(id) ON DELETE CASCADE
 constraint failures failures_revision_fkey FOREIGN KEY (revision) REFERENCES "repositoryRevisions"(id) ON DELETE CASCADE
+constraint generalBodies generalBodies_revision_fkey FOREIGN KEY (revision) REFERENCES "repositoryRevisions"(id) ON DELETE CASCADE
 constraint imports imports_revision_fkey FOREIGN KEY (revision) REFERENCES "repositoryRevisions"(id) ON DELETE CASCADE
 constraint issues issues_pkey PRIMARY KEY (issue)
 constraint layouts layouts_pkey PRIMARY KEY (repository, package, path, requirements)
@@ -409,6 +415,7 @@ index coverageFunctionsKey CREATE UNIQUE INDEX "coverageFunctionsKey" ON public.
 index coveragesKey CREATE UNIQUE INDEX "coveragesKey" ON public.coverages USING btree (repository)
 index declarationsTarget CREATE INDEX "declarationsTarget" ON public.declarations USING btree (revision, package, target)
 index failuresPackage CREATE INDEX "failuresPackage" ON public.failures USING btree (revision, package)
+index generalBodiesRevision CREATE INDEX "generalBodiesRevision" ON public."generalBodies" USING btree (revision)
 index harnessResultsKey CREATE UNIQUE INDEX "harnessResultsKey" ON public."harnessResults" USING btree (repository, tool)
 index hiddenCountsRepository CREATE INDEX "hiddenCountsRepository" ON public."hiddenCounts" USING btree (repository)
 index hiddenEntriesRepository CREATE INDEX "hiddenEntriesRepository" ON public."hiddenEntries" USING btree (repository)

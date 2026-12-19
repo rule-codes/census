@@ -22,6 +22,7 @@ extension Census {
         case upstreamTag = "upstream tag"
         case platformLayer = "platform layer"
         case lowerNamespace = "lower namespace"
+        case generalBody = "general body"
     }
 }
 

@@ -61,13 +61,13 @@
             .extensions:
                 #"[{"package":"invented/swift-alpha","target":"Alpha","extended":"Alpha","module_selector":"","conformances":"Sendable","where_clause":"","public_members":1,"nested_types":0,"condition":"","file":"Sources/Alpha/Alpha.swift","line":9}]"#,
             .members:
-                #"[{"package":"invented/swift-alpha","target":"Alpha","owner":"Alpha","in_extension":true,"kind":"func","name":"beta(_:)","access":"public","static":true,"mutating":false,"async":false,"throws":"Error","generic_parameters":"","parameters":1,"parameter_types":"Int","parameter_names":"count","parameter_defaults":"1","result":"Alpha","stored":false,"condition":"","file":"Sources/Alpha/Alpha.swift","line":10}]"#,
+                #"[{"package":"invented/swift-alpha","target":"Alpha","owner":"Alpha","in_extension":true,"kind":"func","name":"beta(_:)","access":"public","static":true,"mutating":false,"async":false,"throws":"Error","generic_parameters":"","parameters":1,"parameter_types":"Int","parameter_names":"count","parameter_defaults":"1","result":"Alpha","stored":false,"logic":false,"condition":"","file":"Sources/Alpha/Alpha.swift","line":10}]"#,
             .locks:
                 #"[{"package":"invented/swift-alpha","target":"Alpha Tests","owner":"Alpha.Holder","name":"state","type":"Mutex","reason":"read from a synchronous callback","file":"Tests/Alpha Tests/Holder.swift","line":4}]"#,
             .memberUses: #"[{"package":"invented/swift-alpha","target":"Alpha","name":"beta(_:)","count":2}]"#,
             .references: #"[{"package":"invented/swift-alpha","target":"Alpha","from":"Alpha","member":"beta(_:)","written":"Alpha.Beta","position":"return","generic_parameter":false,"count":1}]"#,
             .resolvedReferences:
-                #"[{"package":"invented/swift-alpha","target":"Alpha","from":"Alpha","position":"return","type_path":"Alpha.Beta","type_target":"Alpha Beta","type_package":"invented/swift-alpha-beta","ambiguous":false,"count":1}]"#,
+                #"[{"package":"invented/swift-alpha","target":"Alpha","from":"Alpha","member":"","position":"return","type_path":"Alpha.Beta","type_target":"Alpha Beta","type_package":"invented/swift-alpha-beta","ambiguous":false,"count":1}]"#,
             .unresolvedReferences: #"[{"package":"invented/swift-alpha","target":"Alpha","written":"Int","count":1}]"#,
             .failures: #"[{"package":"invented/swift-alpha/Examples/Broken","reason":"invented"}]"#,
             .types: """
@@ -167,7 +167,7 @@
         @Test func `a list of types is split outside brackets`() throws {
             var text = Self.text
             text[.members] =
-                #"[{"package":"invented/swift-alpha","target":"Alpha","owner":"Alpha","in_extension":true,"kind":"func","name":"beta(_:_:_:)","access":"public","static":true,"mutating":false,"async":false,"throws":"","generic_parameters":"K,V","parameters":3,"parameter_types":"[K: V], (K, V) -> Result<K, V>, Int","parameter_names":"map,transform,count","parameter_defaults":"[:]\n\n0","result":"","stored":false,"condition":"","file":"Sources/Alpha/Alpha.swift","line":10}]"#
+                #"[{"package":"invented/swift-alpha","target":"Alpha","owner":"Alpha","in_extension":true,"kind":"func","name":"beta(_:_:_:)","access":"public","static":true,"mutating":false,"async":false,"throws":"","generic_parameters":"K,V","parameters":3,"parameter_types":"[K: V], (K, V) -> Result<K, V>, Int","parameter_names":"map,transform,count","parameter_defaults":"[:]\n\n0","result":"","stored":false,"logic":false,"condition":"","file":"Sources/Alpha/Alpha.swift","line":10}]"#
             let reading = try Census.Run.Reading(Census.Inventory.Tables(text: text), name: "invented", at: .init(secondsSinceUnixEpoch: 0))
             #expect(reading.revisions[0].members.map(\.parameters) == [["[K: V]", "(K, V) -> Result<K, V>", "Int"]])
             #expect(reading.revisions[0].members.map(\.generics) == [["K", "V"]])
@@ -178,7 +178,7 @@
         @Test func `a member whose types do not count to its parameters is refused`() throws {
             var text = Self.text
             text[.members] =
-                #"[{"package":"invented/swift-alpha","target":"Alpha","owner":"Alpha","in_extension":true,"kind":"func","name":"beta(_:)","access":"public","static":true,"mutating":false,"async":false,"throws":"","generic_parameters":"","parameters":2,"parameter_types":"Int","parameter_names":"count","parameter_defaults":"","result":"","stored":false,"condition":"","file":"Sources/Alpha/Alpha.swift","line":10}]"#
+                #"[{"package":"invented/swift-alpha","target":"Alpha","owner":"Alpha","in_extension":true,"kind":"func","name":"beta(_:)","access":"public","static":true,"mutating":false,"async":false,"throws":"","generic_parameters":"","parameters":2,"parameter_types":"Int","parameter_names":"count","parameter_defaults":"","result":"","stored":false,"logic":false,"condition":"","file":"Sources/Alpha/Alpha.swift","line":10}]"#
             #expect(throws: Census.Inventory.Error.column(.members, row: 0, "parameter_types")) {
                 try Census.Run.Reading(Census.Inventory.Tables(text: text), name: "invented", at: .init(secondsSinceUnixEpoch: 0))
             }

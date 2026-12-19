@@ -52,6 +52,40 @@
         }
 
         @Test
+        func `a body holds logic unless it is empty, sugar or only assignments, and its references name its member`() {
+            let facts = Self.facts(
+                """
+                struct Sample {
+                    let value: Int
+                    let run = { (count: Int) in count * 2 }
+                    let constant = 1
+                    init(value: Int) { self.value = value }
+                    init() {}
+                    var doubled: Int { value * 2 }
+                    var label: Label { .init(self) }
+                    func forwarded() -> Int { Self.doubled(self) }
+                    static func reaches(_ host: Host) -> Bool {
+                        func local() -> Kernel.Clock { Kernel.Clock() }
+                        return host.isGlobal && local() != nil
+                    }
+                }
+                """
+            )
+            #expect(
+                facts.members.map { "\($0.name) \($0.hasLogic)" } == [
+                    "value false", "run true", "constant false", "init(value:) false", "init() false", "doubled true",
+                    "label false", "forwarded() false", "reaches(_:) true",
+                ]
+            )
+            #expect(
+                facts.references.filter { $0.written.description == "Kernel.Clock" }.map { "\($0.member) \($0.position.rawValue)" }
+                    == ["reaches(_:) body", "reaches(_:) body"]
+            )
+            #expect(facts.references.filter { $0.written.description == "Host" }.map(\.member) == ["reaches(_:)"])
+            #expect(facts.references.filter { $0.written.description == "Self" }.map(\.member) == ["forwarded()"])
+        }
+
+        @Test
         func `a stored property of a lock type is a lock, with the reason written at it`() {
             let facts = Self.facts(
                 """
@@ -473,7 +507,7 @@
         }
 
         @Test
-        func `a reference in a member's head carries that member's name, and one in a body none`() {
+        func `a reference in a member's head or body carries that member's name`() {
             let source = """
                 public struct Alpha {
                     public func move(to target: Beta) -> Gamma { fatalError() }
@@ -484,7 +518,7 @@
             let references = Self.facts(source).references
                 .filter { ["Beta", "Gamma", "Delta", "Epsilon"].contains($0.written.description) }
                 .map { "\($0.written) \($0.position.rawValue) \($0.member)" }
-            #expect(references == ["Beta parameter move(to:)", "Gamma return move(to:)", "Delta stored delta", "Epsilon body "])
+            #expect(references == ["Beta parameter move(to:)", "Gamma return move(to:)", "Delta stored delta", "Epsilon body body()"])
         }
     }
 #endif

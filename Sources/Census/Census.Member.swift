@@ -22,6 +22,7 @@ extension Census {
         public let defaults: [String]
         public let result: String
         public let isStored: Bool
+        public let hasLogic: Bool
         public let condition: String
         public let file: Path
         public let line: Text.Line.Number
@@ -44,6 +45,7 @@ extension Census {
             defaults: [String]? = nil,
             result: String = "",
             isStored: Bool = false,
+            hasLogic: Bool = false,
             condition: String = "",
             file: Path,
             line: Text.Line.Number = 1
@@ -65,6 +67,7 @@ extension Census {
             self.defaults = defaults ?? parameters.map { _ in "" }
             self.result = result
             self.isStored = isStored
+            self.hasLogic = hasLogic
             self.condition = condition
             self.file = file
             self.line = line

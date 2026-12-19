@@ -7,6 +7,7 @@ extension Census.Reference {
         public let package: Census.Package.ID
         public let target: Package::Package.Target.Name
         public let from: Census.Declaration.Path
+        public let member: String
         public let position: Census.Reference.Position
         public let type: Census.Declaration.Path
         public let declaring: Declaring
@@ -17,6 +18,7 @@ extension Census.Reference {
             package: Census.Package.ID,
             target: Package::Package.Target.Name,
             from: Census.Declaration.Path = [],
+            member: String = "",
             position: Census.Reference.Position = .body,
             type: Census.Declaration.Path,
             declaring: Declaring,
@@ -26,6 +28,7 @@ extension Census.Reference {
             self.package = package
             self.target = target
             self.from = from
+            self.member = member
             self.position = position
             self.type = type
             self.declaring = declaring

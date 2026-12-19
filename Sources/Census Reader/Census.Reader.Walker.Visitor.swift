@@ -330,10 +330,12 @@
                     }
                     break
                 }
+                let position: Census.Reference.Position = Self.inBody(Syntax(node)) ? .body : .other
                 record(
                     module: node.moduleSelector.map { Self.strip($0.moduleName.text) } ?? "",
                     chain: chain,
-                    position: Self.inBody(Syntax(node)) ? .body : .other
+                    position: position,
+                    member: Self.member(heading: Syntax(node), at: position)
                 )
                 return .visitChildren
             }
@@ -351,7 +353,7 @@
                 member: Swift.String = ""
             ) {
                 guard let first = chain.first else { return }
-                if first == "Self" && chain.count == 1 { return }
+                if first == "Self" && chain.count == 1 && member.isEmpty { return }
                 if first == "_" || first == "Any" && chain.count == 1 { return }
                 let generic = module.isEmpty && scopes.contains { $0.generics.contains(first) }
                 facts.references.append(
@@ -459,6 +461,7 @@
                         defaults: signature.defaults,
                         result: signature.result,
                         isStored: signature.stored,
+                        hasLogic: signature.logic,
                         condition: Self.condition(Syntax(node)),
                         file: location.file,
                         line: line(node)
@@ -640,32 +643,29 @@
 
         static func member(heading node: Syntax, at position: Census.Reference.Position) -> Swift.String {
             switch position {
-            case .parameter, .return, .stored, .case, .genericArgument, .constraint, .other: break
-            case .body, .inheritance, .extension, .alias: return ""
+            case .parameter, .return, .stored, .case, .genericArgument, .constraint, .other, .body: break
+            case .inheritance, .extension, .alias: return ""
             }
+            var named = ""
             var current = node
             while let parent = current.parent {
                 if let function = parent.as(FunctionDeclSyntax.self) {
-                    return Census.Reader.Walker.Signature(function).name
-                }
-                if let initializer = parent.as(InitializerDeclSyntax.self) {
-                    return Census.Reader.Walker.Signature(initializer).name
-                }
-                if let declared = parent.as(SubscriptDeclSyntax.self) {
-                    return Census.Reader.Walker.Signature(declared).name
-                }
-                if let binding = parent.as(PatternBindingSyntax.self),
+                    named = Census.Reader.Walker.Signature(function).name
+                } else if let initializer = parent.as(InitializerDeclSyntax.self) {
+                    named = Census.Reader.Walker.Signature(initializer).name
+                } else if let declared = parent.as(SubscriptDeclSyntax.self) {
+                    named = Census.Reader.Walker.Signature(declared).name
+                } else if let binding = parent.as(PatternBindingSyntax.self),
                     let variable = binding.parent?.parent?.as(VariableDeclSyntax.self)
                 {
-                    return Census.Reader.Walker.Signature(binding, in: variable).name
+                    named = Census.Reader.Walker.Signature(binding, in: variable).name
+                } else if let element = parent.as(EnumCaseElementSyntax.self) {
+                    named = Census.Reader.Walker.Signature(element).name
                 }
-                if let element = parent.as(EnumCaseElementSyntax.self) {
-                    return Census.Reader.Walker.Signature(element).name
-                }
-                if parent.is(MemberBlockSyntax.self) || parent.is(SourceFileSyntax.self) { return "" }
+                if parent.is(MemberBlockSyntax.self) || parent.is(SourceFileSyntax.self) { return named }
                 current = parent
             }
-            return ""
+            return named
         }
 
         static func position(_ node: Syntax) -> Census.Reference.Position {

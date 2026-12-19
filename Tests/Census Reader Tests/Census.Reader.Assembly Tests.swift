@@ -106,8 +106,8 @@
             #expect(
                 Swift.String(decoding: tables.bytes(of: .members), as: Swift.UTF8.self) == """
                     [
-                    {"package":"invented/swift-alpha-beta","target":"Beta","owner":"Beta.Gamma","in_extension":false,"kind":"var","name":"elements","access":"internal","static":false,"mutating":false,"async":false,"throws":"","generic_parameters":"","parameters":0,"parameter_types":"","parameter_names":"","parameter_defaults":"","result":"[Element]","stored":true,"condition":"","file":"Sources/Beta/Beta.swift","line":3},
-                    {"package":"invented/swift-alpha-beta","target":"Beta","owner":"Beta.Gamma","in_extension":true,"kind":"func","name":"delta(_:limit:)","access":"public","static":false,"mutating":false,"async":false,"throws":"","generic_parameters":"","parameters":2,"parameter_types":"Beta.Gamma<Element>, Int","parameter_names":"other,limit","parameter_defaults":"\\n","result":"Beta","stored":false,"condition":"","file":"Sources/Beta/Beta.swift","line":7}
+                    {"package":"invented/swift-alpha-beta","target":"Beta","owner":"Beta.Gamma","in_extension":false,"kind":"var","name":"elements","access":"internal","static":false,"mutating":false,"async":false,"throws":"","generic_parameters":"","parameters":0,"parameter_types":"","parameter_names":"","parameter_defaults":"","result":"[Element]","stored":true,"logic":false,"condition":"","file":"Sources/Beta/Beta.swift","line":3},
+                    {"package":"invented/swift-alpha-beta","target":"Beta","owner":"Beta.Gamma","in_extension":true,"kind":"func","name":"delta(_:limit:)","access":"public","static":false,"mutating":false,"async":false,"throws":"","generic_parameters":"","parameters":2,"parameter_types":"Beta.Gamma<Element>, Int","parameter_names":"other,limit","parameter_defaults":"\\n","result":"Beta","stored":false,"logic":true,"condition":"","file":"Sources/Beta/Beta.swift","line":7}
                     ]
 
                     """

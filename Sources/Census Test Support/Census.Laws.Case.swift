@@ -89,7 +89,7 @@
     extension Census.Laws.Case {
         public static var all: [Self] {
             (fleets + nesting + shapes + edges + duplicates + glue + kinds + manifests + placement + spelling + classes
-                + [order] + privacy + layering + lowering).map(\.normalized)
+                + [order] + privacy + layering + lowering + bodies).map(\.normalized)
                 + traits
         }
 
@@ -364,6 +364,62 @@
                     "a namespace of a package the package does not take is no finding",
                     fleet([kernel, apart]),
                     asking: [.lowerNamespace],
+                    finds: []
+                ),
+            ]
+        }
+
+        static var bodies: [Self] {
+            let kernel = invented(.standard, "kernel", types: ["Kernel", "Kernel.Clock"])
+            let thread = invented(.standard, "thread", takes: [Census.Laws.slug("kernel")], types: ["Thread"])
+            func top(_ class: Census.Repository.Class, _ words: String) -> Census.Run.Reading {
+                var facts = invented(`class`, words, takes: [Census.Laws.slug("kernel"), Census.Laws.slug("thread")], types: ["Orchard"])
+                let package = Census.Laws.package(words)
+                func member(_ name: String, in target: Package::Package.Target.Name = "Orchard", logic: Bool = true) -> Census.Member {
+                    .init(package: package, target: target, owner: "Orchard", name: name, isStatic: true, hasLogic: logic, file: "Sources/Orchard/Orchard.swift")
+                }
+                facts.members += [
+                    member("general()"), member("own()"), member("plain()"), member("sugar()", logic: false),
+                    member("tested()", in: "Orchard Tests"),
+                ]
+                func named(_ name: String, in target: Package::Package.Target.Name = "Orchard", _ type: Census.Declaration.Path, of declaring: String) -> Census.Reference.Resolved {
+                    let held = Census.Laws.package(declaring)
+                    let declared = Package::Package.Target.Name(declaring.prefix(1).uppercased() + declaring.dropFirst())
+                    return .init(package: package, target: target, from: "Orchard", member: name, type: type, declaring: .init(package: held, target: declared))
+                }
+                let resolved: [Census.Reference.Resolved] = [
+                    named("general()", "Kernel.Clock", of: "kernel"), named("general()", "Thread", of: "thread"),
+                    named("own()", "Kernel", of: "kernel"), named("own()", "Orchard", of: words),
+                    named("sugar()", "Kernel", of: "kernel"), named("tested()", in: "Orchard Tests", "Kernel", of: "kernel"),
+                    .init(
+                        package: Census.Laws.package("thread"),
+                        target: "Thread",
+                        from: "Thread",
+                        member: "run()",
+                        type: "Kernel",
+                        declaring: .init(package: Census.Laws.package("kernel"), target: "Kernel")
+                    ),
+                ]
+                return .init(name: "invented", at: .init(secondsSinceUnixEpoch: 1_795_000_000), revisions: [kernel, thread, facts], resolved: resolved)
+            }
+            let orchard = Census.Laws.package("orchard")
+            return [
+                .init(
+                    """
+                    a body with logic in a product that names no type of its repository is found, with the highest package \
+                    it names; one that names its own type, one without logic and one in a test target are not
+                    """,
+                    top(.product, "orchard"),
+                    asking: [.generalBody],
+                    finds: [
+                        .init(rule: .generalBody, package: orchard, detail: "Orchard: Orchard.general() names at most \(Census.Laws.package("thread").underlying)"),
+                        .init(rule: .generalBody, package: orchard, detail: "Orchard: Orchard.plain() names no type of a package"),
+                    ]
+                ),
+                .init(
+                    "a body with logic in a library that names no type of its repository is no finding",
+                    top(.standard, "orchard"),
+                    asking: [.generalBody],
                     finds: []
                 ),
             ]

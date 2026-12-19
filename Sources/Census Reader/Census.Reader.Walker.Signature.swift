@@ -15,6 +15,7 @@
             var result = ""
             var stored = false
             var mutating = false
+            var logic = false
         }
     }
 
@@ -34,6 +35,7 @@
             defaults = Self.defaults(list)
             effects(node.signature.effectSpecifiers)
             result = node.signature.returnClause.map { Self.written($0.type) } ?? ""
+            logic = Census.Reader.Walker.Logic.holds(node.body?.statements, property: false)
         }
 
         init(_ node: InitializerDeclSyntax) {
@@ -44,6 +46,7 @@
             names = Self.names(list)
             defaults = Self.defaults(list)
             effects(node.signature.effectSpecifiers)
+            logic = Census.Reader.Walker.Logic.holds(node.body?.statements, property: false)
         }
 
         init(_ node: SubscriptDeclSyntax) {
@@ -57,6 +60,7 @@
             result = Self.written(node.returnClause.type)
             accessors(node.accessorBlock)
             stored = false
+            logic = Census.Reader.Walker.Logic.holds(Census.Reader.Walker.Logic.getter(node.accessorBlock), property: true)
         }
 
         init(_ binding: PatternBindingSyntax, in node: VariableDeclSyntax) {
@@ -65,6 +69,12 @@
                 ?? binding.pattern.trimmedDescription
             self.init(kind: node.bindingSpecifier.tokenKind == .keyword(.let) ? .let : .var, name: name)
             accessors(binding.accessorBlock)
+            logic =
+                if let closure = binding.initializer?.value.as(ClosureExprSyntax.self) {
+                    Census.Reader.Walker.Logic.holds(closure.statements, property: false)
+                } else {
+                    Census.Reader.Walker.Logic.holds(Census.Reader.Walker.Logic.getter(binding.accessorBlock), property: true)
+                }
             if let written = binding.typeAnnotation {
                 result = Self.written(written.type)
             } else if binding.initializer == nil {

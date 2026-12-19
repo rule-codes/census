@@ -22,6 +22,8 @@ extension Census.Rule {
         case lower = "take only platform packages of a lower layer: move what is taken into that layer, or move the package up"
         case move =
             "move the type into the package that owns its namespace: no other dependency of this package reaches that one, so it can hold the type without a cycle"
+        case descend =
+            "move the body into a library: it names no type of its repository, so the package it names highest, or a new library above it, can hold it"
     }
 }
 
@@ -47,6 +49,7 @@ extension Census.Rule.Action {
         case .upstreamTag: self = .untag
         case .platformLayer: self = .lower
         case .lowerNamespace: self = .move
+        case .generalBody: self = .descend
         }
     }
 }

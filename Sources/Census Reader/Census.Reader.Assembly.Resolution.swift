@@ -72,6 +72,7 @@
                         .init(
                             target: target,
                             from: reference.from,
+                            member: reference.member,
                             position: reference.position,
                             type: candidate.path,
                             declaring: candidate.target,
@@ -87,6 +88,7 @@
                         package: assembly.package(link.target),
                         target: sources[link.target].manifest.name,
                         from: link.from,
+                        member: link.member,
                         position: link.position,
                         type: link.type,
                         declaring: .init(package: assembly.package(link.declaring), target: sources[link.declaring].manifest.name),
@@ -109,6 +111,7 @@
             let left = (lhs.target, lhs.from.description, lhs.position, lhs.type.description, lhs.declaring, lhs.ambiguous ? 1 : 0)
             let right = (rhs.target, rhs.from.description, rhs.position, rhs.type.description, rhs.declaring, rhs.ambiguous ? 1 : 0)
             if left != right { return left < right }
+            if lhs.member != rhs.member { return lhs.member < rhs.member }
             return (lhs.from, lhs.type) < (rhs.from, rhs.type)
         }
 

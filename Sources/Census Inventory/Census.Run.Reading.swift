@@ -209,6 +209,7 @@
                         defaults: defaults,
                         result: try row.string("result"),
                         isStored: try row.bool("stored"),
+                        hasLogic: try row.bool("logic"),
                         condition: try row.string("condition"),
                         file: try row.path("file"),
                         line: try row.line("line")
@@ -271,6 +272,7 @@
                         package: package,
                         target: .init(try row.string("target")),
                         from: try row.declared("from"),
+                        member: try row.string("member"),
                         position: try row.word("position"),
                         type: try row.declared("type_path"),
                         declaring: .init(package: .init(try row.string("type_package")), target: .init(try row.string("type_target"))),

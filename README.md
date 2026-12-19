@@ -232,6 +232,8 @@ the newest sweeps, the heads of the newest run and the newest run itself, are na
   of a table: a row of the rule's one statement, or, for `package cycle`, `kind package` and `lower namespace`, what `Census.Graph`, a
   pure function, makes of the rows of its statements. A new rule over the facts stored needs no migration and
   answers over every run already stored.
+  One rule is judged when a reading arrives: `general body` reads members and resolved references, which are too
+  large to store, so the store keeps only the bodies it finds, per revision, and its statement reads them per run.
 - **Only what a rule reads is stored.** A reading holds every fact of its sources, and the JSON tables keep them
   whole; the store keeps what the rules ask of. A rule that needs a fact the store does not keep comes with a
   migration that adds it and a bump of the reader version, so the next run reads every repository again.
@@ -240,7 +242,8 @@ the newest sweeps, the heads of the newest run and the newest run itself, are na
   `host`, `house`, `film`, `statute`, `statute-composition` or `none`. A stored revision takes the class the inventory
   states of its repository when it is stored, and again whenever the inventory changes, so an earlier run is asked
   with today's class. The reader reads no class.
-- **The rules judge libraries.** A repository of a library class is judged. A repository of any other class, and one
+- **The rules judge libraries.** A repository of a library class is judged (`general body` judges products, instances
+  and hosts instead). A repository of any other class, and one
   the inventory states no class of, is stored and not judged, and a dependency on it is
   no finding (but for `private dependency`, which asks the placement).
 - **A package's depth is derived per run, never stored.** It is 0 when the package takes no library of the run, and
@@ -276,6 +279,7 @@ the newest sweeps, the heads of the newest run and the newest run itself, are na
 | `duplicate path` | a key, a nested path with the requirements of the extension that declares it, that the root packages of two or more libraries declare (a typealias counts, a macro does not): on each that does not claim it, and on each that does when two or more claim it | the path, with ` where <requirements>` when it has some |
 | `kind package` | a kind that folds | the parent |
 | `lower namespace` | a public type (no typealias, no macro) a library's root package declares inside a type that a library below it declares, where the package declares no type at that enclosing path, its name does not claim the type's path, the type's last name is not the package's concept (a capability, `Binary.Formatter` in `formatter`), the package is not named under that library (a kind or a publication, `iso-80000-1` under `iso`), and no other library it takes reaches that library: the lower library could hold the type without a cycle. The census holds no type references, so every library the package takes counts as one the type may need | the path, then `belongs in` and the repository that declares the enclosing type |
+| `general body` | a body that holds logic (a function, initializer, subscript, computed property or closure-valued member, not empty, not sugar in the meaning of the lint rule `method sugar`, not only assignments of names and literals) in a product, instance or host, its nested packages included, outside test targets, whose resolved references name no type a package of its repository declares. It is judged when the reading that holds the revision arrives | the target and the declaration, then the highest package it names: the one that reaches the most of the others through the types each names |
 | `glue package` | a library whose root package declares a public member and no public type, typealias or macro but enums without cases | the concept its name claims |
 | `unread manifest` | a manifest of a library that did not evaluate, outside a test fixture | why |
 | `class placement` | a composition that needs nothing beyond the atoms: its root package ships a target, takes no library but atoms, gated or not, takes no package outside the fleet, and imports no platform framework where its own model is declared | the class it can have, `atom` |
