@@ -73,7 +73,6 @@ let package = Package(
                 .product(name: "Console", package: "console"),
                 .product(name: "Environment", package: "environment"),
                 .product(name: "Kernel", package: "kernel"),
-                .product(name: "ISO 9945 Kernel Identity", package: "iso-9945"),
                 .product(name: "ISO 9945 Kernel Time", package: "iso-9945"),
                 .product(name: "Thread", package: "thread"),
                 .product(name: "File System", package: "file-system"),

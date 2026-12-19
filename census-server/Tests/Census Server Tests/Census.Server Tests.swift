@@ -37,11 +37,11 @@ import Time
         #expect(try Census.Server.Database("/tmp/invented.sqlite", password: "secret") == .sqlite(Path::Path(validating: "/tmp/invented.sqlite")))
     }
 
-    @Test func `a URL without a host names the server on this machine, as the user the process runs as`() throws {
-        let account = try ISO.`9945`.Kernel.User.Database.find(uid: ISO.`9945`.Kernel.User.Real.id())?.name
-        let user = try #require(Environment.read("USER").flatMap { $0.isEmpty ? nil : $0 } ?? account)
-        let expected = PostgreSQL.Configuration(host: "localhost", user: user, database: "census")
+    @Test func `a URL without a host names the socket of the server on this machine, as the user the process runs as`() throws {
+        let account = try #require(try ISO.`9945`.Kernel.User.Database.find(uid: ISO.`9945`.Kernel.User.Effective.id())?.name)
+        let expected = PostgreSQL.Configuration(host: PostgreSQL.Configuration.defaultSocketDirectory, user: account, database: "census")
         #expect(try Census.Server.Database("postgres:///census", password: nil) == .postgreSQL(expected))
+        #expect(expected.socket == "\(PostgreSQL.Configuration.defaultSocketDirectory)/.s.PGSQL.5432")
     }
 
     @Test func `a password in the URL is refused: it comes from the environment`() {

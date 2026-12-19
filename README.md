@@ -23,8 +23,8 @@ password is read from `POSTGRES_PASSWORD` (or `DATABASE_PASSWORD`), and a URL th
 command also takes it as `--database`. The schema is installed or migrated by whichever command opens it first.
 
 The lasting census is PostgreSQL on this Mac, as the macOS user and with no password. `postgres:///census` names it:
-the server on this machine, as `$USER`. Until rule-codes/postgresql#1 it is reached over TCP on
-`localhost`, which Homebrew's server trusts as it does its socket. Make it, migrate it, store a run and ask:
+the server on this machine, reached over its Unix-domain socket as the user the process runs as, the way libpq reads
+a URL with no host. Make it, migrate it, store a run and ask:
 
     createdb census                                                   # once; it fails when the database exists, which is fine
     export CENSUS_DATABASE=postgres:///census
