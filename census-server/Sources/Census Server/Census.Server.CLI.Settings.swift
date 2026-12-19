@@ -127,11 +127,13 @@ extension Census.Server.CLI.Settings {
             return Census.Server.Settings.notrun(name: name, sha: sha, detail: "\(owner)/\(name) is no repository")
         }
         do throws(GitHub.Failure) {
+            let metadata = try await github.metadata(repository)
             let settings = Census.Server.Settings(
                 rules: try await github.rules(repository, branch: "main").items,
                 rulesets: try await github.rulesets(repository, parents: true).items,
                 reporting: try await github.reporting(repository),
-                security: try await github.metadata(repository).security
+                security: metadata.security,
+                description: metadata.description
             )
             return settings.line(name: name, sha: sha)
         } catch {

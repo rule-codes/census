@@ -17,7 +17,8 @@ import Testing
             rules: rules,
             rulesets: rulesets,
             reporting: .init(isEnabled: true),
-            security: .init(isScanning: false)
+            security: .init(isScanning: false),
+            description: "A package."
         )
         #expect(settings == .init(main: true, tags: false, reporting: true, scanning: false))
         let line = settings.line(name: "a", sha: sha)
@@ -31,7 +32,7 @@ import Testing
     @Test func `secret scanning GitHub does not tell of is not known, and not red`() {
         let rules = [GitHub.Ruleset.Rule(type: "deletion", ruleset: 1), GitHub.Ruleset.Rule(type: "non_fast_forward", ruleset: 1)]
         let rulesets = [GitHub.Ruleset(id: 2, name: "tags", target: "tag", enforcement: "active")]
-        let settings = Census.Server.Settings(rules: rules, rulesets: rulesets, reporting: .init(isEnabled: true), security: nil)
+        let settings = Census.Server.Settings(rules: rules, rulesets: rulesets, reporting: .init(isEnabled: true), security: nil, description: "A package.")
         #expect(settings.scanning == nil)
         let line = settings.line(name: "a", sha: sha)
         #expect(String(line["state"]) != "red")
@@ -48,6 +49,23 @@ import Testing
         #expect(heads["stripe"]?.repository == "rule-interfaces/stripe")
         #expect(heads["stripe"]?.sha == sha)
         #expect(heads["json"]?.repository == "rule-codes/json")
+    }
+
+    @Test func `a repository with no description is red`() {
+        let rules = [GitHub.Ruleset.Rule(type: "deletion", ruleset: 1), GitHub.Ruleset.Rule(type: "non_fast_forward", ruleset: 1)]
+        let rulesets = [GitHub.Ruleset(id: 2, name: "tags", target: "tag", enforcement: "active")]
+        for description in [nil, "", "  "] as [String?] {
+            let settings = Census.Server.Settings(
+                rules: rules, rulesets: rulesets, reporting: .init(isEnabled: true), security: .init(isScanning: true), description: description
+            )
+            let line = settings.line(name: "a", sha: sha)
+            #expect(String(line["state"]) == "red")
+            #expect(String(line["detail"]) == "the repository has no description")
+        }
+        let described = Census.Server.Settings(
+            rules: rules, rulesets: rulesets, reporting: .init(isEnabled: true), security: .init(isScanning: true), description: "A package."
+        )
+        #expect(String(described.line(name: "a", sha: sha)["state"]) == "green")
     }
 
     @Test func `a repository GitHub did not answer about is not run`() {

@@ -3,7 +3,7 @@ public import GitHub
 public import JSON
 
 extension Census.Server {
-    /// What GitHub says of four settings of a repository: whether `main` and the tags are protected, and whether
+    /// What GitHub says of five settings of a repository: whether a description is set, whether `main` and the tags are protected, and whether
     /// private vulnerability reporting and secret scanning are on. `scanning` is nil when GitHub did not say: it tells
     /// a token without admin rights nothing of a repository's security and analysis.
     public struct Settings: Swift.Sendable, Swift.Equatable {
@@ -11,8 +11,11 @@ extension Census.Server {
         public var tags: Swift.Bool
         public var reporting: Swift.Bool
         public var scanning: Swift.Bool?
+        /// Whether the repository has a description on GitHub.
+        public var described: Swift.Bool
 
-        public init(main: Swift.Bool, tags: Swift.Bool, reporting: Swift.Bool, scanning: Swift.Bool?) {
+        public init(main: Swift.Bool, tags: Swift.Bool, reporting: Swift.Bool, scanning: Swift.Bool?, described: Swift.Bool = true) {
+            self.described = described
             self.main = main
             self.tags = tags
             self.reporting = reporting
@@ -29,14 +32,16 @@ extension Census.Server.Settings {
         rules: [GitHub.Ruleset.Rule],
         rulesets: [GitHub.Ruleset],
         reporting: GitHub.Repository.Reporting,
-        security: GitHub.Repository.Security?
+        security: GitHub.Repository.Security?,
+        description: Swift.String? = ""
     ) {
         let types = Swift.Set(rules.map(\.type))
         self.init(
             main: types.contains("deletion") && types.contains("non_fast_forward"),
             tags: rulesets.contains { $0.target == "tag" && $0.enforcement == "active" },
             reporting: reporting.isEnabled,
-            scanning: security?.isScanning
+            scanning: security?.isScanning,
+            described: description.map { !$0.allSatisfy(\.isWhitespace) } ?? false
         )
     }
 
@@ -48,6 +53,7 @@ extension Census.Server.Settings {
         if !tags { missing.append("tags are not protected") }
         if !reporting { missing.append("private vulnerability reporting is off") }
         if scanning == false { missing.append("secret scanning is off") }
+        if !described { missing.append("the repository has no description") }
         return missing
     }
 
@@ -67,7 +73,7 @@ extension Census.Server.Settings {
         return .object([
             ("name", .string(name)), ("sha", .string(sha)), ("state", .string(missing.isEmpty ? "green" : "red")),
             ("detail", .string(detail.joined(separator: ", "))),
-            ("main", .bool(main)), ("tags", .bool(tags)), ("reporting", .bool(reporting)), ("scanning", scanning.map(JSON.bool) ?? .null),
+            ("main", .bool(main)), ("tags", .bool(tags)), ("reporting", .bool(reporting)), ("scanning", scanning.map(JSON.bool) ?? .null), ("described", .bool(described)),
         ])
     }
 
