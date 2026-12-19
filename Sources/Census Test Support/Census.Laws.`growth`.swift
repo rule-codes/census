@@ -44,7 +44,7 @@
             }
             func latest(_ repositories: [String]) async throws(ISO.`9075`.Error) -> Int {
                 try await database.read { connection throws(ISO.`9075`.Error) -> Int in
-                    Int(clamping: try Census.Lint.Record.latest(in: repositories).fetch.count(connection))
+                    Int(clamping: try Census.Lint.Record.latestCount(in: repositories).fetch.one(connection) ?? 0)
                 }
             }
             func at(_ seconds: Int64) -> Time.Instant { .init(secondsSinceUnixEpoch: seconds) }
